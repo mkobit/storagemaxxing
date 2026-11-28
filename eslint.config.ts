@@ -54,7 +54,7 @@ export default tseslint.config(
       ".claude/**",
       ".beads/**",
       ".sbx-task/**",
-      ".screenshots/**",
+      "**/.screenshots/**",
       "apps/web/test-results/**",
       "apps/web/playwright-report/**",
       "apps/web/e2e/**",
