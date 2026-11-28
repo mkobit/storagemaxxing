@@ -43,7 +43,7 @@
     "jiti": "2.7.0",
     "jsonc-eslint-parser": "3.3.0",
     "knip": "6.43.0",
-    "modern-web-guidance": "^0.0.194",
+    "modern-web-guidance": "1.0.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.71.2",
     "zod": "^4.6.7"

@@ -1,0 +1,4 @@
+# False-positive generic-api-key matches on SubtleCrypto algorithm name 'MLKEM768-X25519'
+# in the synced modern-web-guidance skill (cannot edit without breaking skills-lock.json hash).
+.agents/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:187
+.agents/skills/modern-web-guidance/guides/security/client-side-encryption.md:generic-api-key:201
