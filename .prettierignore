@@ -6,3 +6,7 @@
 
 # Generated Protobuf TypeScript files from `buf generate`.
 packages/packer/src/gen/
+
+# Synced external skill files and lockfile managed by `skills` CLI.
+.agents/skills/modern-web-guidance/
+skills-lock.json

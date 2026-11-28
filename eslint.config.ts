@@ -279,7 +279,12 @@ export default tseslint.config(
     },
   },
   {
-    files: ["package.json", "packages/*/package.json", "apps/*/package.json"],
+    files: [
+      "package.json",
+      "packages/*/package.json",
+      "apps/*/package.json",
+      "skills-lock.json",
+    ],
     rules: {
       "jsonc/sort-keys": "off",
     },
