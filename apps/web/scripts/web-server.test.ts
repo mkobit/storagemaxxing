@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { resolve } from "node:path";
 import {
+  buildAndServeDist,
   createStaticSpaHandler,
   parseUrlArg,
   startStaticSpaServer,
@@ -117,6 +118,16 @@ describe("web-server", () => {
       } finally {
         rmSync(tempDir, { recursive: true, force: true });
       }
+    });
+  });
+
+  describe("buildAndServeDist", () => {
+    it("aborts immediately when passed an already-aborted signal", async () => {
+      const controller = new AbortController();
+      controller.abort(new Error("aborted before build"));
+      await expect(
+        buildAndServeDist({ signal: controller.signal }),
+      ).rejects.toThrow("aborted before build");
     });
   });
 });

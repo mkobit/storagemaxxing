@@ -25,7 +25,17 @@ export const VIEWPORTS = [
 
 export type ViewportName = (typeof VIEWPORTS)[number]["name"];
 
+const AUDIT_USAGE = [
+  "Usage: bun run --cwd apps/web audit:ui [options]",
+  "",
+  "Options:",
+  "  --walkthrough    Run the 7-step interactive walkthrough across desktop and mobile",
+  "  --url <url>      Target a running server instead of building dist (or --url=<url>)",
+  "  --help           Show this help message and exit",
+].join("\n");
+
 export type AuditCliArgs = {
+  readonly help: boolean;
   readonly walkthrough: boolean;
   readonly targetUrl: string | undefined;
 };
@@ -161,7 +171,16 @@ const defaultDeps: Required<AuditDependencies> = {
   },
 };
 export function parseAuditArgs(args: readonly string[]): AuditCliArgs {
+  const help = args.includes("--help") || args.includes("-h");
+  if (help) {
+    return {
+      help: true,
+      walkthrough: false,
+      targetUrl: undefined,
+    };
+  }
   return {
+    help: false,
     walkthrough: args.includes("--walkthrough"),
     targetUrl: parseUrlArg(args),
   };
@@ -340,7 +359,9 @@ async function collectLayoutMetricsSnapshot(
       if (
         style.display === "none" ||
         style.visibility === "hidden" ||
-        el.closest(".hidden") !== null
+        el.closest(".hidden") !== null ||
+        !el.checkVisibility() ||
+        el.closest("details:not([open])") !== null
       ) {
         continue;
       }
@@ -374,16 +395,27 @@ async function collectLayoutMetricsSnapshot(
   }, expectActiveCanvas);
 }
 
+async function waitForRenderSettle(page: Page): Promise<void> {
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    await new Promise<void>((resolveRaf) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => resolveRaf());
+      });
+    });
+  });
+}
+
 async function captureWalkthroughStep(
   page: Page,
   viewportName: ViewportName,
   step: WalkthroughStepName,
   expectActiveCanvas: boolean,
-  consoleErrors: string[],
-  pageErrors: string[],
+  consoleErrors: readonly string[],
+  pageErrors: readonly string[],
   deps: Required<AuditDependencies>,
 ): Promise<WalkthroughStepReport> {
-  await page.evaluate(() => document.fonts.ready);
+  await waitForRenderSettle(page);
 
   const { scrollWidth, innerWidth } = await page.evaluate(() => ({
     scrollWidth: document.documentElement.scrollWidth,
@@ -400,19 +432,14 @@ async function captureWalkthroughStep(
   const snapshot = await collectLayoutMetricsSnapshot(page, expectActiveCanvas);
   const confusionFindings = evaluateConfusionFindings(snapshot);
 
-  const stepConsoleErrors = [...consoleErrors];
-  const stepPageErrors = [...pageErrors];
-  consoleErrors.length = 0;
-  pageErrors.length = 0;
-
   return {
     step,
-    screenshot: `.screenshots/audit/walkthrough/${viewportName}/${step}.png`,
+    screenshot: `apps/web/.screenshots/audit/walkthrough/${viewportName}/${step}.png`,
     horizontalOverflow: scrollWidth > innerWidth,
     scrollWidth,
     innerWidth,
-    consoleErrors: stepConsoleErrors,
-    pageErrors: stepPageErrors,
+    consoleErrors: [...consoleErrors],
+    pageErrors: [...pageErrors],
     axeViolationCount: axeResults.violations.length,
     axeViolations: axeResults.violations.map((v) => ({
       help: v.help,
@@ -451,145 +478,98 @@ async function runWalkthroughForViewport(
 
   try {
     const steps: WalkthroughStepReport[] = [];
+    const runStep = async (
+      step: WalkthroughStepName,
+      expectActiveCanvas: boolean,
+      action: () => Promise<void>,
+    ): Promise<void> => {
+      consoleErrors.length = 0;
+      pageErrors.length = 0;
+      await action();
+      steps.push(
+        await captureWalkthroughStep(
+          page,
+          vp.name,
+          step,
+          expectActiveCanvas,
+          consoleErrors,
+          pageErrors,
+          deps,
+        ),
+      );
+    };
 
-    // 01-empty-state
-    await page.goto(baseUrl, {
-      waitUntil: "domcontentloaded",
-      timeout: PAGE_TIMEOUT_MS,
+    await runStep("01-empty-state", false, async () => {
+      await page.goto(baseUrl, {
+        waitUntil: "domcontentloaded",
+        timeout: PAGE_TIMEOUT_MS,
+      });
+      await page.waitForSelector('[data-testid="toolbar"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
+      await page.waitForSelector('[data-testid="empty-state-onboarding"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
     });
-    await page.waitForSelector('[data-testid="toolbar"]', {
-      timeout: PAGE_TIMEOUT_MS,
-    });
-    await page.waitForSelector('[data-testid="empty-state-onboarding"]', {
-      timeout: PAGE_TIMEOUT_MS,
-    });
-    steps.push(
-      await captureWalkthroughStep(
-        page,
-        vp.name,
-        "01-empty-state",
-        false,
-        consoleErrors,
-        pageErrors,
-        deps,
-      ),
-    );
 
-    // 02-sample-drawer
-    await page.getByTestId("empty-state-try-sample").click();
-    await page.waitForSelector('[data-testid="layout-validity-badge"]', {
-      timeout: PAGE_TIMEOUT_MS,
+    await runStep("02-sample-drawer", true, async () => {
+      await page.getByTestId("empty-state-try-sample").click();
+      await page.waitForSelector('[data-testid="layout-validity-badge"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
     });
-    steps.push(
-      await captureWalkthroughStep(
-        page,
-        vp.name,
-        "02-sample-drawer",
-        true,
-        consoleErrors,
-        pageErrors,
-        deps,
-      ),
-    );
 
-    // 03-create-space-dialog
-    await page.getByTestId("create-space-open").click();
-    await page.waitForSelector('[data-testid="create-space-dialog"]', {
-      timeout: PAGE_TIMEOUT_MS,
+    await runStep("03-create-space-dialog", false, async () => {
+      await page.getByTestId("create-space-open").click();
+      await page.waitForSelector('[data-testid="create-space-dialog"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
     });
-    steps.push(
-      await captureWalkthroughStep(
-        page,
-        vp.name,
-        "03-create-space-dialog",
-        false,
-        consoleErrors,
-        pageErrors,
-        deps,
-      ),
-    );
 
-    // 04-created-space
-    await fillAndSubmitCreateSpace(page, {
-      name: "Walkthrough space",
-      system: "schaller",
-      columns: "24",
-      rows: "24",
-      depth: "3",
+    await runStep("04-created-space", true, async () => {
+      await fillAndSubmitCreateSpace(page, {
+        name: "Walkthrough space",
+        system: "schaller",
+        columns: "24",
+        rows: "24",
+        depth: "3",
+      });
+      await page.waitForSelector('[data-testid="create-space-dialog"]', {
+        state: "detached",
+        timeout: PAGE_TIMEOUT_MS,
+      });
+      await page.waitForSelector('[data-testid="add-bin-schaller-1x1x2"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
+      await page.waitForSelector('[data-testid="layout-validity-badge"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
     });
-    await page.waitForSelector('[data-testid="create-space-dialog"]', {
-      state: "detached",
-      timeout: PAGE_TIMEOUT_MS,
-    });
-    await page.waitForSelector('[data-testid="add-bin-schaller-1x1x2"]', {
-      timeout: PAGE_TIMEOUT_MS,
-    });
-    steps.push(
-      await captureWalkthroughStep(
-        page,
-        vp.name,
-        "04-created-space",
-        true,
-        consoleErrors,
-        pageErrors,
-        deps,
-      ),
-    );
 
-    // 05-added-bin-constraint
-    await page.getByTestId("add-bin-schaller-1x1x2").click();
-    await page.waitForSelector(
-      '[data-testid="constraint-row-schaller-1x1x2"]',
-      { timeout: PAGE_TIMEOUT_MS },
-    );
-    steps.push(
-      await captureWalkthroughStep(
-        page,
-        vp.name,
-        "05-added-bin-constraint",
-        true,
-        consoleErrors,
-        pageErrors,
-        deps,
-      ),
-    );
+    await runStep("05-added-bin-constraint", true, async () => {
+      await page.getByTestId("add-bin-schaller-1x1x2").click();
+      await page.waitForSelector(
+        '[data-testid="constraint-row-schaller-1x1x2"]',
+        { timeout: PAGE_TIMEOUT_MS },
+      );
+    });
 
-    // 06-bom-tab
-    await page.getByTestId("tab-bom").click();
-    await page.waitForSelector('[data-testid="bom-panel"]', {
-      timeout: PAGE_TIMEOUT_MS,
+    await runStep("06-bom-tab", false, async () => {
+      await page.getByTestId("tab-bom").click();
+      await page.waitForSelector('[data-testid="bom-panel"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
+      await page.waitForSelector('[data-testid="bom-row-schaller-1x1x2"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
     });
-    await page.waitForSelector('[data-testid="bom-row-schaller-1x1x2"]', {
-      timeout: PAGE_TIMEOUT_MS,
-    });
-    steps.push(
-      await captureWalkthroughStep(
-        page,
-        vp.name,
-        "06-bom-tab",
-        false,
-        consoleErrors,
-        pageErrors,
-        deps,
-      ),
-    );
 
-    // 07-options-tab
-    await page.getByTestId("tab-options").click();
-    await page.waitForSelector('[data-testid="strategy-card-schaller"]', {
-      timeout: PAGE_TIMEOUT_MS,
+    await runStep("07-options-tab", false, async () => {
+      await page.getByTestId("tab-options").click();
+      await page.waitForSelector('[data-testid="strategy-card-schaller"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
     });
-    steps.push(
-      await captureWalkthroughStep(
-        page,
-        vp.name,
-        "07-options-tab",
-        false,
-        consoleErrors,
-        pageErrors,
-        deps,
-      ),
-    );
 
     return {
       viewport: vp.name,
@@ -640,7 +620,7 @@ async function runSinglePageAudit(
       await page.waitForSelector('[data-testid="toolbar"]', {
         timeout: PAGE_TIMEOUT_MS,
       });
-      await page.evaluate(() => document.fonts.ready);
+      await waitForRenderSettle(page);
 
       const { scrollWidth, innerWidth } = await page.evaluate(() => ({
         scrollWidth: document.documentElement.scrollWidth,
@@ -665,7 +645,7 @@ async function runSinglePageAudit(
         horizontalOverflow: scrollWidth > innerWidth,
         innerWidth,
         pageErrors,
-        screenshot: `.screenshots/audit/${vp.name}.png`,
+        screenshot: `apps/web/.screenshots/audit/${vp.name}.png`,
         scrollWidth,
         viewport: vp.name,
         width: vp.width,
@@ -685,7 +665,9 @@ async function runSinglePageAudit(
   const reportPath = resolve(OUT_DIR, "report.json");
   await deps.writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 
-  console.log("Audit report written to .screenshots/audit/report.json");
+  console.log(
+    "Audit report written to apps/web/.screenshots/audit/report.json",
+  );
   for (const vp of viewports) {
     console.log(
       `  ${vp.viewport} (${vp.width}x${vp.height}): overflow=${vp.horizontalOverflow}, consoleErrors=${vp.consoleErrors.length}, pageErrors=${vp.pageErrors.length}, axeViolations=${vp.axeViolationCount}`,
@@ -710,7 +692,7 @@ async function runWalkthroughAudit(
   await deps.writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 
   console.log(
-    "Walkthrough report written to .screenshots/audit/walkthrough/walkthrough-report.json",
+    "Walkthrough report written to apps/web/.screenshots/audit/walkthrough/walkthrough-report.json",
   );
   for (const vp of viewports) {
     console.log(`  ${vp.viewport} (${vp.width}x${vp.height}):`);
@@ -734,20 +716,33 @@ export async function runCli(
   const deps: Required<AuditDependencies> = { ...defaultDeps, ...overrides };
   const parsed = parseAuditArgs(args);
 
+  if (parsed.help) {
+    console.log(AUDIT_USAGE);
+    return;
+  }
+
+  const controller = new AbortController();
   let served: ServedDist | undefined;
   let browser: Browser | undefined;
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
   const timeoutPromise = new Promise<never>((_, reject) => {
     timeoutId = setTimeout(() => {
-      reject(new Error(`UI audit timed out after ${OVERALL_TIMEOUT_MS}ms`));
+      const error = new Error(
+        `UI audit timed out after ${OVERALL_TIMEOUT_MS}ms`,
+      );
+      controller.abort(error);
+      reject(error);
     }, OVERALL_TIMEOUT_MS);
   });
 
   const execute = async (): Promise<void> => {
     served = parsed.targetUrl
       ? undefined
-      : await deps.buildAndServeDist({ webRoot: WEB_ROOT });
+      : await deps.buildAndServeDist({
+          webRoot: WEB_ROOT,
+          signal: controller.signal,
+        });
     const baseUrl = parsed.targetUrl ?? served?.url ?? "";
 
     browser = await deps.launchBrowser();
@@ -769,6 +764,7 @@ export async function runCli(
     if (timeoutId !== undefined) {
       clearTimeout(timeoutId);
     }
+    controller.abort();
     await browser?.close();
     served?.stop();
   }

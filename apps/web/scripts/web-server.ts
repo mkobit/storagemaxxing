@@ -7,6 +7,7 @@ const DEFAULT_BUILD_TIMEOUT_MS = 120_000;
 export type BuildDistOptions = {
   readonly webRoot?: string;
   readonly timeoutMs?: number;
+  readonly signal?: AbortSignal;
 };
 
 export type ServedDist = {
@@ -131,32 +132,53 @@ async function buildDist(
   outDir: string,
   options: BuildDistOptions = {},
 ): Promise<void> {
+  options.signal?.throwIfAborted();
+
   const webRoot = options.webRoot ?? resolve(import.meta.dirname, "..");
   const timeoutMs = options.timeoutMs ?? DEFAULT_BUILD_TIMEOUT_MS;
+  const timeoutSignal = AbortSignal.timeout(timeoutMs);
+  const signal = options.signal
+    ? AbortSignal.any([timeoutSignal, options.signal])
+    : timeoutSignal;
 
   const proc = Bun.spawn(
     ["bun", "run", "build", "--", "--outDir", outDir, "--emptyOutDir"],
     {
       cwd: webRoot,
       detached: true,
-      signal: AbortSignal.timeout(timeoutMs),
+      signal,
       stdout: "inherit",
       stderr: "inherit",
     },
   );
 
-  try {
-    const exitCode = await proc.exited;
-    if (exitCode !== 0) {
-      throw new Error(`Web build failed with exit code ${exitCode}`);
-    }
-  } finally {
+  let exited = false;
+  const onAbort = (): void => {
     try {
       process.kill(-proc.pid, "SIGKILL");
     } catch {
       // Process group already exited
     }
-    await proc.exited;
+  };
+  signal.addEventListener("abort", onAbort, { once: true });
+
+  try {
+    const exitCode = await proc.exited;
+    exited = true;
+    signal.throwIfAborted();
+    if (exitCode !== 0) {
+      throw new Error(`Web build failed with exit code ${exitCode}`);
+    }
+  } finally {
+    signal.removeEventListener("abort", onAbort);
+    if (!exited) {
+      try {
+        process.kill(-proc.pid, "SIGKILL");
+      } catch {
+        // Process group already exited
+      }
+      await proc.exited;
+    }
   }
 }
 
@@ -168,6 +190,7 @@ async function buildDist(
 export async function buildAndServeDist(
   options: BuildDistOptions = {},
 ): Promise<ServedDist> {
+  options.signal?.throwIfAborted();
   const outDir = mkdtempSync(resolve(tmpdir(), "storagemaxxing-web-dist-"));
 
   try {
