@@ -8,11 +8,12 @@
     "packages/*"
   ],
   "scripts": {
-    "audit:ui": "bun run --filter @storagemaxxing/web audit:ui",
-    "audit:walkthrough": "bun run --filter @storagemaxxing/web audit:ui -- --walkthrough",
+    "audit:ui": "bun --cwd apps/web scripts/audit-ui.ts",
+    "audit:walkthrough": "bun --cwd apps/web scripts/audit-ui.ts --walkthrough",
     "build": "bun run --filter @storagemaxxing/web build",
     "check:ignore-parity": "bun scripts/check-gitignore-eslint-parity.ts",
     "check:sbx-env": "bun test ./scripts/check-sbx-env.test.ts ./scripts/setup-sbx-context.test.ts && bun scripts/check-sbx-env.ts",
+    "check:ui": "bun run typecheck && bun run lint && bun run test && bun run check-stories && bun run test:e2e && bun run audit:walkthrough",
     "check-stories": "bun run --filter @storagemaxxing/web check-stories",
     "dev": "bun run --filter @storagemaxxing/web dev",
     "format": "bun fmt .",
@@ -22,7 +23,7 @@
     "sbx:plan": "sbx env plan .sbx/sbxenv.yaml",
     "sbx:test:e2e": "sbx env exec .sbx/sbxenv.yaml -- bun run --filter @storagemaxxing/web test:e2e",
     "sbx:validate-kit": "sbx kit validate .sbx/kit",
-    "screenshot": "bun run --filter @storagemaxxing/web screenshot",
+    "screenshot": "bun --cwd apps/web scripts/screenshot.ts",
     "test": "bun test packages ./.agents/hooks && bun run --filter @storagemaxxing/web test",
     "test:e2e": "bun run --filter @storagemaxxing/web test:e2e",
     "typecheck": "tsc --noEmit && bun run --filter @storagemaxxing/web typecheck"

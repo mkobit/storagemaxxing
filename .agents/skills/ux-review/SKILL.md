@@ -5,29 +5,34 @@ description: Conduct structured UX critique and human-in-the-loop review of the 
 
 # UX review
 
-Run a 4-step UX review against captured UI states, `docs/user-journeys.md`, and `modern-web-guidance`, pausing for human critique before filing rework beads.
+Run a 4-step UX review against captured UI states, `docs/user-journeys.md`, and `modern-web-guidance`.
+
+## Modes
+
+- **HITL mode (default)**: Pause at Step 3 for human critique, priority adjustments, and scope decisions before creating or modifying UI rework beads.
+- **Autonomous mode** (when working on an already-claimed `apps/web` bead or unattended loop): Fix deterministic failures (`axeViolations`, `consoleErrors`, `pageErrors`, `horizontalOverflow`, `confusionFindings`) within the claimed bead scope, and file `status:needs-review` beads for subjective UX improvements.
 
 ## Workflow
 
 ### 1. Capture
 
-Run the walkthrough audit to capture desktop (`1280x800`) and mobile (`390x844`) states plus `walkthrough-report.json`:
+Run the walkthrough audit from the repository root to capture desktop (`1280x800`) and mobile (`390x844`) states plus `walkthrough-report.json`:
 
 ```bash
-bun run --cwd apps/web audit:ui -- --walkthrough
+bun run audit:walkthrough
 ```
 
 To target a live preview URL on the host instead of building locally, pass `--url=<preview-url>`:
 
 ```bash
-bun run --cwd apps/web audit:ui -- --walkthrough --url=<preview-url>
+bun run audit:walkthrough -- --url=<preview-url>
 ```
 
 For targeted component or state captures, run `screenshot`:
 
 ```bash
-bun run --cwd apps/web screenshot --all
-bun run --cwd apps/web screenshot -- --recipe=<name>
+bun run screenshot -- --all
+bun run screenshot -- --recipe=<name>
 ```
 
 Outputs:
@@ -41,7 +46,7 @@ Outputs:
 Review the numbered PNGs and `walkthrough-report.json` against:
 
 - `docs/user-journeys.md` (Space planner role, traits, and the 5 core journeys)
-- `bun x modern-web-guidance search "<query>"` and `bun x modern-web-guidance retrieve "<id>"` for relevant UI, layout, form, or accessibility patterns
+- `bun x modern-web-guidance search "<query>"` and `bun x modern-web-guidance retrieve "<id>"` (always use local `bun x modern-web-guidance`, not `npx -y modern-web-guidance@latest`; ignore `as any` snippets in upstream guides because `eslint.config.ts` forbids `any` and type assertions)
 
 Evaluate each screen using this rubric:
 
@@ -53,17 +58,17 @@ Evaluate each screen using this rubric:
 
 ### 3. Human-in-the-loop (HITL) checkpoint
 
-Present the key screenshots, `confusionFindings`, and proposed findings to the user.
-Pause for human critique, priority adjustments, and scope decisions before creating or modifying UI rework beads.
+In HITL mode, present the key screenshots, `confusionFindings`, and proposed findings to the user and pause before creating or modifying UI rework beads.
+In autonomous mode, skip this pause for deterministic failures within your claimed bead and record subjective findings as `status:needs-review` beads.
 
 ### 4. Record findings
 
-After human alignment, record approved work following `agent_docs/beads-workflow.md` and `agent_docs/operational-loop.md`:
+Record approved work following `agent_docs/beads-workflow.md` and `agent_docs/operational-loop.md`:
 
-- Create scoped, single-PR beads with `--acceptance`, `--validate`, a single `scope:` label, and `--deps discovered-from:<parent>` where applicable:
+- Create scoped, single-PR beads with a runnable `--acceptance` command, `--validate`, a single `scope:` label, and `--deps discovered-from:<parent>` where applicable:
 
 ```bash
-bd create "<title>" --description="<details>" -t <bug|task|feature> -p <0-4> -l scope:apps/web --validate --acceptance "<runnable command or observable condition>" --deps discovered-from:<parent-id>
+bd create "<title>" --description="<details>" -t <bug|task|feature> -p <0-4> -l scope:apps/web --validate --acceptance "<runnable test/lint/typecheck command>" --deps discovered-from:<parent-id>
 ```
 
-- Keep targeted fixes strictly within the approved bead scope.
+- After UI edits, verify with `bun run check:ui`.
