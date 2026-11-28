@@ -20,7 +20,8 @@ function makeStep(
 ): WalkthroughStepReport {
   return {
     step: "01-empty-state",
-    screenshot: ".screenshots/audit/walkthrough/desktop/01-empty-state.png",
+    screenshot:
+      "apps/web/.screenshots/audit/walkthrough/desktop/01-empty-state.png",
     horizontalOverflow: false,
     scrollWidth: 1280,
     innerWidth: 1280,
@@ -48,6 +49,7 @@ describe("audit-ui", () => {
   describe("parseAuditArgs", () => {
     it("defaults to single-page audit without targetUrl", () => {
       expect(parseAuditArgs([])).toEqual({
+        help: false,
         walkthrough: false,
         targetUrl: undefined,
       });
@@ -57,8 +59,17 @@ describe("audit-ui", () => {
       expect(
         parseAuditArgs(["--walkthrough", "--url=http://127.0.0.1:4173/"]),
       ).toEqual({
+        help: false,
         walkthrough: true,
         targetUrl: "http://127.0.0.1:4173",
+      });
+    });
+
+    it("parses --help", () => {
+      expect(parseAuditArgs(["--help"])).toEqual({
+        help: true,
+        walkthrough: false,
+        targetUrl: undefined,
       });
     });
   });
@@ -295,6 +306,19 @@ describe("audit-ui", () => {
       const parsed = JSON.parse(reportEntry![1]) as WalkthroughReport;
       expect(parsed.summary.totalSteps).toBe(14);
       expect(parsed.summary.passed).toBe(true);
+      expect(parsed.viewports[0]?.steps[0]?.screenshot).toBe(
+        "apps/web/.screenshots/audit/walkthrough/desktop/01-empty-state.png",
+      );
+    });
+
+    it("exits early without launching browser when --help is passed", async () => {
+      const { deps, written, screenshots, state } = createMockAuditDeps(0);
+      await runCli(["--help"], deps);
+
+      expect(state.closedBrowser).toBe(false);
+      expect(state.stoppedServer).toBe(false);
+      expect(screenshots).toHaveLength(0);
+      expect(written.size).toBe(0);
     });
 
     it("sets process.exitCode = 1 when walkthrough records axe violations", async () => {

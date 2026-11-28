@@ -103,6 +103,8 @@ describe("parseScreenshotArgs", () => {
   it("parses default, --all, --recipe, --url, and positional route", () => {
     expect(parseScreenshotArgs([])).toEqual({
       all: false,
+      help: false,
+      listRecipes: false,
       recipeName: undefined,
       route: "/",
       targetUrl: undefined,
@@ -111,21 +113,61 @@ describe("parseScreenshotArgs", () => {
       parseScreenshotArgs(["--all", "--url=http://127.0.0.1:4173"]),
     ).toEqual({
       all: true,
+      help: false,
+      listRecipes: false,
       recipeName: undefined,
       route: "/",
       targetUrl: "http://127.0.0.1:4173",
     });
     expect(parseScreenshotArgs(["--recipe=empty-state", "spaces/1"])).toEqual({
       all: false,
+      help: false,
+      listRecipes: false,
       recipeName: "empty-state",
       route: "/spaces/1",
       targetUrl: undefined,
     });
+    expect(parseScreenshotArgs(["--recipe", "empty-state"])).toEqual({
+      all: false,
+      help: false,
+      listRecipes: false,
+      recipeName: "empty-state",
+      route: "/",
+      targetUrl: undefined,
+    });
   });
 
-  it("rejects combining --all with --recipe", () => {
+  it("parses --help and --list-recipes", () => {
+    expect(parseScreenshotArgs(["--help"])).toEqual({
+      all: false,
+      help: true,
+      listRecipes: false,
+      recipeName: undefined,
+      route: "/",
+      targetUrl: undefined,
+    });
+    expect(parseScreenshotArgs(["--list-recipes"])).toEqual({
+      all: false,
+      help: false,
+      listRecipes: true,
+      recipeName: undefined,
+      route: "/",
+      targetUrl: undefined,
+    });
+  });
+
+  it("rejects missing --recipe value and combining --all with --recipe", () => {
+    expect(() => parseScreenshotArgs(["--recipe"])).toThrow(
+      "--recipe requires a recipe name",
+    );
+    expect(() => parseScreenshotArgs(["--recipe="])).toThrow(
+      "--recipe requires a recipe name",
+    );
     expect(() =>
       parseScreenshotArgs(["--all", "--recipe=empty-state"]),
+    ).toThrow("Cannot combine --all with --recipe");
+    expect(() =>
+      parseScreenshotArgs(["--all", "--recipe", "empty-state"]),
     ).toThrow("Cannot combine --all with --recipe");
   });
 });
