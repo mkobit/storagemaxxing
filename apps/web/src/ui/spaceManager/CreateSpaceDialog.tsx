@@ -91,6 +91,7 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
 
   return (
     <div
+      data-testid="create-space-dialog"
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-space-title"

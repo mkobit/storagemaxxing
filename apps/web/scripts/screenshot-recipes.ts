@@ -10,7 +10,7 @@ export type ScreenshotRecipe = {
   readonly run: (page: Page) => Promise<void>;
 };
 
-type CreateSpaceOptions = {
+export type CreateSpaceOptions = {
   readonly name: string;
   readonly system: "schaller" | "gridfinity" | "akromils" | "opengrid";
   readonly columns: string;
@@ -20,17 +20,24 @@ type CreateSpaceOptions = {
 
 export const DEFAULT_VIEWPORT: ViewportSize = { width: 1280, height: 800 };
 
-const createSpace = async (
+export const fillAndSubmitCreateSpace = async (
   page: Page,
   options: CreateSpaceOptions,
 ): Promise<void> => {
-  await page.getByTestId("create-space-open").click();
   await page.getByTestId("create-space-name").fill(options.name);
   await page.getByTestId("create-space-system").selectOption(options.system);
   await page.getByTestId("create-space-columns").fill(options.columns);
   await page.getByTestId("create-space-rows").fill(options.rows);
   await page.getByTestId("create-space-depth").fill(options.depth);
   await page.getByTestId("create-space-submit").click();
+};
+
+const createSpace = async (
+  page: Page,
+  options: CreateSpaceOptions,
+): Promise<void> => {
+  await page.getByTestId("create-space-open").click();
+  await fillAndSubmitCreateSpace(page, options);
 };
 
 const createGoldenPathSpace = async (page: Page): Promise<void> => {

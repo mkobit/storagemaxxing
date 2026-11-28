@@ -131,6 +131,7 @@ export const ConstraintRow: React.FC<ConstraintRowProps> = ({
         {onDelete && (
           <button
             onClick={onDelete}
+            data-testid="remove-constraint"
             className="cursor-pointer border-none bg-transparent px-2 py-0 text-xl leading-none text-status-danger"
             title="Remove constraint"
           >

@@ -21,18 +21,21 @@ export const App: React.FC = () => {
       <AppHeader />
       <div className="flex gap-4 bg-surface-sunken p-2 text-text-primary">
         <button
+          data-testid="tab-layout"
           className={activeTab === "layout" ? "font-bold" : "font-normal"}
           onClick={() => setActiveTab("layout")}
         >
           Layout
         </button>
         <button
+          data-testid="tab-bom"
           className={activeTab === "bom" ? "font-bold" : "font-normal"}
           onClick={() => setActiveTab("bom")}
         >
           BOM
         </button>
         <button
+          data-testid="tab-options"
           className={activeTab === "options" ? "font-bold" : "font-normal"}
           onClick={() => setActiveTab("options")}
         >

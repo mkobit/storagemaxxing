@@ -25,6 +25,7 @@ export const ConstraintInputs: React.FC<ConstraintInputsProps> = ({
           min={constraint.mode === "hard" ? 1 : 0}
           value={constraint.lo}
           onChange={onMinChange}
+          data-testid="min-input"
           className="w-15"
         />
       </label>
@@ -36,6 +37,7 @@ export const ConstraintInputs: React.FC<ConstraintInputsProps> = ({
           value={constraint.hi ?? ""}
           onChange={onMaxChange}
           placeholder="none"
+          data-testid="max-input"
           className="w-15"
         />
       </label>

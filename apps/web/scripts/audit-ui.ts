@@ -1,27 +1,43 @@
 import AxeBuilder from "@axe-core/playwright";
-import { chromium, type ConsoleMessage } from "@playwright/test";
+import {
+  chromium,
+  type Browser,
+  type ConsoleMessage,
+  type Page,
+} from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { fillAndSubmitCreateSpace } from "./screenshot-recipes";
 import { buildAndServeDist, parseUrlArg, type ServedDist } from "./web-server";
 
 const WEB_ROOT = resolve(import.meta.dirname, "..");
 const OUT_DIR = resolve(WEB_ROOT, ".screenshots/audit");
+const WALKTHROUGH_OUT_DIR = resolve(OUT_DIR, "walkthrough");
 const PAGE_TIMEOUT_MS = 15_000;
+const OVERALL_TIMEOUT_MS = 180_000;
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
+export const MIN_MAIN_PANE_WIDTH_PX = 200;
 
-const VIEWPORTS = [
+export const VIEWPORTS = [
   { name: "desktop", width: 1280, height: 800 },
   { name: "mobile", width: 390, height: 844 },
 ] as const;
 
-type AxeViolationSummary = {
+export type ViewportName = (typeof VIEWPORTS)[number]["name"];
+
+export type AuditCliArgs = {
+  readonly walkthrough: boolean;
+  readonly targetUrl: string | undefined;
+};
+
+export type AxeViolationSummary = {
   readonly help: string;
   readonly id: string;
   readonly impact: string;
   readonly nodeCount: number;
 };
 
-type ViewportReport = {
+export type ViewportReport = {
   readonly axeViolationCount: number;
   readonly axeViolations: readonly AxeViolationSummary[];
   readonly consoleErrors: readonly string[];
@@ -31,96 +47,634 @@ type ViewportReport = {
   readonly pageErrors: readonly string[];
   readonly screenshot: string;
   readonly scrollWidth: number;
-  readonly viewport: (typeof VIEWPORTS)[number]["name"];
+  readonly viewport: ViewportName;
   readonly width: number;
 };
 
-type AuditReport = {
+export type AuditReport = {
   readonly generatedAt: string;
   readonly viewports: readonly ViewportReport[];
 };
 
-const targetUrl = parseUrlArg(process.argv.slice(2));
-const served: ServedDist | undefined = targetUrl
-  ? undefined
-  : await buildAndServeDist({ webRoot: WEB_ROOT });
-const baseUrl = targetUrl ?? served?.url ?? "";
+export type ConfusionFindingKind =
+  | "zero-size-control"
+  | "clipped-control"
+  | "squished-main-pane"
+  | "blank-canvas";
 
-mkdirSync(OUT_DIR, { recursive: true });
+export type ConfusionFinding = {
+  readonly kind: ConfusionFindingKind;
+  readonly message: string;
+  readonly selector?: string;
+};
 
-try {
-  const browser = await chromium.launch();
-  const viewports: ViewportReport[] = [];
+export type ControlMetrics = {
+  readonly selector: string;
+  readonly label: string;
+  readonly width: number;
+  readonly height: number;
+  readonly scrollWidth: number;
+  readonly clientWidth: number;
+};
 
-  try {
-    for (const vp of VIEWPORTS) {
-      const context = await browser.newContext({
-        viewport: { width: vp.width, height: vp.height },
-      });
-      const page = await context.newPage();
-      const consoleErrors: string[] = [];
-      const pageErrors: string[] = [];
+export type LayoutMetricsSnapshot = {
+  readonly spaceActive: boolean;
+  readonly mainPaneWidth: number | null;
+  readonly canvasWidth: number | null;
+  readonly canvasHeight: number | null;
+  readonly canvasHasNonZeroPixels: boolean | null;
+  readonly controls: readonly ControlMetrics[];
+};
 
-      const onConsole = (msg: ConsoleMessage): void => {
-        if (msg.type() === "error") {
-          consoleErrors.push(msg.text());
+export const WALKTHROUGH_STEPS = [
+  "01-empty-state",
+  "02-sample-drawer",
+  "03-create-space-dialog",
+  "04-created-space",
+  "05-added-bin-constraint",
+  "06-bom-tab",
+  "07-options-tab",
+] as const;
+
+export type WalkthroughStepName = (typeof WALKTHROUGH_STEPS)[number];
+
+export type WalkthroughStepReport = {
+  readonly step: WalkthroughStepName;
+  readonly screenshot: string;
+  readonly horizontalOverflow: boolean;
+  readonly scrollWidth: number;
+  readonly innerWidth: number;
+  readonly consoleErrors: readonly string[];
+  readonly pageErrors: readonly string[];
+  readonly axeViolationCount: number;
+  readonly axeViolations: readonly AxeViolationSummary[];
+  readonly confusionFindings: readonly ConfusionFinding[];
+};
+
+export type WalkthroughViewportReport = {
+  readonly viewport: ViewportName;
+  readonly width: number;
+  readonly height: number;
+  readonly steps: readonly WalkthroughStepReport[];
+};
+
+export type WalkthroughReport = {
+  readonly generatedAt: string;
+  readonly viewports: readonly WalkthroughViewportReport[];
+  readonly summary: {
+    readonly totalSteps: number;
+    readonly totalConsoleErrors: number;
+    readonly totalPageErrors: number;
+    readonly totalAxeViolations: number;
+    readonly totalConfusionFindings: number;
+    readonly passed: boolean;
+  };
+};
+
+export type AxeAnalyzeResult = {
+  readonly violations: ReadonlyArray<{
+    readonly help: string;
+    readonly id: string;
+    readonly impact?: string | null;
+    readonly nodes: ReadonlyArray<unknown>;
+  }>;
+};
+
+export type AuditDependencies = {
+  readonly buildAndServeDist?: typeof buildAndServeDist;
+  readonly launchBrowser?: () => Promise<Browser>;
+  readonly analyzeAxe?: (page: Page) => Promise<AxeAnalyzeResult>;
+  readonly writeFile?: (path: string, content: string) => Promise<unknown>;
+  readonly ensureDir?: (path: string) => void;
+};
+
+const defaultAnalyzeAxe = (page: Page): Promise<AxeAnalyzeResult> =>
+  new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+
+const defaultDeps: Required<AuditDependencies> = {
+  buildAndServeDist,
+  launchBrowser: () => chromium.launch(),
+  analyzeAxe: defaultAnalyzeAxe,
+  writeFile: (path, content) => Bun.write(path, content),
+  ensureDir: (path) => {
+    mkdirSync(path, { recursive: true });
+  },
+};
+export function parseAuditArgs(args: readonly string[]): AuditCliArgs {
+  return {
+    walkthrough: args.includes("--walkthrough"),
+    targetUrl: parseUrlArg(args),
+  };
+}
+
+/**
+ * Evaluates a DOM layout metrics snapshot for non-fatal UX confusion findings.
+ */
+export function evaluateConfusionFindings(
+  snapshot: LayoutMetricsSnapshot,
+): readonly ConfusionFinding[] {
+  const controlFindings: readonly ConfusionFinding[] =
+    snapshot.controls.flatMap((control): readonly ConfusionFinding[] => {
+      if (control.width <= 0 || control.height <= 0) {
+        return [
+          {
+            kind: "zero-size-control",
+            selector: control.selector,
+            message: `Visible control "${control.label}" has zero dimension (${control.width}x${control.height})`,
+          },
+        ];
+      }
+      if (
+        control.clientWidth > 0 &&
+        control.scrollWidth > control.clientWidth + 1
+      ) {
+        return [
+          {
+            kind: "clipped-control",
+            selector: control.selector,
+            message: `Control "${control.label}" is horizontally clipped (scrollWidth=${control.scrollWidth} > clientWidth=${control.clientWidth})`,
+          },
+        ];
+      }
+      return [];
+    });
+
+  const mainPaneFindings: readonly ConfusionFinding[] =
+    snapshot.mainPaneWidth !== null &&
+    snapshot.mainPaneWidth < MIN_MAIN_PANE_WIDTH_PX
+      ? [
+          {
+            kind: "squished-main-pane",
+            message: `Main pane width ${snapshot.mainPaneWidth}px is below ${MIN_MAIN_PANE_WIDTH_PX}px`,
+          },
+        ]
+      : [];
+
+  const blankCanvasFindings: readonly ConfusionFinding[] =
+    snapshot.spaceActive &&
+    (snapshot.canvasWidth === null ||
+      snapshot.canvasHeight === null ||
+      snapshot.canvasWidth <= 0 ||
+      snapshot.canvasHeight <= 0 ||
+      snapshot.canvasHasNonZeroPixels === false)
+      ? [
+          {
+            kind: "blank-canvas",
+            message:
+              "Active space layout canvas is missing, zero-sized, or blank",
+          },
+        ]
+      : [];
+
+  return [...controlFindings, ...mainPaneFindings, ...blankCanvasFindings];
+}
+
+/**
+ * Returns `true` when any walkthrough step recorded console errors, page errors,
+ * or accessibility violations. Non-fatal confusion findings do not fail the run.
+ */
+export function shouldFailWalkthrough(
+  viewports: readonly WalkthroughViewportReport[],
+): boolean {
+  return viewports.some((vp) =>
+    vp.steps.some(
+      (step) =>
+        step.consoleErrors.length > 0 ||
+        step.pageErrors.length > 0 ||
+        step.axeViolationCount > 0,
+    ),
+  );
+}
+
+/**
+ * Builds the serialized walkthrough report with aggregated error and finding counts.
+ */
+export function buildWalkthroughReport(
+  viewports: readonly WalkthroughViewportReport[],
+  generatedAt: string = new Date().toISOString(),
+): WalkthroughReport {
+  const allSteps = viewports.flatMap((vp) => vp.steps);
+  const totalConsoleErrors = allSteps.reduce(
+    (sum, s) => sum + s.consoleErrors.length,
+    0,
+  );
+  const totalPageErrors = allSteps.reduce(
+    (sum, s) => sum + s.pageErrors.length,
+    0,
+  );
+  const totalAxeViolations = allSteps.reduce(
+    (sum, s) => sum + s.axeViolationCount,
+    0,
+  );
+  const totalConfusionFindings = allSteps.reduce(
+    (sum, s) => sum + s.confusionFindings.length,
+    0,
+  );
+
+  return {
+    generatedAt,
+    viewports,
+    summary: {
+      totalSteps: allSteps.length,
+      totalConsoleErrors,
+      totalPageErrors,
+      totalAxeViolations,
+      totalConfusionFindings,
+      passed:
+        totalConsoleErrors === 0 &&
+        totalPageErrors === 0 &&
+        totalAxeViolations === 0,
+    },
+  };
+}
+
+async function collectLayoutMetricsSnapshot(
+  page: Page,
+  expectActiveCanvas: boolean,
+): Promise<LayoutMetricsSnapshot> {
+  return page.evaluate((spaceActive) => {
+    const mainPaneEl = [
+      document.querySelector('[data-testid="layout-viewport"]'),
+      document.querySelector('[data-testid="bom-panel"]'),
+      document.querySelector('[data-testid="options-panel"]'),
+    ].find((el) => el instanceof HTMLElement && el.closest(".hidden") === null);
+    const mainPaneWidth = mainPaneEl
+      ? Math.round(mainPaneEl.getBoundingClientRect().width)
+      : null;
+
+    const canvasEl = document.querySelector("canvas");
+    let canvasWidth: number | null = null;
+    let canvasHeight: number | null = null;
+    let canvasHasNonZeroPixels: boolean | null = null;
+
+    if (canvasEl instanceof HTMLCanvasElement) {
+      const rect = canvasEl.getBoundingClientRect();
+      canvasWidth = Math.round(rect.width);
+      canvasHeight = Math.round(rect.height);
+      const ctx = canvasEl.getContext("2d");
+      if (ctx && canvasEl.width > 0 && canvasEl.height > 0) {
+        const data = ctx.getImageData(
+          0,
+          0,
+          canvasEl.width,
+          canvasEl.height,
+        ).data;
+        let hasPixel = false;
+        for (let i = 3; i < data.length; i += 64) {
+          if (data[i] > 0) {
+            hasPixel = true;
+            break;
+          }
         }
-      };
-      const onPageError = (err: Error): void => {
-        pageErrors.push(err.message);
-      };
-
-      page.on("console", onConsole);
-      page.on("pageerror", onPageError);
-
-      try {
-        await page.goto(baseUrl, {
-          waitUntil: "domcontentloaded",
-          timeout: PAGE_TIMEOUT_MS,
-        });
-        await page.waitForSelector('[data-testid="toolbar"]', {
-          timeout: PAGE_TIMEOUT_MS,
-        });
-        await page.evaluate(() => document.fonts.ready);
-
-        const { scrollWidth, innerWidth } = await page.evaluate(() => ({
-          scrollWidth: document.documentElement.scrollWidth,
-          innerWidth: window.innerWidth,
-        }));
-
-        const screenshotPath = resolve(OUT_DIR, `${vp.name}.png`);
-        await page.screenshot({ path: screenshotPath, fullPage: true });
-
-        const axeResults = await new AxeBuilder({ page })
-          .withTags(WCAG_TAGS)
-          .analyze();
-
-        viewports.push({
-          axeViolationCount: axeResults.violations.length,
-          axeViolations: axeResults.violations.map((v) => ({
-            help: v.help,
-            id: v.id,
-            impact: v.impact ?? "unknown",
-            nodeCount: v.nodes.length,
-          })),
-          consoleErrors,
-          height: vp.height,
-          horizontalOverflow: scrollWidth > innerWidth,
-          innerWidth,
-          pageErrors,
-          screenshot: `.screenshots/audit/${vp.name}.png`,
-          scrollWidth,
-          viewport: vp.name,
-          width: vp.width,
-        });
-      } finally {
-        page.off("console", onConsole);
-        page.off("pageerror", onPageError);
-        await context.close();
+        canvasHasNonZeroPixels = hasPixel;
       }
     }
+
+    const controls: ControlMetrics[] = [];
+    const candidates = document.querySelectorAll(
+      'button, input:not([type="hidden"]), select, a[href]',
+    );
+    for (const el of candidates) {
+      if (!(el instanceof HTMLElement)) continue;
+      const style = window.getComputedStyle(el);
+      if (
+        style.display === "none" ||
+        style.visibility === "hidden" ||
+        el.closest(".hidden") !== null
+      ) {
+        continue;
+      }
+      const rect = el.getBoundingClientRect();
+      const testId = el.getAttribute("data-testid");
+      const selector = testId
+        ? `[data-testid="${testId}"]`
+        : el.tagName.toLowerCase();
+      const label =
+        el.getAttribute("aria-label") ??
+        el.textContent?.trim().slice(0, 40) ??
+        selector;
+      controls.push({
+        selector,
+        label: label || selector,
+        width: Math.round(rect.width),
+        height: Math.round(rect.height),
+        scrollWidth: el.scrollWidth,
+        clientWidth: el.clientWidth,
+      });
+    }
+
+    return {
+      spaceActive,
+      mainPaneWidth,
+      canvasWidth,
+      canvasHeight,
+      canvasHasNonZeroPixels,
+      controls,
+    };
+  }, expectActiveCanvas);
+}
+
+async function captureWalkthroughStep(
+  page: Page,
+  viewportName: ViewportName,
+  step: WalkthroughStepName,
+  expectActiveCanvas: boolean,
+  consoleErrors: string[],
+  pageErrors: string[],
+  deps: Required<AuditDependencies>,
+): Promise<WalkthroughStepReport> {
+  await page.evaluate(() => document.fonts.ready);
+
+  const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }));
+
+  const stepDir = resolve(WALKTHROUGH_OUT_DIR, viewportName);
+  deps.ensureDir(stepDir);
+  const screenshotPath = resolve(stepDir, `${step}.png`);
+  await page.screenshot({ path: screenshotPath, fullPage: true });
+
+  const axeResults = await deps.analyzeAxe(page);
+
+  const snapshot = await collectLayoutMetricsSnapshot(page, expectActiveCanvas);
+  const confusionFindings = evaluateConfusionFindings(snapshot);
+
+  const stepConsoleErrors = [...consoleErrors];
+  const stepPageErrors = [...pageErrors];
+  consoleErrors.length = 0;
+  pageErrors.length = 0;
+
+  return {
+    step,
+    screenshot: `.screenshots/audit/walkthrough/${viewportName}/${step}.png`,
+    horizontalOverflow: scrollWidth > innerWidth,
+    scrollWidth,
+    innerWidth,
+    consoleErrors: stepConsoleErrors,
+    pageErrors: stepPageErrors,
+    axeViolationCount: axeResults.violations.length,
+    axeViolations: axeResults.violations.map((v) => ({
+      help: v.help,
+      id: v.id,
+      impact: v.impact ?? "unknown",
+      nodeCount: v.nodes.length,
+    })),
+    confusionFindings,
+  };
+}
+
+async function runWalkthroughForViewport(
+  browser: Browser,
+  baseUrl: string,
+  vp: (typeof VIEWPORTS)[number],
+  deps: Required<AuditDependencies>,
+): Promise<WalkthroughViewportReport> {
+  const context = await browser.newContext({
+    viewport: { width: vp.width, height: vp.height },
+  });
+  const page = await context.newPage();
+  const consoleErrors: string[] = [];
+  const pageErrors: string[] = [];
+
+  const onConsole = (msg: ConsoleMessage): void => {
+    if (msg.type() === "error") {
+      consoleErrors.push(msg.text());
+    }
+  };
+  const onPageError = (err: Error): void => {
+    pageErrors.push(err.message);
+  };
+
+  page.on("console", onConsole);
+  page.on("pageerror", onPageError);
+
+  try {
+    const steps: WalkthroughStepReport[] = [];
+
+    // 01-empty-state
+    await page.goto(baseUrl, {
+      waitUntil: "domcontentloaded",
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    await page.waitForSelector('[data-testid="toolbar"]', {
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    await page.waitForSelector('[data-testid="empty-state-onboarding"]', {
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    steps.push(
+      await captureWalkthroughStep(
+        page,
+        vp.name,
+        "01-empty-state",
+        false,
+        consoleErrors,
+        pageErrors,
+        deps,
+      ),
+    );
+
+    // 02-sample-drawer
+    await page.getByTestId("empty-state-try-sample").click();
+    await page.waitForSelector('[data-testid="layout-validity-badge"]', {
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    steps.push(
+      await captureWalkthroughStep(
+        page,
+        vp.name,
+        "02-sample-drawer",
+        true,
+        consoleErrors,
+        pageErrors,
+        deps,
+      ),
+    );
+
+    // 03-create-space-dialog
+    await page.getByTestId("create-space-open").click();
+    await page.waitForSelector('[data-testid="create-space-dialog"]', {
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    steps.push(
+      await captureWalkthroughStep(
+        page,
+        vp.name,
+        "03-create-space-dialog",
+        false,
+        consoleErrors,
+        pageErrors,
+        deps,
+      ),
+    );
+
+    // 04-created-space
+    await fillAndSubmitCreateSpace(page, {
+      name: "Walkthrough space",
+      system: "schaller",
+      columns: "24",
+      rows: "24",
+      depth: "3",
+    });
+    await page.waitForSelector('[data-testid="create-space-dialog"]', {
+      state: "detached",
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    await page.waitForSelector('[data-testid="add-bin-schaller-1x1x2"]', {
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    steps.push(
+      await captureWalkthroughStep(
+        page,
+        vp.name,
+        "04-created-space",
+        true,
+        consoleErrors,
+        pageErrors,
+        deps,
+      ),
+    );
+
+    // 05-added-bin-constraint
+    await page.getByTestId("add-bin-schaller-1x1x2").click();
+    await page.waitForSelector(
+      '[data-testid="constraint-row-schaller-1x1x2"]',
+      { timeout: PAGE_TIMEOUT_MS },
+    );
+    steps.push(
+      await captureWalkthroughStep(
+        page,
+        vp.name,
+        "05-added-bin-constraint",
+        true,
+        consoleErrors,
+        pageErrors,
+        deps,
+      ),
+    );
+
+    // 06-bom-tab
+    await page.getByTestId("tab-bom").click();
+    await page.waitForSelector('[data-testid="bom-panel"]', {
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    await page.waitForSelector('[data-testid="bom-row-schaller-1x1x2"]', {
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    steps.push(
+      await captureWalkthroughStep(
+        page,
+        vp.name,
+        "06-bom-tab",
+        false,
+        consoleErrors,
+        pageErrors,
+        deps,
+      ),
+    );
+
+    // 07-options-tab
+    await page.getByTestId("tab-options").click();
+    await page.waitForSelector('[data-testid="strategy-card-schaller"]', {
+      timeout: PAGE_TIMEOUT_MS,
+    });
+    steps.push(
+      await captureWalkthroughStep(
+        page,
+        vp.name,
+        "07-options-tab",
+        false,
+        consoleErrors,
+        pageErrors,
+        deps,
+      ),
+    );
+
+    return {
+      viewport: vp.name,
+      width: vp.width,
+      height: vp.height,
+      steps,
+    };
   } finally {
-    await browser.close();
+    page.off("console", onConsole);
+    page.off("pageerror", onPageError);
+    await context.close();
+  }
+}
+
+async function runSinglePageAudit(
+  browser: Browser,
+  baseUrl: string,
+  deps: Required<AuditDependencies>,
+): Promise<void> {
+  deps.ensureDir(OUT_DIR);
+  const viewports: ViewportReport[] = [];
+
+  for (const vp of VIEWPORTS) {
+    const context = await browser.newContext({
+      viewport: { width: vp.width, height: vp.height },
+    });
+    const page = await context.newPage();
+    const consoleErrors: string[] = [];
+    const pageErrors: string[] = [];
+
+    const onConsole = (msg: ConsoleMessage): void => {
+      if (msg.type() === "error") {
+        consoleErrors.push(msg.text());
+      }
+    };
+    const onPageError = (err: Error): void => {
+      pageErrors.push(err.message);
+    };
+
+    page.on("console", onConsole);
+    page.on("pageerror", onPageError);
+
+    try {
+      await page.goto(baseUrl, {
+        waitUntil: "domcontentloaded",
+        timeout: PAGE_TIMEOUT_MS,
+      });
+      await page.waitForSelector('[data-testid="toolbar"]', {
+        timeout: PAGE_TIMEOUT_MS,
+      });
+      await page.evaluate(() => document.fonts.ready);
+
+      const { scrollWidth, innerWidth } = await page.evaluate(() => ({
+        scrollWidth: document.documentElement.scrollWidth,
+        innerWidth: window.innerWidth,
+      }));
+
+      const screenshotPath = resolve(OUT_DIR, `${vp.name}.png`);
+      await page.screenshot({ path: screenshotPath, fullPage: true });
+
+      const axeResults = await deps.analyzeAxe(page);
+
+      viewports.push({
+        axeViolationCount: axeResults.violations.length,
+        axeViolations: axeResults.violations.map((v) => ({
+          help: v.help,
+          id: v.id,
+          impact: v.impact ?? "unknown",
+          nodeCount: v.nodes.length,
+        })),
+        consoleErrors,
+        height: vp.height,
+        horizontalOverflow: scrollWidth > innerWidth,
+        innerWidth,
+        pageErrors,
+        screenshot: `.screenshots/audit/${vp.name}.png`,
+        scrollWidth,
+        viewport: vp.name,
+        width: vp.width,
+      });
+    } finally {
+      page.off("console", onConsole);
+      page.off("pageerror", onPageError);
+      await context.close();
+    }
   }
 
   const report: AuditReport = {
@@ -129,14 +683,102 @@ try {
   };
 
   const reportPath = resolve(OUT_DIR, "report.json");
-  await Bun.write(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+  await deps.writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
 
-  console.log(`Audit report written to .screenshots/audit/report.json`);
+  console.log("Audit report written to .screenshots/audit/report.json");
   for (const vp of viewports) {
     console.log(
       `  ${vp.viewport} (${vp.width}x${vp.height}): overflow=${vp.horizontalOverflow}, consoleErrors=${vp.consoleErrors.length}, pageErrors=${vp.pageErrors.length}, axeViolations=${vp.axeViolationCount}`,
     );
   }
-} finally {
-  served?.stop();
+}
+
+async function runWalkthroughAudit(
+  browser: Browser,
+  baseUrl: string,
+  deps: Required<AuditDependencies>,
+): Promise<boolean> {
+  deps.ensureDir(WALKTHROUGH_OUT_DIR);
+  const viewports: WalkthroughViewportReport[] = [];
+
+  for (const vp of VIEWPORTS) {
+    viewports.push(await runWalkthroughForViewport(browser, baseUrl, vp, deps));
+  }
+
+  const report = buildWalkthroughReport(viewports);
+  const reportPath = resolve(WALKTHROUGH_OUT_DIR, "walkthrough-report.json");
+  await deps.writeFile(reportPath, `${JSON.stringify(report, null, 2)}\n`);
+
+  console.log(
+    "Walkthrough report written to .screenshots/audit/walkthrough/walkthrough-report.json",
+  );
+  for (const vp of viewports) {
+    console.log(`  ${vp.viewport} (${vp.width}x${vp.height}):`);
+    for (const step of vp.steps) {
+      console.log(
+        `    ${step.step}: overflow=${step.horizontalOverflow}, consoleErrors=${step.consoleErrors.length}, pageErrors=${step.pageErrors.length}, axeViolations=${step.axeViolationCount}, confusionFindings=${step.confusionFindings.length}`,
+      );
+    }
+  }
+
+  return shouldFailWalkthrough(viewports);
+}
+
+/**
+ * CLI entrypoint for `audit-ui.ts`.
+ */
+export async function runCli(
+  args: readonly string[],
+  overrides: AuditDependencies = {},
+): Promise<void> {
+  const deps: Required<AuditDependencies> = { ...defaultDeps, ...overrides };
+  const parsed = parseAuditArgs(args);
+
+  let served: ServedDist | undefined;
+  let browser: Browser | undefined;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      reject(new Error(`UI audit timed out after ${OVERALL_TIMEOUT_MS}ms`));
+    }, OVERALL_TIMEOUT_MS);
+  });
+
+  const execute = async (): Promise<void> => {
+    served = parsed.targetUrl
+      ? undefined
+      : await deps.buildAndServeDist({ webRoot: WEB_ROOT });
+    const baseUrl = parsed.targetUrl ?? served?.url ?? "";
+
+    browser = await deps.launchBrowser();
+
+    if (parsed.walkthrough) {
+      const failed = await runWalkthroughAudit(browser, baseUrl, deps);
+      if (failed) {
+        process.exitCode = 1;
+      }
+      return;
+    }
+
+    await runSinglePageAudit(browser, baseUrl, deps);
+  };
+
+  try {
+    await Promise.race([execute(), timeoutPromise]);
+  } finally {
+    if (timeoutId !== undefined) {
+      clearTimeout(timeoutId);
+    }
+    await browser?.close();
+    served?.stop();
+  }
+}
+
+if (import.meta.main) {
+  try {
+    await runCli(process.argv.slice(2));
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : String(error));
+    process.exit(1);
+  }
 }
