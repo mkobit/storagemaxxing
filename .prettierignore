@@ -10,3 +10,6 @@ packages/packer/src/gen/
 # Synced external skill files and lockfile managed by `skills` CLI.
 .agents/skills/modern-web-guidance/
 skills-lock.json
+
+# Repo-local git worktrees (globally gitignored).
+.worktrees/

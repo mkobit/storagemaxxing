@@ -15,13 +15,15 @@ bun run --filter @storagemaxxing/web playwright:install
 **Capture a screenshot:**
 
 ```bash
-bun run screenshot                            # captures http://localhost:5173/
-bun run screenshot -- /canvas                 # captures a specific route
+bun run screenshot                            # builds and serves an isolated dist/ and captures /
+bun run screenshot -- --all                   # captures all recipes in scripts/screenshot-recipes.ts
 bun run screenshot -- --recipe=options-mode   # drives app state to a named UI, then captures
+bun run screenshot -- --url=http://localhost:5173/ # attaches to an already-running dev server
+bun run audit:walkthrough                     # runs the 7-step desktop + mobile UX walkthrough
 ```
 
-Output: `.screenshots/latest.png` at workspace root.
-Read this file to verify visual state — it shows exactly what the UI looks like.
+Output: `.screenshots/latest.png` (single capture) or `.screenshots/<recipe>.png` (`--all`) at workspace root; walkthrough captures and `walkthrough-report.json` are written to `apps/web/.screenshots/audit/walkthrough/`.
+Read these files to verify visual state — they show what the UI renders.
 
 **Recipes:** a recipe drives the app to a specific UI state (e.g. a component reachable only after creating a space and adding a bin) before capturing, so a single-component visual check doesn't require hand-writing a one-off Playwright script.
 Recipes live in `scripts/screenshot-recipes.ts`; run with an unknown `--recipe=` name to print the current list.
@@ -29,8 +31,8 @@ Add a new recipe there — not a fresh throwaway script — when a future check 
 
 **Rules:**
 
-- The dev server MUST be running first (`bun run dev`). Always start a **fresh** server — do not reattach to a stale session, as a stale Vite optimization cache causes React to fail to load entirely (empty page, 504 errors).
-- Always take a screenshot before starting UI work (baseline) and after (verify).
+- By default, `bun run screenshot` and `bun run audit:walkthrough` build into an isolated temp directory and serve it in-process via `Bun.serve`, avoiding stale Vite dev-server caches. Only pass `--url=http://localhost:5173` if you just started a fresh `bun run dev`.
+- Always take a screenshot or walkthrough before starting UI work (baseline) and after (verify).
 - `.screenshots/` is gitignored — these are ephemeral dev-time files.
 - Timestamped copies are also saved for session history.
 - Use `bun run screenshot` / `bun run test:e2e` (this project's own `@playwright/test` + bun setup) for in-browser verification. Reach for a generic testing skill's own scripting pattern only if this project's tooling can't do the job — a generic skill's Python-based Playwright path isn't installed here and won't run.

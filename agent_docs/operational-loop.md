@@ -5,7 +5,7 @@ All agents MUST coordinate using **Beads** (Execution/Tasking). The session RESU
 ## Operational Rules
 
 - Never modify a file unless you own the claim on its Bead.
-- If working on `apps/web`, run `bun run dev` then `bun run screenshot` for a baseline before touching anything.
+- If working on `apps/web`, run `bun run screenshot` or `bun run audit:walkthrough` for a baseline before touching anything.
 - **Commit immediately after every closed Bead, one bead per commit:** `git add <changed files> && git commit -m "task(<id>): <description>"`.
 - **Before ending a session, reflect on the workflow itself (mandatory).**
   Record friction as a Meta bead (`bd create "Meta: <insight>" -t task -p 3 -l meta:beads-flow`) or `bd remember "<insight>"` for transient tips.
