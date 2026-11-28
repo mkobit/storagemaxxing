@@ -2,11 +2,10 @@ import AxeBuilder from "@axe-core/playwright";
 import { chromium, type ConsoleMessage } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
+import { buildAndServeDist, parseUrlArg, type ServedDist } from "./web-server";
 
 const WEB_ROOT = resolve(import.meta.dirname, "..");
-const DIST_DIR = resolve(WEB_ROOT, "dist");
 const OUT_DIR = resolve(WEB_ROOT, ".screenshots/audit");
-const BUILD_TIMEOUT_MS = 120_000;
 const PAGE_TIMEOUT_MS = 15_000;
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 
@@ -41,65 +40,13 @@ type AuditReport = {
   readonly viewports: readonly ViewportReport[];
 };
 
-async function buildWebApp(): Promise<void> {
-  const proc = Bun.spawn(["bun", "run", "build"], {
-    cwd: WEB_ROOT,
-    detached: true,
-    signal: AbortSignal.timeout(BUILD_TIMEOUT_MS),
-    stdout: "inherit",
-    stderr: "inherit",
-  });
+const targetUrl = parseUrlArg(process.argv.slice(2));
+const served: ServedDist | undefined = targetUrl
+  ? undefined
+  : await buildAndServeDist({ webRoot: WEB_ROOT });
+const baseUrl = targetUrl ?? served?.url ?? "";
 
-  try {
-    const exitCode = await proc.exited;
-    if (exitCode !== 0) {
-      throw new Error(`Web build failed with exit code ${exitCode}`);
-    }
-  } finally {
-    try {
-      process.kill(-proc.pid, "SIGKILL");
-    } catch {
-      // Process group already exited
-    }
-    await proc.exited;
-  }
-}
-
-function startStaticServer(distDir: string) {
-  const resolvedRoot = resolve(distDir);
-  return Bun.serve({
-    hostname: "127.0.0.1",
-    port: 0,
-    async fetch(req) {
-      const url = new URL(req.url);
-      const rel =
-        url.pathname === "/" ? "/index.html" : decodeURIComponent(url.pathname);
-      const filePath = resolve(resolvedRoot, `.${rel}`);
-      if (
-        !filePath.startsWith(`${resolvedRoot}/`) &&
-        filePath !== resolvedRoot
-      ) {
-        return new Response("Forbidden", { status: 403 });
-      }
-
-      const file = Bun.file(filePath);
-      if (!(await file.exists())) {
-        return new Response("Not found", { status: 404 });
-      }
-
-      const headers: Record<string, string> = rel.startsWith("/assets/")
-        ? { "cache-control": "public, max-age=3600, immutable" }
-        : {};
-      return new Response(file, { headers });
-    },
-  });
-}
-
-await buildWebApp();
 mkdirSync(OUT_DIR, { recursive: true });
-
-const server = startStaticServer(DIST_DIR);
-const baseUrl = `http://127.0.0.1:${server.port}`;
 
 try {
   const browser = await chromium.launch();
@@ -191,5 +138,5 @@ try {
     );
   }
 } finally {
-  server.stop(true);
+  served?.stop();
 }
