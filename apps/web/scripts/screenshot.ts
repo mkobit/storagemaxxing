@@ -99,7 +99,17 @@ export function parseScreenshotArgs(
   return { all, help, listRecipes, recipeName, route, targetUrl };
 }
 
-async function capturePage(
+export type ScreenshotCliDeps = {
+  readonly launchBrowser?: () => Promise<Browser>;
+  readonly serveDist?: (options: {
+    readonly webRoot: string;
+    readonly signal?: AbortSignal;
+  }) => Promise<ServedDist>;
+  readonly outDir?: string;
+  readonly log?: (message: string) => void;
+};
+
+export async function capturePage(
   browser: Browser,
   baseUrl: string,
   route: string,
@@ -138,22 +148,30 @@ async function capturePage(
   }
 }
 
-async function runCli(args: readonly string[]): Promise<void> {
+export async function runCli(
+  args: readonly string[],
+  deps: ScreenshotCliDeps = {},
+): Promise<void> {
+  const outDir = deps.outDir ?? OUT_DIR;
+  const log = deps.log ?? console.log;
+  const launchBrowser = deps.launchBrowser ?? (() => chromium.launch());
+  const serveDist = deps.serveDist ?? buildAndServeDist;
+
   const parsed = parseScreenshotArgs(args);
 
   if (parsed.help) {
-    console.log(SCREENSHOT_USAGE);
+    log(SCREENSHOT_USAGE);
     return;
   }
 
   if (parsed.listRecipes) {
     for (const name of listRecipeNames()) {
-      console.log(name);
+      log(name);
     }
     return;
   }
 
-  mkdirSync(OUT_DIR, { recursive: true });
+  mkdirSync(outDir, { recursive: true });
 
   const controller = new AbortController();
   let served: ServedDist | undefined;
@@ -173,20 +191,20 @@ async function runCli(args: readonly string[]): Promise<void> {
   const execute = async (): Promise<void> => {
     served = parsed.targetUrl
       ? undefined
-      : await buildAndServeDist({
+      : await serveDist({
           webRoot: WEB_ROOT,
           signal: controller.signal,
         });
     const baseUrl = parsed.targetUrl ?? served?.url ?? "";
 
-    browser = await chromium.launch();
+    browser = await launchBrowser();
 
     if (parsed.all) {
       for (const name of listRecipeNames()) {
         const recipe = resolveRecipe(name);
-        const outPath = resolve(OUT_DIR, `${name}.png`);
+        const outPath = resolve(outDir, `${name}.png`);
         await capturePage(browser, baseUrl, parsed.route, outPath, recipe);
-        console.log(`.screenshots/${name}.png`);
+        log(`.screenshots/${name}.png`);
       }
       return;
     }
@@ -195,12 +213,12 @@ async function runCli(args: readonly string[]): Promise<void> {
       parsed.recipeName !== undefined
         ? resolveRecipe(parsed.recipeName)
         : undefined;
-    const latestPath = resolve(OUT_DIR, "latest.png");
+    const latestPath = resolve(outDir, "latest.png");
     await capturePage(browser, baseUrl, parsed.route, latestPath, recipe);
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-    copyFileSync(latestPath, resolve(OUT_DIR, `${timestamp}.png`));
-    console.log(".screenshots/latest.png");
+    copyFileSync(latestPath, resolve(outDir, `${timestamp}.png`));
+    log(".screenshots/latest.png");
   };
 
   try {
