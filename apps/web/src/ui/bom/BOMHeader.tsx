@@ -28,6 +28,7 @@ export const BOMHeader: React.FC<BOMHeaderProps> = ({ bom }) => {
       <button
         onClick={handleDownload}
         disabled={bom.items.length === 0}
+        data-testid="bom-download-csv"
         className="cursor-pointer px-4 py-2 disabled:cursor-not-allowed"
       >
         Download CSV

@@ -1,5 +1,13 @@
 {
   "permissions": {
+    "allow": [
+      "Bash(bun x modern-web-guidance *)",
+      "Bash(bunx modern-web-guidance *)",
+      "Bash(bun run audit:walkthrough*)",
+      "Bash(bun run audit:ui*)",
+      "Bash(bun run screenshot*)",
+      "Bash(bun run check:ui*)"
+    ],
     "deny": ["Bash(rm -rf *)", "Bash(rm -fr *)"],
     "approve": ["TavilyWebSearchTool"]
   },

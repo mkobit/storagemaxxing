@@ -36,6 +36,30 @@ run = "sbx kit validate .sbx/kit"
 description = "Run Playwright e2e tests inside Docker Sandbox"
 run = "sbx env exec .sbx/sbxenv.yaml -- bun run --filter @storagemaxxing/web test:e2e"
 
+[tasks.audit-ui]
+description = "Run UI audit (single-page or pass -- --walkthrough)"
+run = "bun run audit:ui"
+
+[tasks.audit-walkthrough]
+description = "Run interactive UX walkthrough audit (desktop and mobile)"
+run = "bun run audit:walkthrough"
+
+[tasks.screenshot]
+description = "Capture UI screenshot (default /, --all, or --recipe=<name>)"
+run = "bun run screenshot"
+
+[tasks.check-stories]
+description = "Verify Storybook stories and accessibility"
+run = "bun run check-stories"
+
+[tasks.test-e2e]
+description = "Run Playwright e2e tests"
+run = "bun run test:e2e"
+
+[tasks.check-ui]
+description = "Run all UI verification gates (typecheck, lint, test, stories, e2e, walkthrough)"
+run = "bun run check:ui"
+
 [tasks.check]
 description = "Run all verification checks"
 depends = ["typecheck", "lint", "test", "validate-sbx"]

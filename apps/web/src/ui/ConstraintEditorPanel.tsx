@@ -249,6 +249,7 @@ export const ConstraintEditorPanel: React.FC = () => {
           type="text"
           placeholder="Search catalog..."
           aria-label="Search catalog"
+          data-testid="catalog-search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           className="rounded-sm border border-border-default p-2 text-sm"

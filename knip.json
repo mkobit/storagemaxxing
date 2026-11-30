@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@5/schema.json",
   "ignore": [
+    ".worktrees/**",
     "apps/web/e2e/fixtures/catalogWithDrillFixture.ts",
     "packages/packer/src/gen/**"
   ],
