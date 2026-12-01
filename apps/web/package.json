@@ -10,7 +10,6 @@
     "check-stories": "bun scripts/check-stories.ts",
     "deploy": "wrangler deploy",
     "dev": "vite",
-    "playwright:install": "playwright install chromium --with-deps",
     "preview": "vite preview",
     "preview:comment": "bun scripts/comment-pr-preview.ts",
     "preview:deploy": "wrangler deploy",
@@ -19,7 +18,7 @@
     "screenshot": "bun scripts/screenshot.ts",
     "storybook": "storybook dev -p 6006",
     "test": "bun test src scripts",
-    "test:e2e": "playwright test",
+    "test:e2e": "bun --config=bunfig.e2e.toml test --timeout 30000 e2e",
     "test:watch": "bun test --watch src",
     "typecheck": "tsc --noEmit"
   },
@@ -37,9 +36,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
     "@happy-dom/global-registrator": "^21.0.3",
-    "@playwright/test": "^1.64.1",
     "@storybook/addon-a11y": "10.6.2",
     "@storybook/react-vite": "10.6.2",
     "@tailwindcss/vite": "^4.3.3",
@@ -48,6 +45,7 @@
     "@types/react": "^19.2.18",
     "@types/react-dom": "^19.2.4",
     "@vitejs/plugin-react": "^6.1.2",
+    "axe-core": "4.14.0",
     "storybook": "10.6.2",
     "tailwindcss": "^4.3.0",
     "vite": "^8.3.5",

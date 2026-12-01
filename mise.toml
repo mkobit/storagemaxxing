@@ -33,7 +33,7 @@ description = "Validate Docker Sandbox kit"
 run = "sbx kit validate .sbx/kit"
 
 [tasks.sbx-test-e2e]
-description = "Run Playwright e2e tests inside Docker Sandbox"
+description = "Run Bun.WebView e2e tests inside Docker Sandbox"
 run = "sbx env exec .sbx/sbxenv.yaml -- bun run --filter @storagemaxxing/web test:e2e"
 
 [tasks.audit-ui]
@@ -53,7 +53,7 @@ description = "Verify Storybook stories and accessibility"
 run = "bun run check-stories"
 
 [tasks.test-e2e]
-description = "Run Playwright e2e tests"
+description = "Run Bun.WebView e2e tests"
 run = "bun run test:e2e"
 
 [tasks.check-ui]

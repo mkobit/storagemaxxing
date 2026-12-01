@@ -1,14 +1,14 @@
-import AxeBuilder from "@axe-core/playwright";
-import { chromium, type ConsoleMessage, type Page } from "@playwright/test";
-import { createRequire } from "node:module";
 import { availableParallelism } from "node:os";
 import { resolve } from "node:path";
+import { closeAllWebViews, WebViewPage } from "./webview-page";
 
 const THEMES = ["light", "dark"] as const;
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const BUILD_TIMEOUT_MS = 120_000;
 const STORY_TIMEOUT_MS = 10_000;
-const DEFAULT_CONCURRENCY = Math.max(1, Math.min(4, availableParallelism()));
+const DEFAULT_CONCURRENCY = process.env.CI
+  ? 1
+  : Math.max(1, Math.min(4, availableParallelism()));
 const CONCURRENCY = Math.max(
   1,
   Number(process.env.CHECK_STORIES_CONCURRENCY ?? DEFAULT_CONCURRENCY),
@@ -85,10 +85,6 @@ async function buildStaticStorybook(): Promise<string> {
 }
 
 function startStaticServer(staticDir: string) {
-  const requireFromAxe = createRequire(
-    Bun.resolveSync("@axe-core/playwright", import.meta.dirname),
-  );
-  const axeFile = Bun.file(requireFromAxe.resolve("axe-core/axe.min.js"));
   const resolvedRoot = resolve(staticDir);
 
   return Bun.serve({
@@ -96,14 +92,6 @@ function startStaticServer(staticDir: string) {
     port: 0,
     async fetch(req) {
       const url = new URL(req.url);
-      if (url.pathname === "/__axe.js") {
-        return new Response(axeFile, {
-          headers: {
-            "content-type": "application/javascript",
-            "cache-control": "public, max-age=3600, immutable",
-          },
-        });
-      }
 
       const rel =
         url.pathname === "/" ? "/index.html" : decodeURIComponent(url.pathname);
@@ -136,82 +124,86 @@ async function fetchStoryIds(staticDir: string): Promise<readonly string[]> {
     .map((entry) => entry.id);
 }
 
+async function waitForStoryRenderPhase(
+  page: WebViewPage,
+  timeoutMs: number,
+): Promise<string | null> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const phase = await page.evaluate<string | null>(() => {
+      const root = document.getElementById("storybook-root");
+      if (!root || root.childElementCount === 0) return null;
+      const preview = (
+        window as unknown as {
+          __STORYBOOK_PREVIEW__?: {
+            storyRenders?: ReadonlyArray<{ readonly phase?: string }>;
+          };
+        }
+      ).__STORYBOOK_PREVIEW__;
+      const current = preview?.storyRenders?.[0]?.phase;
+      return current === "finished" || current === "errored" ? current : null;
+    });
+    if (phase !== null) {
+      return phase;
+    }
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`Story render did not finish within ${timeoutMs}ms`);
+}
+
 async function checkStory(
-  page: Page,
+  page: WebViewPage,
+  errors: ConsoleError[],
   baseUrl: string,
   storyId: string,
   theme: (typeof THEMES)[number],
+  isFirstOnPage: boolean,
 ): Promise<StoryCheckResult> {
-  const errors: ConsoleError[] = [];
-  const onConsole = (msg: ConsoleMessage): void => {
-    if (msg.type() === "error") {
-      errors.push({ storyId, theme, message: msg.text() });
-    }
-  };
-  const onPageError = (err: Error): void => {
-    errors.push({ storyId, theme, message: err.message });
-  };
+  errors.length = 0;
 
-  page.on("console", onConsole);
-  page.on("pageerror", onPageError);
-  try {
-    // Suppress addon-a11y's automatic afterEach scan so Axe runs once below
-    // with our exact WCAG_TAGS rather than duplicating axe-core execution.
-    await page.goto(
-      `${baseUrl}/iframe.html?id=${storyId}&viewMode=story&globals=theme:${theme};a11y.manual:!true`,
-      { waitUntil: "domcontentloaded", timeout: STORY_TIMEOUT_MS },
-    );
-
-    const renderPhase = await page
-      .waitForFunction(
-        () => {
-          const root = document.getElementById("storybook-root");
-          if (!root || root.childElementCount === 0) return null;
-          const preview = (
-            window as unknown as {
-              __STORYBOOK_PREVIEW__?: {
-                storyRenders?: ReadonlyArray<{ readonly phase?: string }>;
-              };
-            }
-          ).__STORYBOOK_PREVIEW__;
-          const phase = preview?.storyRenders?.[0]?.phase;
-          return phase === "finished" || phase === "errored" ? phase : null;
-        },
-        undefined,
-        { timeout: STORY_TIMEOUT_MS },
-      )
-      .then((handle) => handle.jsonValue());
-
-    await page.evaluate(() => document.fonts.ready);
-
-    if (renderPhase === "errored") {
-      const errorText = await page.evaluate(() => {
-        const el = document.querySelector(".sb-errordisplay");
-        return el?.textContent?.trim() || "Story render entered errored phase";
+  if (!isFirstOnPage) {
+    if (CONCURRENCY === 1) {
+      await page.goto("about:blank");
+      await page.view.cdp("Storage.clearDataForOrigin", {
+        origin: baseUrl,
+        storageTypes: "all",
       });
-      errors.push({ storyId, theme, message: errorText });
+    } else {
+      await page.evaluate(
+        "(() => { try { localStorage.clear(); sessionStorage.clear(); } catch {} })()",
+      );
     }
-  } finally {
-    page.off("console", onConsole);
-    page.off("pageerror", onPageError);
   }
 
-  await page.addScriptTag({ url: `${baseUrl}/__axe.js` });
-  const axeResults = await new AxeBuilder({ page, axeSource: "void 0;" })
-    .setLegacyMode(true)
-    .withTags(WCAG_TAGS)
-    .analyze();
+  // Suppress addon-a11y's automatic afterEach scan so Axe runs once below
+  // with our exact WCAG_TAGS rather than duplicating axe-core execution.
+  await page.goto(
+    `${baseUrl}/iframe.html?id=${storyId}&viewMode=story&globals=theme:${theme};a11y.manual:!true`,
+  );
+
+  const renderPhase = await waitForStoryRenderPhase(page, STORY_TIMEOUT_MS);
+  await page.evaluate(() => document.fonts.ready);
+
+  if (renderPhase === "errored") {
+    const errorText = await page.evaluate(() => {
+      const el = document.querySelector(".sb-errordisplay");
+      return el?.textContent?.trim() || "Story render entered errored phase";
+    });
+    errors.push({ storyId, theme, message: errorText });
+  }
+
+  const axeResults = await page.runAxe(WCAG_TAGS);
 
   const a11yViolations = axeResults.violations.map((violation) => ({
     storyId,
     theme,
     rule: violation.id,
     impact: violation.impact ?? "unknown",
-    help: violation.help,
+    help: violation.id,
     nodeCount: violation.nodes.length,
   }));
 
-  return { consoleErrors: errors, a11yViolations };
+  return { consoleErrors: [...errors], a11yViolations };
 }
 
 const staticDir = await buildStaticStorybook();
@@ -230,32 +222,54 @@ try {
   const results = new Array<StoryCheckResult>(tasks.length);
   let nextIndex = 0;
 
-  const browser = await chromium.launch();
   try {
     const workerCount = Math.min(CONCURRENCY, tasks.length);
     await Promise.all(
       Array.from({ length: workerCount }, async () => {
-        const context = await browser.newContext();
-        const page = await context.newPage();
+        let activeStoryId = "";
+        let activeTheme: (typeof THEMES)[number] = "light";
+        const errors: ConsoleError[] = [];
+        const page = WebViewPage.create({
+          onConsoleError: (message) => {
+            errors.push({
+              storyId: activeStoryId,
+              theme: activeTheme,
+              message,
+            });
+          },
+          onPageError: (message) => {
+            errors.push({
+              storyId: activeStoryId,
+              theme: activeTheme,
+              message,
+            });
+          },
+        });
         try {
+          let isFirstOnPage = true;
           while (true) {
             const idx = nextIndex++;
             const task = tasks[idx];
             if (!task) break;
+            activeStoryId = task.storyId;
+            activeTheme = task.theme;
             results[idx] = await checkStory(
               page,
+              errors,
               baseUrl,
               task.storyId,
               task.theme,
+              isFirstOnPage,
             );
+            isFirstOnPage = false;
           }
         } finally {
-          await context.close();
+          page.close();
         }
       }),
     );
   } finally {
-    await browser.close();
+    closeAllWebViews();
   }
 
   const allErrors = results.flatMap((r) => r.consoleErrors);

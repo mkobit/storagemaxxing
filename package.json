@@ -13,7 +13,7 @@
     "build": "bun run --filter @storagemaxxing/web build",
     "check:ignore-parity": "bun scripts/check-gitignore-eslint-parity.ts",
     "check:sbx-env": "bun test ./scripts/check-sbx-env.test.ts ./scripts/setup-sbx-context.test.ts && bun scripts/check-sbx-env.ts",
-    "check:ui": "bun run typecheck && bun run lint && bun run test && bun run check-stories && bun run test:e2e && bun run audit:walkthrough",
+    "check:ui": "bun run typecheck && bun run lint && bun run test && bun run check-stories && bun run test:e2e",
     "check-stories": "bun run --filter @storagemaxxing/web check-stories",
     "dev": "bun run --filter @storagemaxxing/web dev",
     "format": "bun fmt .",

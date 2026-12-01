@@ -1,40 +1,51 @@
-import { test, expect } from "@playwright/test";
+import { describe, it } from "bun:test";
+import type { WebViewPage } from "../scripts/webview-page";
+import {
+  expectLocator,
+  getDefaultBaseUrl,
+  registerWebViewCleanup,
+  withWebViewPage,
+} from "./webview-test";
 
-const openDevTools = async (page: import("@playwright/test").Page) => {
+registerWebViewCleanup();
+
+const openDevTools = async (page: WebViewPage) => {
   await page.getByTestId("dev-tools-menu").locator("summary").click();
 };
 
-const closeDevTools = async (page: import("@playwright/test").Page) => {
+const closeDevTools = async (page: WebViewPage) => {
   await page.getByTestId("dev-tools-menu").locator("summary").click();
 };
 
-test("wireframe toggle flips rendering mode without disturbing validity", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await openDevTools(page);
-  await page.getByTestId("system-select").selectOption("gridfinity");
-  await page.getByTestId("add-starter-bins").click();
-  await closeDevTools(page);
+describe("wireframe-toggle", () => {
+  it("wireframe toggle flips rendering mode without disturbing validity", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await openDevTools(page);
+      await page.getByTestId("system-select").selectOption("gridfinity");
+      await page.getByTestId("add-starter-bins").click();
+      await closeDevTools(page);
 
-  const canvas = page.locator("canvas");
-  const badge = page.getByTestId("layout-validity-badge");
-  const toggle = page.getByTestId("wireframe-toggle");
+      const canvas = page.locator("canvas");
+      const badge = page.getByTestId("layout-validity-badge");
+      const toggle = page.getByTestId("wireframe-toggle");
 
-  await expect(canvas).toBeVisible();
-  await expect(badge).toHaveText("valid");
-  await expect(toggle).toBeVisible();
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
+      await expectLocator(canvas).toBeVisible();
+      await expectLocator(badge).toHaveText("valid");
+      await expectLocator(toggle).toBeVisible();
+      await expectLocator(toggle).toHaveAttribute("aria-pressed", "false");
 
-  await toggle.click();
+      await toggle.click();
 
-  await expect(toggle).toHaveAttribute("aria-pressed", "true");
-  await expect(canvas).toBeVisible();
-  await expect(badge).toHaveText("valid");
+      await expectLocator(toggle).toHaveAttribute("aria-pressed", "true");
+      await expectLocator(canvas).toBeVisible();
+      await expectLocator(badge).toHaveText("valid");
 
-  await toggle.click();
+      await toggle.click();
 
-  await expect(toggle).toHaveAttribute("aria-pressed", "false");
-  await expect(canvas).toBeVisible();
-  await expect(badge).toHaveText("valid");
+      await expectLocator(toggle).toHaveAttribute("aria-pressed", "false");
+      await expectLocator(canvas).toBeVisible();
+      await expectLocator(badge).toHaveText("valid");
+    });
+  });
 });

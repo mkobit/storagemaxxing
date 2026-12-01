@@ -2,8 +2,9 @@
 preload = ["./src/test-setup.ts"]
 
 # Workspace packages are tested and coverage-gated at the root; exclude them
-# here so apps/web only gates its own files.
-coveragePathIgnorePatterns = ["../../packages/**"]
+# here so apps/web only gates its own files. Exclude scripts/webview-page.ts
+# because it is a live-browser CDP driver covered by test:e2e and check-stories.
+coveragePathIgnorePatterns = ["../../packages/**", "scripts/webview-page.ts"]
 
 # Enforced per-file by Bun (worst-file gate). Set just below current minimums
 # (BOMHeader.tsx 56.52% lines; StrategyCard.tsx 25.00% funcs).

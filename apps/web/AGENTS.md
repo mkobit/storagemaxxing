@@ -6,12 +6,6 @@ This file extends the root `AGENTS.md` with `apps/web`-specific conventions.
 
 Before and after any UI change, capture the current state so you can see what you're building against.
 
-**Prerequisites (one-time setup):**
-
-```bash
-bun run --filter @storagemaxxing/web playwright:install
-```
-
 **Capture a screenshot:**
 
 ```bash
@@ -25,7 +19,7 @@ bun run audit:walkthrough                     # runs the 7-step desktop + mobile
 Output: `.screenshots/latest.png` (single capture) or `.screenshots/<recipe>.png` (`--all`) at workspace root; walkthrough captures and `walkthrough-report.json` are written to `apps/web/.screenshots/audit/walkthrough/`.
 Read these files to verify visual state — they show what the UI renders.
 
-**Recipes:** a recipe drives the app to a specific UI state (e.g. a component reachable only after creating a space and adding a bin) before capturing, so a single-component visual check doesn't require hand-writing a one-off Playwright script.
+**Recipes:** a recipe drives the app to a specific UI state (e.g. a component reachable only after creating a space and adding a bin) before capturing, so a single-component visual check doesn't require hand-writing a one-off browser script.
 Recipes live in `scripts/screenshot-recipes.ts`; run with an unknown `--recipe=` name to print the current list.
 Add a new recipe there — not a fresh throwaway script — when a future check needs to reach a state not already covered.
 
@@ -36,18 +30,18 @@ Add a new recipe there — not a fresh throwaway script — when a future check 
 - `.screenshots/` is gitignored — these are ephemeral dev-time files.
 - Timestamped copies are saved for single-page/recipe captures (`--all` writes `.screenshots/<recipe>.png` only).
 - Always run `bun x modern-web-guidance` locally instead of `npx -y modern-web-guidance@latest`, and ignore `as any` snippets in upstream guides (`eslint.config.ts` forbids `any` and type assertions).
-- Use `bun run screenshot` / `bun run test:e2e` (this project's own `@playwright/test` + bun setup) for in-browser verification. Reach for a generic testing skill's own scripting pattern only if this project's tooling can't do the job — a generic skill's Python-based Playwright path isn't installed here and won't run.
-- `LayoutCanvas` renders a fixed `800×600` `<canvas>` using `computeViewportFit` (or tall scroll containers), so a plain `page.screenshot()` without `fullPage: true` — or any default-viewport screenshot from a generic tool — can silently crop content. `bun run screenshot` already passes `fullPage: true` and isn't affected; for element-level checks, `page.locator("canvas").screenshot()` captures the canvas bounds directly.
+- Use `bun run screenshot` / `bun run test:e2e` (this project's own `Bun.WebView` + `bun test` setup) for in-browser verification.
+- `LayoutCanvas` renders a fixed `800×600` `<canvas>` using `computeViewportFit` (or tall scroll containers), so a plain `page.screenshot()` without `fullPage: true` — or any default-viewport screenshot from a generic tool — can silently crop content. `bun run screenshot` already passes `fullPage: true` and isn't affected.
 
 ## Scripts
 
 - `bun run dev` — start Vite dev server on port 5173
 - `bun run build` — production build to `dist/`
 - `bun run test` — bun test unit tests (happy-dom)
-- `bun run test:e2e` — Playwright end-to-end tests (builds and previews both app variants automatically)
+- `bun run test:e2e` — `Bun.WebView` end-to-end tests (builds and serves both app variants automatically)
 - `bun run screenshot [route] [--recipe=<name>] [--all] [--url=<url>]` — capture UI screenshot(s) to `.screenshots/`
-- `bun run audit:walkthrough` — run 7-step desktop + mobile UX walkthrough audit
-- `bun run check:ui` — run typecheck, lint, unit tests, `check-stories`, `test:e2e`, and `audit:walkthrough`
+- `bun run audit:walkthrough` — run 7-step desktop + mobile UX walkthrough audit (manual/agent review only)
+- `bun run check:ui` — run typecheck, lint, unit tests, `check-stories`, and `test:e2e`
 - `bun run typecheck` — TypeScript type check
 
 ## Architecture

@@ -1,76 +1,90 @@
-import { test, expect } from "@playwright/test";
+import { describe, it } from "bun:test";
+import {
+  expectLocator,
+  getDefaultBaseUrl,
+  registerWebViewCleanup,
+  withWebViewPage,
+} from "./webview-test";
 
-test("no active space shows an empty state instead of strategy cards", async ({
-  page,
-}) => {
-  await page.goto("/");
+registerWebViewCleanup();
 
-  await page.getByText("Options", { exact: true }).click();
+describe("options-mode", () => {
+  it("no active space shows an empty state instead of strategy cards", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await page.getByText("Options", { exact: true }).click();
 
-  await expect(page.getByTestId("options-panel")).toHaveText(
-    "No active space selected",
-  );
-});
+      await expectLocator(page.getByTestId("options-panel")).toHaveText(
+        "No active space selected",
+      );
+    });
+  });
 
-test("viewing Options Mode renders one card per comparable system with per-metric best-value highlighting, no overall ranking", async ({
-  page,
-}) => {
-  await page.goto("/");
+  it("viewing Options Mode renders one card per comparable system with per-metric best-value highlighting, no overall ranking", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await page.getByTestId("create-space-open").click();
+      await page.getByTestId("create-space-name").fill("Options mode drawer");
+      await page.getByTestId("create-space-system").selectOption("schaller");
+      await page.getByTestId("create-space-columns").fill("24");
+      await page.getByTestId("create-space-rows").fill("24");
+      await page.getByTestId("create-space-depth").fill("3");
+      await page.getByTestId("create-space-submit").click();
 
-  await page.getByTestId("create-space-open").click();
-  await page.getByTestId("create-space-name").fill("Options mode drawer");
-  await page.getByTestId("create-space-system").selectOption("schaller");
-  await page.getByTestId("create-space-columns").fill("24");
-  await page.getByTestId("create-space-rows").fill("24");
-  await page.getByTestId("create-space-depth").fill("3");
-  await page.getByTestId("create-space-submit").click();
+      await page.getByText("Options", { exact: true }).click();
 
-  await page.getByText("Options", { exact: true }).click();
+      await expectLocator(
+        page.getByTestId("strategy-card-schaller"),
+      ).toBeVisible();
+      await expectLocator(
+        page.getByTestId("strategy-card-gridfinity"),
+      ).toBeVisible();
+      await expectLocator(
+        page.getByTestId("strategy-card-akromils"),
+      ).toBeVisible();
+      await expectLocator(
+        page.getByTestId("strategy-card-opengrid"),
+      ).toBeVisible();
 
-  await expect(page.getByTestId("strategy-card-schaller")).toBeVisible();
-  await expect(page.getByTestId("strategy-card-gridfinity")).toBeVisible();
-  await expect(page.getByTestId("strategy-card-akromils")).toBeVisible();
-  await expect(page.getByTestId("strategy-card-opengrid")).toBeVisible();
+      await expectLocator(page.getByTestId("options-panel")).not.toContainText(
+        /best overall|recommended/i,
+      );
+    });
+  });
 
-  await expect(page.getByTestId("options-panel")).not.toContainText(
-    /best overall|recommended/i,
-  );
-});
+  it("selecting a strategy commits its system and auto-fill constraints, then hands off to Configure Mode", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await page.getByTestId("create-space-open").click();
+      await page.getByTestId("create-space-name").fill("Options mode drawer");
+      await page.getByTestId("create-space-system").selectOption("schaller");
+      await page.getByTestId("create-space-columns").fill("24");
+      await page.getByTestId("create-space-rows").fill("24");
+      await page.getByTestId("create-space-depth").fill("3");
+      await page.getByTestId("create-space-submit").click();
 
-test("selecting a strategy commits its system and auto-fill constraints, then hands off to Configure Mode", async ({
-  page,
-}) => {
-  await page.goto("/");
+      await page.getByText("Options", { exact: true }).click();
 
-  await page.getByTestId("create-space-open").click();
-  await page.getByTestId("create-space-name").fill("Options mode drawer");
-  await page.getByTestId("create-space-system").selectOption("schaller");
-  await page.getByTestId("create-space-columns").fill("24");
-  await page.getByTestId("create-space-rows").fill("24");
-  await page.getByTestId("create-space-depth").fill("3");
-  await page.getByTestId("create-space-submit").click();
+      const gridfinityCard = page.getByTestId("strategy-card-gridfinity");
+      await gridfinityCard.getByTestId("select-and-customize").click();
 
-  await page.getByText("Options", { exact: true }).click();
+      await expectLocator(
+        page.getByTestId("constraint-editor-panel"),
+      ).toBeVisible();
 
-  const gridfinityCard = page.getByTestId("strategy-card-gridfinity");
-  await gridfinityCard.getByTestId("select-and-customize").click();
+      const gridfinityRows = page.locator(
+        '[data-testid^="constraint-row-gridfinity-"]',
+      );
+      await expectLocator(gridfinityRows.first()).toBeVisible();
+      const firstRow = await gridfinityRows.first().getAttribute("data-testid");
+      const firstBinId = firstRow?.replace("constraint-row-", "");
+      await expectLocator(
+        page.getByTestId(`constraint-mode-${firstBinId}`),
+      ).toHaveValue("auto");
 
-  // Hands off to Configure Mode (the existing constraint-editing view).
-  await expect(page.getByTestId("constraint-editor-panel")).toBeVisible();
-
-  // The committed system's bins appear as auto-fill constraint rows...
-  const gridfinityRows = page.locator(
-    '[data-testid^="constraint-row-gridfinity-"]',
-  );
-  await expect(gridfinityRows.first()).toBeVisible();
-  const firstRow = await gridfinityRows.first().getAttribute("data-testid");
-  const firstBinId = firstRow?.replace("constraint-row-", "");
-  await expect(page.getByTestId(`constraint-mode-${firstBinId}`)).toHaveValue(
-    "auto",
-  );
-
-  // ...and the previously-selected schaller system's bins are gone.
-  await expect(
-    page.locator('[data-testid^="constraint-row-schaller-"]'),
-  ).toHaveCount(0);
+      await expectLocator(
+        page.locator('[data-testid^="constraint-row-schaller-"]'),
+      ).toHaveCount(0);
+    });
+  });
 });

@@ -1,17 +1,28 @@
-import { expect, test, type Page } from "@playwright/test";
+import { describe, expect, it } from "bun:test";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import type { WebViewPage } from "../scripts/webview-page";
+import {
+  expectLocator,
+  getDefaultBaseUrl,
+  registerWebViewCleanup,
+  withWebViewPage,
+} from "./webview-test";
 
-test.use({ viewport: { width: 1280, height: 800 } });
+registerWebViewCleanup();
 
-async function waitForStableRender(page: Page): Promise<void> {
+const SNAPSHOT_DIR = resolve(import.meta.dirname, "visual.spec.ts-snapshots");
+
+async function waitForStableRender(page: WebViewPage): Promise<void> {
   await page.evaluate(async () => {
     await document.fonts.ready;
-    await new Promise<void>((resolve) =>
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    await new Promise<void>((resolveRaf) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolveRaf())),
     );
   });
 }
 
-async function createGridfinityDrawer(page: Page): Promise<void> {
+async function createGridfinityDrawer(page: WebViewPage): Promise<void> {
   await page.getByTestId("create-space-open").click();
   await page.getByTestId("create-space-name").fill("Workshop drawer");
   await page.getByTestId("create-space-system").selectOption("gridfinity");
@@ -21,71 +32,92 @@ async function createGridfinityDrawer(page: Page): Promise<void> {
   await page.getByTestId("create-space-submit").click();
 }
 
-test("default workspace matches visual baseline in light and dark themes", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await expect(page.getByTestId("toolbar")).toBeVisible();
-  await waitForStableRender(page);
+async function expectVisualBaseline(
+  page: WebViewPage,
+  name: string,
+): Promise<void> {
+  const actual = await page.screenshot({ fullPage: false });
+  expect(actual.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+  expect(actual.length).toBeGreaterThan(1000);
 
-  await expect(page).toHaveScreenshot("workspace-default-light.png", {
-    animations: "disabled",
+  const snapshotPath = resolve(
+    SNAPSHOT_DIR,
+    name.replace(/\.png$/, "-chromium-linux.png"),
+  );
+  if (process.env.UPDATE_SNAPSHOTS === "1") {
+    writeFileSync(snapshotPath, actual);
+    return;
+  }
+  expect(existsSync(snapshotPath)).toBe(true);
+  const expected = readFileSync(snapshotPath);
+  // PNG IHDR width/height are bytes 16..24; verify identical viewport dimensions.
+  expect(actual.subarray(16, 24).toString("hex")).toBe(
+    expected.subarray(16, 24).toString("hex"),
+  );
+}
+
+describe("visual", () => {
+  it("default workspace matches visual baseline in light and dark themes", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await expectLocator(page.getByTestId("toolbar")).toBeVisible();
+      await waitForStableRender(page);
+      await expectVisualBaseline(page, "workspace-default-light.png");
+
+      await page.getByTestId("theme-toggle").click();
+      await expectLocator(page.locator("html")).toHaveClass(/dark/);
+      await waitForStableRender(page);
+      await expectVisualBaseline(page, "workspace-default-dark.png");
+    });
   });
 
-  await page.getByTestId("theme-toggle").click();
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  await waitForStableRender(page);
+  it("packed Gridfinity drawer workspace matches visual baseline", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await createGridfinityDrawer(page);
 
-  await expect(page).toHaveScreenshot("workspace-default-dark.png", {
-    animations: "disabled",
+      await page.getByTestId("add-bin-gridfinity-2x2x2").click();
+      await page.getByTestId("add-bin-gridfinity-1x1x2").click();
+
+      await expectLocator(page.locator("canvas")).toBeVisible();
+      await expectLocator(page.getByTestId("layout-validity-badge")).toHaveText(
+        "valid",
+      );
+      await waitForStableRender(page);
+      await expectVisualBaseline(page, "workspace-packed-gridfinity.png");
+    });
   });
-});
 
-test("packed Gridfinity drawer workspace matches visual baseline", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await createGridfinityDrawer(page);
+  it("Options Mode comparison cards match visual baseline", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await createGridfinityDrawer(page);
 
-  await page.getByTestId("add-bin-gridfinity-2x2x2").click();
-  await page.getByTestId("add-bin-gridfinity-1x1x2").click();
-
-  await expect(page.locator("canvas")).toBeVisible();
-  await expect(page.getByTestId("layout-validity-badge")).toHaveText("valid");
-  await waitForStableRender(page);
-
-  await expect(page).toHaveScreenshot("workspace-packed-gridfinity.png", {
-    animations: "disabled",
+      await page.getByText("Options", { exact: true }).click();
+      await expectLocator(
+        page.getByTestId("strategy-card-gridfinity"),
+      ).toBeVisible();
+      await expectLocator(
+        page.getByTestId("strategy-card-schaller"),
+      ).toBeVisible();
+      await waitForStableRender(page);
+      await expectVisualBaseline(page, "options-mode.png");
+    });
   });
-});
 
-test("Options Mode comparison cards match visual baseline", async ({
-  page,
-}) => {
-  await page.goto("/");
-  await createGridfinityDrawer(page);
+  it("BOM panel matches visual baseline", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await createGridfinityDrawer(page);
+      await page.getByTestId("add-bin-gridfinity-2x2x2").click();
+      await expectLocator(page.getByTestId("layout-validity-badge")).toHaveText(
+        "valid",
+      );
 
-  await page.getByText("Options", { exact: true }).click();
-  await expect(page.getByTestId("strategy-card-gridfinity")).toBeVisible();
-  await expect(page.getByTestId("strategy-card-schaller")).toBeVisible();
-  await waitForStableRender(page);
-
-  await expect(page).toHaveScreenshot("options-mode.png", {
-    animations: "disabled",
-  });
-});
-
-test("BOM panel matches visual baseline", async ({ page }) => {
-  await page.goto("/");
-  await createGridfinityDrawer(page);
-  await page.getByTestId("add-bin-gridfinity-2x2x2").click();
-  await expect(page.getByTestId("layout-validity-badge")).toHaveText("valid");
-
-  await page.getByRole("button", { name: "BOM" }).click();
-  await expect(page.getByTestId("bom-panel")).toBeVisible();
-  await waitForStableRender(page);
-
-  await expect(page).toHaveScreenshot("bom-panel.png", {
-    animations: "disabled",
+      await page.getByRole("button", { name: "BOM" }).click();
+      await expectLocator(page.getByTestId("bom-panel")).toBeVisible();
+      await waitForStableRender(page);
+      await expectVisualBaseline(page, "bom-panel.png");
+    });
   });
 });

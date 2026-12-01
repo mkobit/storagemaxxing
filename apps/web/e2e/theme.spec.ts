@@ -1,28 +1,41 @@
-import { test, expect } from "@playwright/test";
+import { describe, it } from "bun:test";
+import {
+  expectLocator,
+  getDefaultBaseUrl,
+  registerWebViewCleanup,
+  withWebViewPage,
+} from "./webview-test";
 
-test("toggling the theme updates the .dark class and survives a reload", async ({
-  page,
-}) => {
-  await page.goto("/");
+registerWebViewCleanup();
 
-  const html = page.locator("html");
-  await expect(html).not.toHaveClass(/dark/);
+describe("theme", () => {
+  it("toggling the theme updates the .dark class and survives a reload", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      const html = page.locator("html");
+      await expectLocator(html).not.toHaveClass(/dark/);
 
-  await page.getByTestId("theme-toggle").click();
-  await expect(html).toHaveClass(/dark/);
+      await page.getByTestId("theme-toggle").click();
+      await expectLocator(html).toHaveClass(/dark/);
 
-  await page.reload();
-  await expect(html).toHaveClass(/dark/);
-});
-
-test("a corrupted stored theme preference degrades to system default", async ({
-  page,
-}) => {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("storagemaxxing-theme", "not-a-real-theme");
+      await page.reload();
+      await expectLocator(html).toHaveClass(/dark/);
+    });
   });
-  await page.goto("/");
 
-  await expect(page.locator("html")).not.toHaveClass(/dark/);
-  await expect(page.getByTestId("toolbar")).toBeVisible();
+  it("a corrupted stored theme preference degrades to system default", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(
+      baseUrl,
+      async (page) => {
+        await expectLocator(page.locator("html")).not.toHaveClass(/dark/);
+        await expectLocator(page.getByTestId("toolbar")).toBeVisible();
+      },
+      {
+        initScripts: [
+          'window.localStorage.setItem("storagemaxxing-theme", "not-a-real-theme");',
+        ],
+      },
+    );
+  });
 });

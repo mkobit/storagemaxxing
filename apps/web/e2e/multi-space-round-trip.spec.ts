@@ -1,11 +1,14 @@
-import { test, expect, type Page } from "@playwright/test";
+import { describe, expect, it } from "bun:test";
+import type { WebViewPage } from "../scripts/webview-page";
+import {
+  expectLocator,
+  getDefaultBaseUrl,
+  pollPass,
+  registerWebViewCleanup,
+  withWebViewPage,
+} from "./webview-test";
 
-// Journey 5 (docs/user-journeys.md, bead sm-5pjs): resume a plan later.
-// golden-path.spec.ts already covers reload and export/import round-trips
-// against the single-space golden-path fixture; this drives the same two
-// paths against a real multi-space plan -- two spaces, each with its own
-// dimensions and bin constraint -- asserting every space is restored
-// independently, not just whichever was active when the sketch was saved.
+registerWebViewCleanup();
 
 const SPACES = [
   {
@@ -27,13 +30,13 @@ const SPACES = [
 ] as const;
 
 const createSpace = async (
-  page: Page,
+  page: WebViewPage,
   options: { name: string; columns: number; rows: number; depth: number },
 ) => {
   const form = page.getByTestId("create-space-form");
   if (!(await form.isVisible())) {
     await page.getByTestId("create-space-open").click();
-    await expect(form).toBeVisible();
+    await expectLocator(form).toBeVisible();
   }
   await page.getByTestId("create-space-name").fill(options.name);
   await page.getByTestId("create-space-system").selectOption("gridfinity");
@@ -41,14 +44,11 @@ const createSpace = async (
   await page.getByTestId("create-space-rows").fill(String(options.rows));
   await page.getByTestId("create-space-depth").fill(String(options.depth));
   await page.getByTestId("create-space-submit").click();
-  await expect(form).toBeHidden();
+  await expectLocator(form).toBeHidden();
 };
 
-// Pins a hard constraint to an exact count (Min === Max) so the packer's
-// auto-fill phase -- which only tops up constraints left without a max --
-// doesn't add extra bins beyond what the test asserts on.
 const addBinWithExactCount = async (
-  page: Page,
+  page: WebViewPage,
   binId: string,
   count: number,
 ) => {
@@ -58,17 +58,18 @@ const addBinWithExactCount = async (
   await row.getByLabel("Max:").fill(String(count));
 };
 
-const buildBothSpaces = async (page: Page) => {
-  await page.goto("/");
+const buildBothSpaces = async (page: WebViewPage) => {
   for (const space of SPACES) {
     await createSpace(page, space);
     await addBinWithExactCount(page, space.binId, space.count);
-    await expect(page.getByTestId("layout-validity-badge")).toHaveText("valid");
+    await expectLocator(page.getByTestId("layout-validity-badge")).toHaveText(
+      "valid",
+    );
   }
 };
 
 const assertSpaceRestored = async (
-  page: Page,
+  page: WebViewPage,
   space: (typeof SPACES)[number],
 ) => {
   const trigger = page.getByTestId("space-switcher-trigger");
@@ -88,20 +89,20 @@ const assertSpaceRestored = async (
       .click();
   }
 
-  await expect(page.getByTestId("layout-validity-badge")).toHaveText("valid");
-  await expect(page.locator("canvas")).toBeVisible();
+  await expectLocator(page.getByTestId("layout-validity-badge")).toHaveText(
+    "valid",
+  );
+  await expectLocator(page.locator("canvas")).toBeVisible();
 
   const row = page.getByTestId(`constraint-row-${space.binId}`);
-  await expect(row).toBeVisible();
-  await expect(row.getByLabel("Min:")).toHaveValue(String(space.count));
-  await expect(row.getByLabel("Max:")).toHaveValue(String(space.count));
+  await expectLocator(row).toBeVisible();
+  await expectLocator(row.getByLabel("Min:")).toHaveValue(String(space.count));
+  await expectLocator(row.getByLabel("Max:")).toHaveValue(String(space.count));
 };
 
-// Zustand's persist middleware writes to IndexedDB asynchronously; wait for
-// the write to land before reloading so hydration has something to read.
-const waitForIndexedDbWrite = (page: Page) =>
-  expect
-    .poll(() =>
+const waitForIndexedDbWrite = (page: WebViewPage) =>
+  pollPass(
+    () =>
       page.evaluate(
         () =>
           new Promise<string | null>((resolve) => {
@@ -117,45 +118,44 @@ const waitForIndexedDbWrite = (page: Page) =>
             req.onerror = () => resolve(null);
           }),
       ),
-    )
-    .not.toBeNull();
+    (val) => expect(val).not.toBeNull(),
+  );
 
-test("multi-space sketch persists across a page reload", async ({ page }) => {
-  await buildBothSpaces(page);
-  await waitForIndexedDbWrite(page);
+describe("multi-space-round-trip", () => {
+  it("multi-space sketch persists across a page reload", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await buildBothSpaces(page);
+      await waitForIndexedDbWrite(page);
 
-  await page.reload();
+      await page.reload();
 
-  for (const space of SPACES) {
-    await assertSpaceRestored(page, space);
-  }
-});
+      for (const space of SPACES) {
+        await assertSpaceRestored(page, space);
+      }
+    });
+  });
 
-test("exports and re-imports a multi-space sketch to restore every space exactly", async ({
-  page,
-  browser,
-}) => {
-  await buildBothSpaces(page);
+  it("exports and re-imports a multi-space sketch to restore every space exactly", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await buildBothSpaces(page);
 
-  const [download] = await Promise.all([
-    page.waitForEvent("download"),
-    page.getByTestId("export-sketch").click(),
-  ]);
-  const exportedPath = await download.path();
-  expect(exportedPath).toBeTruthy();
+      const download = await page.waitForDownload(async () => {
+        await page.getByTestId("export-sketch").click();
+      });
+      const exportedPath = await download.path();
+      expect(exportedPath).toBeTruthy();
 
-  // Fresh browser context so there's no persisted IndexedDB state to
-  // interfere -- both spaces below must come from the imported file.
-  const freshContext = await browser.newContext();
-  const freshPage = await freshContext.newPage();
-  await freshPage.goto("/");
-  await freshPage
-    .getByTestId("import-sketch-input")
-    .setInputFiles(exportedPath!);
+      await withWebViewPage(baseUrl, async (freshPage) => {
+        await freshPage
+          .getByTestId("import-sketch-input")
+          .setInputFiles(exportedPath);
 
-  for (const space of SPACES) {
-    await assertSpaceRestored(freshPage, space);
-  }
-
-  await freshContext.close();
+        for (const space of SPACES) {
+          await assertSpaceRestored(freshPage, space);
+        }
+      });
+    });
+  });
 });

@@ -1,14 +1,19 @@
-import { test, expect, type Page } from "@playwright/test";
+import { describe, it } from "bun:test";
+import type { WebViewPage } from "../scripts/webview-page";
+import {
+  expectLocator,
+  getDefaultBaseUrl,
+  registerWebViewCleanup,
+  withWebViewPage,
+} from "./webview-test";
 
-// Journey 2 (docs/user-journeys.md, bead sm-ez18): plan a whole tool chest
-// and get one shopping list. Multi-space (space-manager.spec.ts) and
-// aggregate BOM (bom-panel.spec.ts) are each tested separately; this drives
-// them together end to end.
+registerWebViewCleanup();
 
 const createSpace = async (
-  page: Page,
+  page: WebViewPage,
   options: { name: string; columns: number; rows: number; depth: number },
 ) => {
+  await page.waitForSelector('[data-testid="toolbar"]');
   const openButton = page.getByTestId("create-space-open");
   if (await openButton.isVisible()) {
     await openButton.click();
@@ -21,11 +26,8 @@ const createSpace = async (
   await page.getByTestId("create-space-submit").click();
 };
 
-// Pins a hard constraint to an exact count (Min === Max) so the packer's
-// auto-fill phase — which only tops up constraints left without a max —
-// doesn't add extra bins beyond what the test asserts on.
 const addBinWithExactCount = async (
-  page: Page,
+  page: WebViewPage,
   binId: string,
   count: number,
 ) => {
@@ -35,40 +37,45 @@ const addBinWithExactCount = async (
   await row.getByLabel("Max:").fill(String(count));
 };
 
-const bomQuantityFor = (page: Page, sku: string) =>
+const bomQuantityFor = (page: WebViewPage, sku: string) =>
   page
     .getByTestId("bom-panel")
     .locator("tr", { hasText: sku })
     .locator("td")
     .nth(2);
 
-test("planning a whole tool chest aggregates bin quantities from every space into one BOM", async ({
-  page,
-}) => {
-  await page.goto("/");
+describe("multi-space-bom", () => {
+  it("planning a whole tool chest aggregates bin quantities from every space into one BOM", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await createSpace(page, {
+        name: "Top drawer",
+        columns: 10,
+        rows: 6,
+        depth: 2,
+      });
+      await addBinWithExactCount(page, "gridfinity-1x1x2", 6);
+      await expectLocator(page.getByTestId("layout-validity-badge")).toHaveText(
+        "valid",
+      );
 
-  await createSpace(page, {
-    name: "Top drawer",
-    columns: 10,
-    rows: 6,
-    depth: 2,
+      await createSpace(page, {
+        name: "Bottom drawer",
+        columns: 8,
+        rows: 8,
+        depth: 2,
+      });
+      await addBinWithExactCount(page, "gridfinity-2x2x2", 4);
+      await expectLocator(page.getByTestId("layout-validity-badge")).toHaveText(
+        "valid",
+      );
+
+      await page.getByRole("button", { name: "BOM" }).click();
+
+      const panel = page.getByTestId("bom-panel");
+      await expectLocator(panel.locator("tbody tr")).toHaveCount(2);
+      await expectLocator(bomQuantityFor(page, "GF-112")).toHaveText("6");
+      await expectLocator(bomQuantityFor(page, "GF-222")).toHaveText("4");
+    });
   });
-  await addBinWithExactCount(page, "gridfinity-1x1x2", 6);
-  await expect(page.getByTestId("layout-validity-badge")).toHaveText("valid");
-
-  await createSpace(page, {
-    name: "Bottom drawer",
-    columns: 8,
-    rows: 8,
-    depth: 2,
-  });
-  await addBinWithExactCount(page, "gridfinity-2x2x2", 4);
-  await expect(page.getByTestId("layout-validity-badge")).toHaveText("valid");
-
-  await page.getByRole("button", { name: "BOM" }).click();
-
-  const panel = page.getByTestId("bom-panel");
-  await expect(panel.locator("tbody tr")).toHaveCount(2);
-  await expect(bomQuantityFor(page, "GF-112")).toHaveText("6");
-  await expect(bomQuantityFor(page, "GF-222")).toHaveText("4");
 });
