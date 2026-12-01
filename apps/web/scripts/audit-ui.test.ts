@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Browser, Page } from "@playwright/test";
+import type { WebViewPage } from "./webview-page";
 import {
   MIN_MAIN_PANE_WIDTH_PX,
   WALKTHROUGH_STEPS,
@@ -233,13 +233,12 @@ describe("audit-ui", () => {
       });
 
       const mockPage = {
-        on: () => {},
-        off: () => {},
-        goto: async () => null,
-        waitForSelector: async () => null,
+        goto: async () => {},
+        waitForSelector: async () => {},
         getByTestId: () => makeLocator(),
         screenshot: async (opts: { readonly path: string }) => {
           screenshots.push(opts.path);
+          return Buffer.from("");
         },
         evaluate: async (_fn: unknown, arg?: unknown) => {
           if (typeof arg === "boolean") {
@@ -254,17 +253,10 @@ describe("audit-ui", () => {
           }
           return { scrollWidth: 1280, innerWidth: 1280 };
         },
-      } as unknown as Page;
-
-      const mockBrowser = {
-        newContext: async () => ({
-          newPage: async () => mockPage,
-          close: async () => {},
-        }),
-        close: async () => {
+        close: () => {
           state.closedBrowser = true;
         },
-      } as unknown as Browser;
+      } as unknown as WebViewPage;
 
       const deps: AuditDependencies = {
         buildAndServeDist: async () => ({
@@ -274,7 +266,10 @@ describe("audit-ui", () => {
             state.stoppedServer = true;
           },
         }),
-        launchBrowser: async () => mockBrowser,
+        createPage: () => mockPage,
+        closeAll: () => {
+          state.closedBrowser = true;
+        },
         analyzeAxe: async () => ({
           violations: Array.from({ length: axeViolationCount }, (_, idx) => ({
             help: `Violation ${idx}`,

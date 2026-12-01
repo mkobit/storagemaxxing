@@ -1,53 +1,52 @@
 import { describe, expect, it } from "bun:test";
-import type { Browser, Page } from "@playwright/test";
 import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { capturePage, parseScreenshotArgs, runCli } from "./screenshot";
 import { listRecipeNames } from "./screenshot-recipes";
 import type { ServedDist } from "./web-server";
+import type { CreateWebViewPageOptions, WebViewPage } from "./webview-page";
 
-function createMockBrowser(options?: { readonly failOnGoto?: boolean }) {
+function createMockPageFactory(options?: { readonly failOnGoto?: boolean }) {
   const events: string[] = [];
 
-  const browser = {
-    newContext: async ({
-      viewport,
-    }: {
-      readonly viewport: { readonly width: number; readonly height: number };
-    }) => {
-      events.push(`newContext:${viewport.width}x${viewport.height}`);
-      return {
-        newPage: async () => ({
-          goto: async (url: string) => {
-            events.push(`goto:${url}`);
-            if (options?.failOnGoto) {
-              throw new Error("navigation failed");
-            }
-          },
-          waitForSelector: async (selector: string) => {
-            events.push(`wait:${selector}`);
-            return null;
-          },
-          evaluate: async () => {
-            events.push("evaluate");
-          },
-          screenshot: async ({ path }: { readonly path: string }) => {
-            events.push(`screenshot:${path}`);
-            writeFileSync(path, "png-bytes");
-          },
-        }),
-        close: async () => {
-          events.push("context.close");
-        },
-      };
-    },
-    close: async () => {
-      events.push("browser.close");
-    },
-  } as unknown as Browser;
+  const createPage = (pageOpts: CreateWebViewPageOptions): WebViewPage => {
+    const vp = pageOpts.viewport ?? { width: 1280, height: 800 };
+    events.push(`createPage:${vp.width}x${vp.height}`);
 
-  return { browser, events };
+    const noopLocator = () => ({
+      click: async () => {},
+      fill: async () => {},
+      selectOption: async () => {},
+    });
+
+    return {
+      goto: async (url: string) => {
+        events.push(`goto:${url}`);
+        if (options?.failOnGoto) {
+          throw new Error("navigation failed");
+        }
+      },
+      waitForSelector: async (selector: string) => {
+        events.push(`wait:${selector}`);
+      },
+      evaluate: async () => {
+        events.push("evaluate");
+      },
+      screenshot: async ({ path }: { readonly path: string }) => {
+        events.push(`screenshot:${path}`);
+        writeFileSync(path, "png-bytes");
+        return Buffer.from("png-bytes");
+      },
+      getByTestId: noopLocator,
+      getByRole: noopLocator,
+      close: () => {
+        events.push("page.close");
+      },
+    } as unknown as WebViewPage;
+  };
+
+  return { createPage, events };
 }
 
 describe("screenshot", () => {
@@ -64,16 +63,16 @@ describe("screenshot", () => {
     });
   });
 
-  it("captures a page with recipe viewport and closes context on success", async () => {
+  it("captures a page with recipe viewport and closes page on success", async () => {
     const outDir = mkdtempSync(join(tmpdir(), "sm-screenshot-"));
     try {
-      const { browser, events } = createMockBrowser();
+      const { createPage, events } = createMockPageFactory();
       let ranRecipe = false;
       const outPath = join(outDir, "out.png");
 
-      await capturePage(browser, "http://127.0.0.1:4173", "/demo", outPath, {
+      await capturePage(createPage, "http://127.0.0.1:4173", "/demo", outPath, {
         viewport: { width: 390, height: 844 },
-        run: async (_page: Page) => {
+        run: async () => {
           ranRecipe = true;
           events.push("recipe.run");
         },
@@ -81,27 +80,27 @@ describe("screenshot", () => {
 
       expect(ranRecipe).toBe(true);
       expect(events).toEqual([
-        "newContext:390x844",
+        "createPage:390x844",
         "goto:http://127.0.0.1:4173/demo",
         'wait:[data-testid="toolbar"]',
         "recipe.run",
         "evaluate",
         `screenshot:${outPath}`,
-        "context.close",
+        "page.close",
       ]);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }
   });
 
-  it("closes browser context even when navigation fails", async () => {
-    const { browser, events } = createMockBrowser({ failOnGoto: true });
+  it("closes page even when navigation fails", async () => {
+    const { createPage, events } = createMockPageFactory({ failOnGoto: true });
 
     await expect(
-      capturePage(browser, "http://127.0.0.1:4173", "/", "/tmp/unused.png"),
+      capturePage(createPage, "http://127.0.0.1:4173", "/", "/tmp/unused.png"),
     ).rejects.toThrow("navigation failed");
 
-    expect(events).toContain("context.close");
+    expect(events).toContain("page.close");
   });
 
   it("prints usage for --help and recipe names for --list-recipes", async () => {
@@ -118,39 +117,14 @@ describe("screenshot", () => {
     const outDir = mkdtempSync(join(tmpdir(), "sm-screenshot-all-"));
     try {
       const logs: string[] = [];
-      const { browser, events } = createMockBrowser();
-      // Stub recipe actions by intercepting newPage? Instead, recipes call getByTestId/getByRole/waitForSelector.
-      // Let's provide a page with those locator methods on the mock browser for --all:
-      const pageCapableBrowser = {
-        ...browser,
-        newContext: async (opts: {
-          readonly viewport: {
-            readonly width: number;
-            readonly height: number;
-          };
-        }) => {
-          const ctx = await browser.newContext(opts);
-          const origNewPage = ctx.newPage.bind(ctx);
-          return {
-            ...ctx,
-            newPage: async () => {
-              const p = await origNewPage();
-              const noopLocator = () => ({
-                click: async () => {},
-                fill: async () => {},
-                selectOption: async () => {},
-              });
-              return Object.assign(p, {
-                getByTestId: noopLocator,
-                getByRole: noopLocator,
-              });
-            },
-          };
-        },
-      } as unknown as Browser;
+      let closedAll = false;
+      const { createPage } = createMockPageFactory();
 
       await runCli(["--all", "--url=http://127.0.0.1:4173"], {
-        launchBrowser: async () => pageCapableBrowser,
+        createPage,
+        closeAll: () => {
+          closedAll = true;
+        },
         outDir,
         log: (line) => logs.push(line),
       });
@@ -160,7 +134,7 @@ describe("screenshot", () => {
       expect(readdirSync(outDir).sort()).toEqual(
         expectedNames.map((n) => `${n}.png`).sort(),
       );
-      expect(events).toContain("browser.close");
+      expect(closedAll).toBe(true);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }
@@ -171,7 +145,8 @@ describe("screenshot", () => {
     try {
       const logs: string[] = [];
       let stopped = false;
-      const { browser, events } = createMockBrowser();
+      let closedAll = false;
+      const { createPage } = createMockPageFactory();
       const fakeServed: ServedDist = {
         outDir: "/tmp/unused",
         url: "http://127.0.0.1:4999",
@@ -181,7 +156,10 @@ describe("screenshot", () => {
       };
 
       await runCli(["/spaces/1"], {
-        launchBrowser: async () => browser,
+        createPage,
+        closeAll: () => {
+          closedAll = true;
+        },
         serveDist: async () => fakeServed,
         outDir,
         log: (line) => logs.push(line),
@@ -192,7 +170,7 @@ describe("screenshot", () => {
       expect(files).toContain("latest.png");
       expect(files.length).toBe(2);
       expect(stopped).toBe(true);
-      expect(events).toContain("browser.close");
+      expect(closedAll).toBe(true);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
     }

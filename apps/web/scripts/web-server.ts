@@ -8,6 +8,7 @@ export type BuildDistOptions = {
   readonly webRoot?: string;
   readonly timeoutMs?: number;
   readonly signal?: AbortSignal;
+  readonly env?: Record<string, string | undefined>;
 };
 
 export type ServedDist = {
@@ -145,8 +146,8 @@ async function buildDist(
     ["bun", "run", "build", "--", "--outDir", outDir, "--emptyOutDir"],
     {
       cwd: webRoot,
+      env: options.env ? { ...process.env, ...options.env } : undefined,
       detached: true,
-      signal,
       stdout: "inherit",
       stderr: "inherit",
     },

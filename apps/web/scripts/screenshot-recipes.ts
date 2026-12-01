@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { WebViewPage } from "./webview-page";
 
 export type ViewportSize = {
   readonly width: number;
@@ -7,7 +7,7 @@ export type ViewportSize = {
 
 export type ScreenshotRecipe = {
   readonly viewport?: ViewportSize;
-  readonly run: (page: Page) => Promise<void>;
+  readonly run: (page: WebViewPage) => Promise<void>;
 };
 
 export type CreateSpaceOptions = {
@@ -21,7 +21,7 @@ export type CreateSpaceOptions = {
 export const DEFAULT_VIEWPORT: ViewportSize = { width: 1280, height: 800 };
 
 export const fillAndSubmitCreateSpace = async (
-  page: Page,
+  page: WebViewPage,
   options: CreateSpaceOptions,
 ): Promise<void> => {
   await page.getByTestId("create-space-name").fill(options.name);
@@ -33,14 +33,14 @@ export const fillAndSubmitCreateSpace = async (
 };
 
 const createSpace = async (
-  page: Page,
+  page: WebViewPage,
   options: CreateSpaceOptions,
 ): Promise<void> => {
   await page.getByTestId("create-space-open").click();
   await fillAndSubmitCreateSpace(page, options);
 };
 
-const createGoldenPathSpace = async (page: Page): Promise<void> => {
+const createGoldenPathSpace = async (page: WebViewPage): Promise<void> => {
   await createSpace(page, {
     name: "Screenshot recipe space",
     system: "schaller",

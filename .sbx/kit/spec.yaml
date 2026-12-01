@@ -2,7 +2,7 @@ schemaVersion: "2"
 kind: mixin
 name: storagemaxxing-toolchain
 version: "0.1.0"
-description: Bootstrap mise, bun, beads, and Playwright Chromium toolchain for storagemaxxing
+description: Bootstrap mise, bun, beads, and headless Chromium dependencies for storagemaxxing
 
 permissions:
   network:
@@ -14,8 +14,6 @@ permissions:
       - "*.githubusercontent.com"
       - registry.npmjs.org
       - bun.sh
-      - cdn.playwright.dev
-      - playwright.download.prss.microsoft.com
       - storage.googleapis.com
       - archive.ubuntu.com
       - security.ubuntu.com
@@ -98,7 +96,7 @@ setup:
           xfonts-scalable \
           xvfb
         rm -rf /var/lib/apt/lists/*
-      description: "Install system dependencies required by Playwright Chromium"
+      description: "Install system dependencies required by headless Chromium"
     - command: |
         set -eu
         workdir="${WORKSPACE_DIR:-$(tr '\0' '\n' < /proc/1/environ 2>/dev/null | sed -n 's/^WORKSPACE_DIR=//p' | head -n 1)}"
@@ -115,17 +113,3 @@ setup:
         mise exec -- bd version
       user: "1000"
       description: "Install repository tools from mise.toml and mise.lock for agent"
-    - command: |
-        set -e
-        export PATH="/home/agent/.local/share/mise/shims:/home/agent/.local/bin:$PATH"
-        workdir="${WORKSPACE_DIR:-$(tr '\0' '\n' < /proc/1/environ 2>/dev/null | sed -n 's/^WORKSPACE_DIR=//p' | head -n 1)}"
-        workdir="${workdir:-$PWD}"
-        if [ -f "$workdir/apps/web/package.json" ]; then
-          cd "$workdir"
-          if [ ! -x apps/web/node_modules/.bin/playwright ] && [ ! -x node_modules/.bin/playwright ]; then
-            bun install --frozen-lockfile
-          fi
-          bun run --cwd apps/web playwright install chromium
-        fi
-      user: "1000"
-      description: "Install Playwright Chromium browser binary for agent"

@@ -1,14 +1,23 @@
-import { test, expect } from "@playwright/test";
+import { describe, it } from "bun:test";
+import {
+  expectLocator,
+  getDefaultBaseUrl,
+  registerWebViewCleanup,
+  withWebViewPage,
+} from "./webview-test";
 
-test("has toolbar and shows home page", async ({ page }) => {
-  await page.goto("/");
+registerWebViewCleanup();
 
-  // Check for the toolbar using data-testid
-  const toolbar = page.getByTestId("toolbar");
-  await expect(toolbar).toBeVisible();
+describe("smoke", () => {
+  it("has toolbar and shows home page", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      const toolbar = page.getByTestId("toolbar");
+      await expectLocator(toolbar).toBeVisible();
 
-  // Check for the mode select button
-  const selectBtn = page.getByTestId("mode-select");
-  await expect(selectBtn).toBeVisible();
-  await expect(selectBtn).toHaveText("Select");
+      const selectBtn = page.getByTestId("mode-select");
+      await expectLocator(selectBtn).toBeVisible();
+      await expectLocator(selectBtn).toHaveText("Select");
+    });
+  });
 });

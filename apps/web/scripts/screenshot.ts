@@ -1,4 +1,3 @@
-import { chromium, type Browser } from "@playwright/test";
 import { copyFileSync, mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import {
@@ -8,6 +7,11 @@ import {
   type ScreenshotRecipe,
 } from "./screenshot-recipes";
 import { buildAndServeDist, parseUrlArg, type ServedDist } from "./web-server";
+import {
+  closeAllWebViews,
+  WebViewPage,
+  type CreateWebViewPageOptions,
+} from "./webview-page";
 
 const WEB_ROOT = resolve(import.meta.dirname, "..");
 const OUT_DIR = resolve(import.meta.dirname, "../../..", ".screenshots");
@@ -100,7 +104,8 @@ export function parseScreenshotArgs(
 }
 
 export type ScreenshotCliDeps = {
-  readonly launchBrowser?: () => Promise<Browser>;
+  readonly createPage?: (options: CreateWebViewPageOptions) => WebViewPage;
+  readonly closeAll?: () => void;
   readonly serveDist?: (options: {
     readonly webRoot: string;
     readonly signal?: AbortSignal;
@@ -110,22 +115,18 @@ export type ScreenshotCliDeps = {
 };
 
 export async function capturePage(
-  browser: Browser,
+  createPage: (options: CreateWebViewPageOptions) => WebViewPage,
   baseUrl: string,
   route: string,
   outPath: string,
   recipe?: ScreenshotRecipe,
 ): Promise<void> {
   const viewport = resolveRecipeViewport(recipe);
-  const context = await browser.newContext({ viewport });
+  const page = createPage({ viewport });
 
   try {
-    const page = await context.newPage();
     const targetUrl = new URL(route, `${baseUrl}/`).toString();
-    await page.goto(targetUrl, {
-      waitUntil: "domcontentloaded",
-      timeout: PAGE_TIMEOUT_MS,
-    });
+    await page.goto(targetUrl);
     await page.waitForSelector('[data-testid="toolbar"]', {
       timeout: PAGE_TIMEOUT_MS,
     });
@@ -144,7 +145,7 @@ export async function capturePage(
     });
     await page.screenshot({ path: outPath, fullPage: true });
   } finally {
-    await context.close();
+    page.close();
   }
 }
 
@@ -154,7 +155,8 @@ export async function runCli(
 ): Promise<void> {
   const outDir = deps.outDir ?? OUT_DIR;
   const log = deps.log ?? console.log;
-  const launchBrowser = deps.launchBrowser ?? (() => chromium.launch());
+  const createPage = deps.createPage ?? WebViewPage.create;
+  const closeAll = deps.closeAll ?? closeAllWebViews;
   const serveDist = deps.serveDist ?? buildAndServeDist;
 
   const parsed = parseScreenshotArgs(args);
@@ -175,7 +177,6 @@ export async function runCli(
 
   const controller = new AbortController();
   let served: ServedDist | undefined;
-  let browser: Browser | undefined;
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
   const timeoutPromise = new Promise<never>((_, reject) => {
@@ -197,13 +198,11 @@ export async function runCli(
         });
     const baseUrl = parsed.targetUrl ?? served?.url ?? "";
 
-    browser = await launchBrowser();
-
     if (parsed.all) {
       for (const name of listRecipeNames()) {
         const recipe = resolveRecipe(name);
         const outPath = resolve(outDir, `${name}.png`);
-        await capturePage(browser, baseUrl, parsed.route, outPath, recipe);
+        await capturePage(createPage, baseUrl, parsed.route, outPath, recipe);
         log(`.screenshots/${name}.png`);
       }
       return;
@@ -214,7 +213,7 @@ export async function runCli(
         ? resolveRecipe(parsed.recipeName)
         : undefined;
     const latestPath = resolve(outDir, "latest.png");
-    await capturePage(browser, baseUrl, parsed.route, latestPath, recipe);
+    await capturePage(createPage, baseUrl, parsed.route, latestPath, recipe);
 
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
     copyFileSync(latestPath, resolve(outDir, `${timestamp}.png`));
@@ -228,7 +227,7 @@ export async function runCli(
       clearTimeout(timeoutId);
     }
     controller.abort();
-    await browser?.close();
+    closeAll();
     served?.stop();
   }
 }

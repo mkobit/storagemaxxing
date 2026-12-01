@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { Page } from "@playwright/test";
+import type { WebViewPage } from "./webview-page";
 import { parseScreenshotArgs } from "./screenshot";
 import {
   DEFAULT_VIEWPORT,
@@ -9,7 +9,7 @@ import {
 } from "./screenshot-recipes";
 
 function createMockPage(): {
-  readonly page: Page;
+  readonly page: WebViewPage;
   readonly actions: string[];
 } {
   const actions: string[] = [];
@@ -33,7 +33,7 @@ function createMockPage(): {
       actions.push(`wait:${selector}`);
       return null;
     },
-  } as unknown as Page;
+  } as unknown as WebViewPage;
 
   return { page, actions };
 }

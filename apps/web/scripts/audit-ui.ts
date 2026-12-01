@@ -1,14 +1,12 @@
-import AxeBuilder from "@axe-core/playwright";
-import {
-  chromium,
-  type Browser,
-  type ConsoleMessage,
-  type Page,
-} from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fillAndSubmitCreateSpace } from "./screenshot-recipes";
 import { buildAndServeDist, parseUrlArg, type ServedDist } from "./web-server";
+import {
+  closeAllWebViews,
+  WebViewPage,
+  type CreateWebViewPageOptions,
+} from "./webview-page";
 
 const WEB_ROOT = resolve(import.meta.dirname, "..");
 const OUT_DIR = resolve(WEB_ROOT, ".screenshots/audit");
@@ -143,7 +141,8 @@ export type WalkthroughReport = {
 
 export type AxeAnalyzeResult = {
   readonly violations: ReadonlyArray<{
-    readonly help: string;
+    readonly help?: string;
+    readonly description?: string;
     readonly id: string;
     readonly impact?: string | null;
     readonly nodes: ReadonlyArray<unknown>;
@@ -152,18 +151,20 @@ export type AxeAnalyzeResult = {
 
 export type AuditDependencies = {
   readonly buildAndServeDist?: typeof buildAndServeDist;
-  readonly launchBrowser?: () => Promise<Browser>;
-  readonly analyzeAxe?: (page: Page) => Promise<AxeAnalyzeResult>;
+  readonly createPage?: (options: CreateWebViewPageOptions) => WebViewPage;
+  readonly closeAll?: () => void;
+  readonly analyzeAxe?: (page: WebViewPage) => Promise<AxeAnalyzeResult>;
   readonly writeFile?: (path: string, content: string) => Promise<unknown>;
   readonly ensureDir?: (path: string) => void;
 };
 
-const defaultAnalyzeAxe = (page: Page): Promise<AxeAnalyzeResult> =>
-  new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
+const defaultAnalyzeAxe = (page: WebViewPage): Promise<AxeAnalyzeResult> =>
+  page.runAxe(WCAG_TAGS);
 
 const defaultDeps: Required<AuditDependencies> = {
   buildAndServeDist,
-  launchBrowser: () => chromium.launch(),
+  createPage: WebViewPage.create,
+  closeAll: closeAllWebViews,
   analyzeAxe: defaultAnalyzeAxe,
   writeFile: (path, content) => Bun.write(path, content),
   ensureDir: (path) => {
@@ -308,7 +309,7 @@ export function buildWalkthroughReport(
 }
 
 async function collectLayoutMetricsSnapshot(
-  page: Page,
+  page: WebViewPage,
   expectActiveCanvas: boolean,
 ): Promise<LayoutMetricsSnapshot> {
   return page.evaluate((spaceActive) => {
@@ -395,7 +396,7 @@ async function collectLayoutMetricsSnapshot(
   }, expectActiveCanvas);
 }
 
-async function waitForRenderSettle(page: Page): Promise<void> {
+async function waitForRenderSettle(page: WebViewPage): Promise<void> {
   await page.evaluate(async () => {
     await document.fonts.ready;
     await new Promise<void>((resolveRaf) => {
@@ -407,7 +408,7 @@ async function waitForRenderSettle(page: Page): Promise<void> {
 }
 
 async function captureWalkthroughStep(
-  page: Page,
+  page: WebViewPage,
   viewportName: ViewportName,
   step: WalkthroughStepName,
   expectActiveCanvas: boolean,
@@ -442,7 +443,7 @@ async function captureWalkthroughStep(
     pageErrors: [...pageErrors],
     axeViolationCount: axeResults.violations.length,
     axeViolations: axeResults.violations.map((v) => ({
-      help: v.help,
+      help: v.help ?? v.description ?? v.id,
       id: v.id,
       impact: v.impact ?? "unknown",
       nodeCount: v.nodes.length,
@@ -452,29 +453,21 @@ async function captureWalkthroughStep(
 }
 
 async function runWalkthroughForViewport(
-  browser: Browser,
   baseUrl: string,
   vp: (typeof VIEWPORTS)[number],
   deps: Required<AuditDependencies>,
 ): Promise<WalkthroughViewportReport> {
-  const context = await browser.newContext({
-    viewport: { width: vp.width, height: vp.height },
-  });
-  const page = await context.newPage();
   const consoleErrors: string[] = [];
   const pageErrors: string[] = [];
-
-  const onConsole = (msg: ConsoleMessage): void => {
-    if (msg.type() === "error") {
-      consoleErrors.push(msg.text());
-    }
-  };
-  const onPageError = (err: Error): void => {
-    pageErrors.push(err.message);
-  };
-
-  page.on("console", onConsole);
-  page.on("pageerror", onPageError);
+  const page = deps.createPage({
+    viewport: { width: vp.width, height: vp.height },
+    onConsoleError: (msg) => {
+      consoleErrors.push(msg);
+    },
+    onPageError: (msg) => {
+      pageErrors.push(msg);
+    },
+  });
 
   try {
     const steps: WalkthroughStepReport[] = [];
@@ -500,10 +493,7 @@ async function runWalkthroughForViewport(
     };
 
     await runStep("01-empty-state", false, async () => {
-      await page.goto(baseUrl, {
-        waitUntil: "domcontentloaded",
-        timeout: PAGE_TIMEOUT_MS,
-      });
+      await page.goto(baseUrl);
       await page.waitForSelector('[data-testid="toolbar"]', {
         timeout: PAGE_TIMEOUT_MS,
       });
@@ -578,14 +568,11 @@ async function runWalkthroughForViewport(
       steps,
     };
   } finally {
-    page.off("console", onConsole);
-    page.off("pageerror", onPageError);
-    await context.close();
+    page.close();
   }
 }
 
 async function runSinglePageAudit(
-  browser: Browser,
   baseUrl: string,
   deps: Required<AuditDependencies>,
 ): Promise<void> {
@@ -593,30 +580,20 @@ async function runSinglePageAudit(
   const viewports: ViewportReport[] = [];
 
   for (const vp of VIEWPORTS) {
-    const context = await browser.newContext({
-      viewport: { width: vp.width, height: vp.height },
-    });
-    const page = await context.newPage();
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
-
-    const onConsole = (msg: ConsoleMessage): void => {
-      if (msg.type() === "error") {
-        consoleErrors.push(msg.text());
-      }
-    };
-    const onPageError = (err: Error): void => {
-      pageErrors.push(err.message);
-    };
-
-    page.on("console", onConsole);
-    page.on("pageerror", onPageError);
+    const page = deps.createPage({
+      viewport: { width: vp.width, height: vp.height },
+      onConsoleError: (msg) => {
+        consoleErrors.push(msg);
+      },
+      onPageError: (msg) => {
+        pageErrors.push(msg);
+      },
+    });
 
     try {
-      await page.goto(baseUrl, {
-        waitUntil: "domcontentloaded",
-        timeout: PAGE_TIMEOUT_MS,
-      });
+      await page.goto(baseUrl);
       await page.waitForSelector('[data-testid="toolbar"]', {
         timeout: PAGE_TIMEOUT_MS,
       });
@@ -635,7 +612,7 @@ async function runSinglePageAudit(
       viewports.push({
         axeViolationCount: axeResults.violations.length,
         axeViolations: axeResults.violations.map((v) => ({
-          help: v.help,
+          help: v.help ?? v.description ?? v.id,
           id: v.id,
           impact: v.impact ?? "unknown",
           nodeCount: v.nodes.length,
@@ -651,9 +628,7 @@ async function runSinglePageAudit(
         width: vp.width,
       });
     } finally {
-      page.off("console", onConsole);
-      page.off("pageerror", onPageError);
-      await context.close();
+      page.close();
     }
   }
 
@@ -676,7 +651,6 @@ async function runSinglePageAudit(
 }
 
 async function runWalkthroughAudit(
-  browser: Browser,
   baseUrl: string,
   deps: Required<AuditDependencies>,
 ): Promise<boolean> {
@@ -684,7 +658,7 @@ async function runWalkthroughAudit(
   const viewports: WalkthroughViewportReport[] = [];
 
   for (const vp of VIEWPORTS) {
-    viewports.push(await runWalkthroughForViewport(browser, baseUrl, vp, deps));
+    viewports.push(await runWalkthroughForViewport(baseUrl, vp, deps));
   }
 
   const report = buildWalkthroughReport(viewports);
@@ -723,7 +697,6 @@ export async function runCli(
 
   const controller = new AbortController();
   let served: ServedDist | undefined;
-  let browser: Browser | undefined;
   let timeoutId: ReturnType<typeof setTimeout> | undefined;
 
   const timeoutPromise = new Promise<never>((_, reject) => {
@@ -745,17 +718,15 @@ export async function runCli(
         });
     const baseUrl = parsed.targetUrl ?? served?.url ?? "";
 
-    browser = await deps.launchBrowser();
-
     if (parsed.walkthrough) {
-      const failed = await runWalkthroughAudit(browser, baseUrl, deps);
+      const failed = await runWalkthroughAudit(baseUrl, deps);
       if (failed) {
         process.exitCode = 1;
       }
       return;
     }
 
-    await runSinglePageAudit(browser, baseUrl, deps);
+    await runSinglePageAudit(baseUrl, deps);
   };
 
   try {
@@ -765,7 +736,7 @@ export async function runCli(
       clearTimeout(timeoutId);
     }
     controller.abort();
-    await browser?.close();
+    deps.closeAll();
     served?.stop();
   }
 }
