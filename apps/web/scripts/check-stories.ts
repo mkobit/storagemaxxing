@@ -6,7 +6,9 @@ const THEMES = ["light", "dark"] as const;
 const WCAG_TAGS = ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa"];
 const BUILD_TIMEOUT_MS = 120_000;
 const STORY_TIMEOUT_MS = 10_000;
-const DEFAULT_CONCURRENCY = Math.max(1, Math.min(4, availableParallelism()));
+const DEFAULT_CONCURRENCY = process.env.CI
+  ? 1
+  : Math.max(1, Math.min(4, availableParallelism()));
 const CONCURRENCY = Math.max(
   1,
   Number(process.env.CHECK_STORIES_CONCURRENCY ?? DEFAULT_CONCURRENCY),

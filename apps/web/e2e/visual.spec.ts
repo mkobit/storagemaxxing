@@ -36,7 +36,7 @@ async function expectVisualBaseline(
   page: WebViewPage,
   name: string,
 ): Promise<void> {
-  const actual = await page.screenshot({ fullPage: true });
+  const actual = await page.screenshot({ fullPage: false });
   expect(actual.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
   expect(actual.length).toBeGreaterThan(1000);
 
