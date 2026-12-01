@@ -163,6 +163,7 @@ async function checkStory(
 
   if (!isFirstOnPage) {
     if (CONCURRENCY === 1) {
+      await page.goto("about:blank");
       await page.view.cdp("Storage.clearDataForOrigin", {
         origin: baseUrl,
         storageTypes: "all",
