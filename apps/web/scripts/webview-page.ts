@@ -94,6 +94,21 @@ function getAxeSource(): string {
   return cachedAxeSource;
 }
 
+const JS_UNSAFE_CHAR_MAP: Readonly<Record<string, string>> = {
+  "<": "\\u003C",
+  ">": "\\u003E",
+  "/": "\\u002F",
+  "\u2028": "\\u2028",
+  "\u2029": "\\u2029",
+};
+
+function serializeForEval(value: unknown): string {
+  return JSON.stringify(value).replace(
+    /[<>/\u2028\u2029]/g,
+    (ch) => JS_UNSAFE_CHAR_MAP[ch] ?? ch,
+  );
+}
+
 function serializeMatcher(matcher: string | RegExp): SerializedMatcher {
   return typeof matcher === "string"
     ? matcher
@@ -452,7 +467,7 @@ export class WebViewLocator {
 
   async snapshot(): Promise<ElementSnapshot> {
     const resolver = buildResolveElementsFn();
-    const stepsJson = JSON.stringify(this.#steps);
+    const stepsJson = serializeForEval(this.#steps);
     const expr = `(() => {
       const els = (${resolver})(${stepsJson});
       const el = els[0];
@@ -513,8 +528,8 @@ export class WebViewLocator {
 
   async getAttribute(name: string): Promise<string | null> {
     const resolver = buildResolveElementsFn();
-    const stepsJson = JSON.stringify(this.#steps);
-    const attrJson = JSON.stringify(name);
+    const stepsJson = serializeForEval(this.#steps);
+    const attrJson = serializeForEval(name);
     return await this.#page.evaluate<string | null>(
       `((() => { const el = (${resolver})(${stepsJson})[0]; return el ? el.getAttribute(${attrJson}) : null; })())`,
     );
@@ -522,8 +537,8 @@ export class WebViewLocator {
 
   async evaluateCss(property: string): Promise<string | null> {
     const resolver = buildResolveElementsFn();
-    const stepsJson = JSON.stringify(this.#steps);
-    const propJson = JSON.stringify(property);
+    const stepsJson = serializeForEval(this.#steps);
+    const propJson = serializeForEval(property);
     return await this.#page.evaluate<string | null>(
       `((() => { const el = (${resolver})(${stepsJson})[0]; return el ? window.getComputedStyle(el).getPropertyValue(${propJson}) : null; })())`,
     );
@@ -565,7 +580,7 @@ export class WebViewLocator {
   }> {
     await this.waitFor({ state: "visible", timeout: timeoutMs });
     const resolver = buildResolveElementsFn();
-    const stepsJson = JSON.stringify(this.#steps);
+    const stepsJson = serializeForEval(this.#steps);
     const center = await this.#page.evaluate<{
       readonly x: number;
       readonly y: number;
@@ -597,8 +612,8 @@ export class WebViewLocator {
     const timeout = options?.timeout ?? DEFAULT_TIMEOUT_MS;
     await this.waitFor({ state: "visible", timeout });
     const resolver = buildResolveElementsFn();
-    const stepsJson = JSON.stringify(this.#steps);
-    const valueJson = JSON.stringify(value);
+    const stepsJson = serializeForEval(this.#steps);
+    const valueJson = serializeForEval(value);
     const ok = await this.#page.evaluate<boolean>(`(() => {
       const el = (${resolver})(${stepsJson})[0];
       if (!el) return false;
@@ -630,8 +645,8 @@ export class WebViewLocator {
     const timeout = options?.timeout ?? DEFAULT_TIMEOUT_MS;
     await this.waitFor({ state: "visible", timeout });
     const resolver = buildResolveElementsFn();
-    const stepsJson = JSON.stringify(this.#steps);
-    const valueJson = JSON.stringify(value);
+    const stepsJson = serializeForEval(this.#steps);
+    const valueJson = serializeForEval(value);
     const ok = await this.#page.evaluate<boolean>(`(() => {
       const el = (${resolver})(${stepsJson})[0];
       if (!(el instanceof HTMLSelectElement)) return false;
@@ -655,12 +670,12 @@ export class WebViewLocator {
   async setInputFiles(filePath: string): Promise<void> {
     await this.waitFor({ state: "attached" });
     const resolver = buildResolveElementsFn();
-    const stepsJson = JSON.stringify(this.#steps);
+    const stepsJson = serializeForEval(this.#steps);
     const marker = `sm-upload-${Date.now()}-${Math.random().toString(36).slice(2)}`;
     const tagged = await this.#page.evaluate<boolean>(`(() => {
       const el = (${resolver})(${stepsJson})[0];
       if (!el) return false;
-      el.setAttribute("data-sm-upload", ${JSON.stringify(marker)});
+      el.setAttribute("data-sm-upload", ${serializeForEval(marker)});
       return true;
     })()`);
     if (!tagged) {
@@ -823,7 +838,7 @@ export class WebViewPage {
     if (typeof fnOrExpr === "string") {
       return (await this.view.evaluate(fnOrExpr)) as T;
     }
-    const serializedArg = arg === undefined ? "" : JSON.stringify(arg);
+    const serializedArg = arg === undefined ? "" : serializeForEval(arg);
     return (await this.view.evaluate(
       `(${fnOrExpr.toString()})(${serializedArg})`,
     )) as T;
@@ -927,7 +942,7 @@ export class WebViewPage {
     if (!hasAxe) {
       await this.evaluate(`(() => { ${getAxeSource()}; return true; })()`);
     }
-    const tagsJson = JSON.stringify(tags);
+    const tagsJson = serializeForEval(tags);
     return await this.evaluate<AxeRunResult>(
       `window.axe.run(document, { runOnly: { type: "tag", values: ${tagsJson} } })`,
     );
