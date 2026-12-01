@@ -162,9 +162,16 @@ async function checkStory(
   errors.length = 0;
 
   if (!isFirstOnPage) {
-    await page.evaluate(
-      "(() => { try { localStorage.clear(); sessionStorage.clear(); } catch {} })()",
-    );
+    if (CONCURRENCY === 1) {
+      await page.view.cdp("Storage.clearDataForOrigin", {
+        origin: baseUrl,
+        storageTypes: "all",
+      });
+    } else {
+      await page.evaluate(
+        "(() => { try { localStorage.clear(); sessionStorage.clear(); } catch {} })()",
+      );
+    }
   }
 
   // Suppress addon-a11y's automatic afterEach scan so Axe runs once below

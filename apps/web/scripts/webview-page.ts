@@ -708,6 +708,7 @@ export class WebViewPage {
     readonly press: (key: string) => Promise<void>;
   };
   readonly #initScripts: readonly string[];
+  readonly #viewport: ViewportSize;
   readonly #onPageError?: (message: string) => void;
   #cdpInitialized = false;
   #clearStoragePending: boolean;
@@ -718,6 +719,7 @@ export class WebViewPage {
     options: CreateWebViewPageOptions = {},
   ) {
     this.view = view;
+    this.#viewport = options.viewport ?? { width: 1280, height: 800 };
     this.#initScripts = options.initScripts ?? [];
     this.#onPageError = options.onPageError;
     this.#clearStoragePending = options.clearStorageOnFirstNav ?? true;
@@ -748,6 +750,15 @@ export class WebViewPage {
   async #ensureCdpHooks(): Promise<void> {
     if (this.#cdpInitialized) return;
     this.#cdpInitialized = true;
+
+    if (process.platform !== "darwin") {
+      await this.view.cdp("Emulation.setDeviceMetricsOverride", {
+        width: this.#viewport.width,
+        height: this.#viewport.height,
+        deviceScaleFactor: 1,
+        mobile: false,
+      });
+    }
 
     if (this.#onPageError) {
       await this.view.cdp("Runtime.enable");
