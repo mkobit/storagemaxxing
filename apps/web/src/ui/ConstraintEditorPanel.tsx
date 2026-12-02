@@ -10,6 +10,23 @@ import {
 } from "@storagemaxxing/assembly/SpaceConstraint";
 import { binColorForIndex } from "./binColorPalette";
 import { isBinInstallationAllowed } from "@storagemaxxing/store/layoutSelectors";
+import { Button } from "./primitives/Button";
+import { Field } from "./primitives/Field";
+import { Input } from "./primitives/Input";
+import { Panel } from "./primitives/Panel";
+import styles from "./ConstraintEditorPanel.module.css";
+
+const getCatalogItemTitle = (
+  item: BinSpec,
+  installationAllowed: boolean,
+): string => {
+  if (installationAllowed) {
+    return item.name;
+  }
+  return item.installation?.type === "rail"
+    ? "requires a mounting rail — not allowed for this space"
+    : "requires drilling — not allowed for this space";
+};
 
 export const ConstraintEditorPanel: React.FC = () => {
   const activeSpace = useStore((state) =>
@@ -31,12 +48,14 @@ export const ConstraintEditorPanel: React.FC = () => {
 
   if (!activeSpace) {
     return (
-      <div
+      <Panel
+        variant="glass"
+        padding="md"
         data-testid="constraint-editor-panel"
-        className="glass-panel w-80 p-4 text-text-secondary"
+        className={styles.emptyPanel}
       >
         No active space selected
-      </div>
+      </Panel>
     );
   }
 
@@ -128,31 +147,29 @@ export const ConstraintEditorPanel: React.FC = () => {
       installationConstraints,
     );
     const disabled = isAdded || !installationAllowed;
-    const title = !installationAllowed
-      ? item.installation?.type === "rail"
-        ? "requires a mounting rail — not allowed for this space"
-        : "requires drilling — not allowed for this space"
-      : item.name;
+    const title = getCatalogItemTitle(item, installationAllowed);
     return (
       <div
         key={item.id}
-        className={`flex items-center justify-between border-b border-border-subtle py-1 text-sm ${
-          !installationAllowed ? "opacity-50" : ""
+        className={`${styles.catalogItem}${
+          installationAllowed ? "" : ` ${styles.catalogItemDisabled}`
         }`}
       >
-        <span title={title} className="max-w-40 truncate">
+        <span title={title} className={styles.catalogItemName}>
           {item.name}
         </span>
-        <button
+        <Button
+          variant={isAdded ? "ghost" : "secondary"}
+          size="sm"
           onClick={() => handleAddBinConstraint(item.id)}
           disabled={disabled}
           title={title}
           aria-label={isAdded ? `${item.name} added` : `Add ${item.name}`}
           data-testid={`${testIdPrefix}-${item.id}`}
-          className="cursor-pointer rounded-sm border border-border-default bg-surface-raised px-2 py-1 text-xs text-text-primary disabled:cursor-default disabled:bg-brand-primary/10 disabled:text-brand-primary"
+          className={isAdded ? styles.addedButton : undefined}
         >
           {isAdded ? "Added" : "+ Add"}
-        </button>
+        </Button>
       </div>
     );
   };
@@ -163,20 +180,20 @@ export const ConstraintEditorPanel: React.FC = () => {
     emptyMessage: string,
   ) =>
     items.length === 0 ? (
-      <div className="py-4 text-center text-sm text-text-muted">
-        {emptyMessage}
-      </div>
+      <div className={styles.catalogEmpty}>{emptyMessage}</div>
     ) : (
       items.map((item) => renderCatalogItem(item, testIdPrefix))
     );
 
   return (
-    <div
+    <Panel
+      variant="glass"
+      padding="md"
       data-testid="constraint-editor-panel"
-      className="glass-panel flex w-80 flex-col gap-6 overflow-y-auto p-4"
+      className={styles.panel}
     >
-      <div className="flex flex-col gap-3">
-        <label className="flex items-center gap-2 text-sm text-text-primary">
+      <div className={styles.section}>
+        <label className={styles.checkboxLabel}>
           <input
             type="checkbox"
             data-testid="drillable-toggle"
@@ -186,7 +203,7 @@ export const ConstraintEditorPanel: React.FC = () => {
           Can I drill into this space?
         </label>
 
-        <label className="flex items-center gap-2 text-sm text-text-primary">
+        <label className={styles.checkboxLabel}>
           <input
             type="checkbox"
             data-testid="rail-present-toggle"
@@ -196,37 +213,37 @@ export const ConstraintEditorPanel: React.FC = () => {
           Mounting rail present?
         </label>
 
-        <label className="flex flex-col gap-1 text-sm text-text-primary">
-          Max weight limit (lbs)
-          <input
+        <Field label="Max weight limit (lbs)">
+          <Input
             type="number"
+            size="sm"
             min={0}
             data-testid="max-weight-lbs-input"
             value={maxWeightLbsValue ?? ""}
             onChange={(e) => handleMaxWeightLbsChange(e.target.value)}
-            className="rounded-sm border border-border-default p-2 text-sm"
           />
-        </label>
+        </Field>
       </div>
 
-      <hr className="m-0 border-border-default" />
+      <hr className={styles.divider} />
 
-      <div className="flex flex-col gap-3">
-        <h3 className="text-text-primary">Constraints</h3>
+      <div className={styles.section}>
+        <h3 className={styles.heading}>Constraints</h3>
         {constraints.length === 0 ? (
-          <div className="text-sm text-text-muted">
+          <div className={styles.emptyText}>
             No constraints added. Add bins from the catalog below.
           </div>
         ) : (
-          <div className="flex flex-col gap-3">
+          <div className={styles.section}>
             {constraints.map((c) => {
               const binDef = findBinById(ALL_BINS, binId(c.binId));
               const binName = binDef ? binDef.name : c.binId;
               return (
-                <div
+                <Panel
                   key={c.binId}
+                  variant="panel"
+                  padding="sm"
                   data-testid={`constraint-row-${c.binId}`}
-                  className="relative rounded-sm border border-border-subtle bg-surface-raised p-2"
                 >
                   <ConstraintRow
                     constraint={c}
@@ -234,27 +251,27 @@ export const ConstraintEditorPanel: React.FC = () => {
                     onChange={handleConstraintChange}
                     onDelete={() => handleConstraintDelete(c.binId)}
                   />
-                </div>
+                </Panel>
               );
             })}
           </div>
         )}
       </div>
 
-      <hr className="m-0 border-border-default" />
+      <hr className={styles.divider} />
 
-      <div className="flex flex-col gap-3">
-        <h3 className="text-text-primary">Add Bins</h3>
-        <input
+      <div className={styles.section}>
+        <h3 className={styles.heading}>Add Bins</h3>
+        <Input
           type="text"
+          size="sm"
           placeholder="Search catalog..."
           aria-label="Search catalog"
           data-testid="catalog-search"
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
-          className="rounded-sm border border-border-default p-2 text-sm"
         />
-        <div className="flex max-h-75 flex-col gap-2 overflow-y-auto rounded-sm border border-border-subtle bg-surface-raised p-2">
+        <div className={styles.catalogList}>
           {renderCatalogSection(
             filteredBins,
             "add-bin",
@@ -263,11 +280,11 @@ export const ConstraintEditorPanel: React.FC = () => {
         </div>
       </div>
 
-      <hr className="m-0 border-border-default" />
+      <hr className={styles.divider} />
 
-      <div className="flex flex-col gap-3">
-        <h3 className="text-text-primary">Add Accessories</h3>
-        <div className="flex max-h-75 flex-col gap-2 overflow-y-auto rounded-sm border border-border-subtle bg-surface-raised p-2">
+      <div className={styles.section}>
+        <h3 className={styles.heading}>Add Accessories</h3>
+        <div className={styles.catalogList}>
           {renderCatalogSection(
             filteredAccessories,
             "add-accessory",
@@ -275,6 +292,6 @@ export const ConstraintEditorPanel: React.FC = () => {
           )}
         </div>
       </div>
-    </div>
+    </Panel>
   );
 };

@@ -3,10 +3,12 @@ import { useStore } from "@storagemaxxing/store/useStore";
 import {
   selectOptionsModeStrategies,
   ComparableStorageSystem,
+  LayoutResolution,
 } from "@storagemaxxing/store/layoutSelectors";
-import { LayoutResolution } from "@storagemaxxing/store/layoutSelectors";
+import { Panel } from "../primitives/Panel";
 import { StrategyCard } from "./StrategyCard";
 import { toCardMetrics } from "./toCardMetrics";
+import styles from "./OptionsPanel.module.css";
 
 const SYSTEMS: readonly ComparableStorageSystem[] = [
   "schaller",
@@ -47,12 +49,14 @@ export const OptionsPanel: React.FC<OptionsPanelProps> = ({
 
   if (!activeSpace || !strategies) {
     return (
-      <div
+      <Panel
+        variant="glass"
+        padding="md"
         data-testid="options-panel"
-        className="glass-panel w-full p-4 text-text-secondary"
+        className={styles.emptyPanel}
       >
         No active space selected
-      </div>
+      </Panel>
     );
   }
 
@@ -70,10 +74,7 @@ export const OptionsPanel: React.FC<OptionsPanelProps> = ({
   const bestSkuCount = Math.max(...allMetrics.map((m) => m.skuCount));
 
   return (
-    <div
-      data-testid="options-panel"
-      className="grid w-full grid-cols-1 gap-4 overflow-y-auto p-4 md:grid-cols-4"
-    >
+    <div data-testid="options-panel" className={styles.grid}>
       {SYSTEMS.map((system) => (
         <StrategyCard
           key={system}

@@ -2,6 +2,7 @@ import React from "react";
 import { BOMItem } from "@storagemaxxing/assembly/BaseTypes";
 import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
 import { binId } from "@storagemaxxing/catalog/bin";
+import styles from "./BOMRow.module.css";
 
 interface BOMRowProps {
   readonly item: BOMItem;
@@ -46,27 +47,33 @@ export const BOMRow: React.FC<BOMRowProps> = ({ item }) => {
   return (
     <tr
       key={item.binId}
-      className="border-b border-border-subtle"
+      className={styles.row}
       data-testid={`bom-row-${item.binId}`}
       data-item-kind={data.kind}
     >
-      <td className="p-2">{data.sku}</td>
-      <td className="p-2">
-        <div className="flex items-center gap-2">
+      <td className={styles.cell}>{data.sku}</td>
+      <td className={styles.cell}>
+        <div className={styles.nameCell}>
           <span>{data.name}</span>
           {data.isAccessory && (
             <span
               data-testid="accessory-badge"
-              className="rounded-xs border border-border-default bg-surface-raised px-1.5 py-0.5 text-xs text-text-muted"
+              className={styles.accessoryBadge}
             >
               Accessory
             </span>
           )}
         </div>
       </td>
-      <td className="p-2 text-right">{item.quantity}</td>
-      <td className="p-2 text-right">${data.price.toFixed(2)}</td>
-      <td className="p-2 text-right">${data.total.toFixed(2)}</td>
+      <td className={`${styles.cell} ${styles.cellNumeric}`}>
+        {item.quantity}
+      </td>
+      <td className={`${styles.cell} ${styles.cellNumeric}`}>
+        ${data.price.toFixed(2)}
+      </td>
+      <td className={`${styles.cell} ${styles.cellNumeric}`}>
+        ${data.total.toFixed(2)}
+      </td>
     </tr>
   );
 };
