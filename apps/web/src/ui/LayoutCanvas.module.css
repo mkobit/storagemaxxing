@@ -1,0 +1,163 @@
+.container {
+  display: flex;
+  flex: 1 1 0%;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.viewport {
+  flex: 1 1 0%;
+  overflow: auto;
+  padding: 1rem;
+}
+
+.canvasWrapper {
+  position: relative;
+  display: inline-block;
+}
+
+.canvas {
+  border: 1px solid var(--color-border-strong);
+  background-color: var(--color-surface-sunken);
+}
+
+.cursorDefault {
+  cursor: default;
+}
+
+.cursorGrab {
+  cursor: grab;
+}
+
+.cursorGrabbing {
+  cursor: grabbing;
+}
+
+.badge {
+  position: absolute;
+  inset-block-start: 0.5rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-raised);
+  padding-inline: 0.5rem;
+  padding-block: 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  box-shadow: var(--shadow-sm);
+}
+
+.validityBadge {
+  inset-inline-start: 0.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  color: var(--color-text-primary);
+}
+
+.unresolvedBadge {
+  inset-inline-end: 0.5rem;
+  color: var(--color-status-danger);
+}
+
+.validityDot {
+  block-size: 0.5rem;
+  inline-size: 0.5rem;
+  border-radius: var(--radius-full);
+}
+
+.dotValid {
+  background-color: var(--color-status-success);
+}
+
+.dotPartial {
+  background-color: var(--color-status-warning);
+}
+
+.dotInvalid {
+  background-color: var(--color-status-danger);
+}
+
+.emptyState {
+  display: flex;
+  block-size: 100%;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+}
+
+.emptyCard {
+  display: flex;
+  max-inline-size: 28rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 1rem;
+}
+
+.emptyTextGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.emptyTitle {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--color-text-primary);
+}
+
+.emptyDescription {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.emptyActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.missingTemplate {
+  padding: 2rem;
+  color: var(--color-status-danger);
+}
+
+.failuresBanner {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  border-bottom: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-raised);
+  padding-inline: 1rem;
+  padding-block: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--color-text-primary);
+}
+
+.failuresHeader {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  font-weight: 600;
+}
+
+.failuresList {
+  margin: 0;
+  list-style-type: disc;
+  padding-inline-start: 1.25rem;
+  color: var(--color-text-secondary);
+}
+
+.solverStatus {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-raised);
+  padding-inline: 1rem;
+  padding-block: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+}

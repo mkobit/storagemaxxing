@@ -26,7 +26,9 @@ describe("Toolbar", () => {
   it("shows select mode as active by default", () => {
     renderToolbar();
     const selectBtn = screen.getByTestId("mode-select");
-    expect(selectBtn.classList.contains("bg-brand-primary")).toBe(true);
+    const panBtn = screen.getByTestId("mode-pan");
+    expect(selectBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(panBtn.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("switches between select and pan modes", () => {
@@ -36,12 +38,13 @@ describe("Toolbar", () => {
 
     fireEvent.click(panBtn);
     expect(useStore.getState().mode).toBe("pan");
-    expect(panBtn.classList.contains("bg-brand-primary")).toBe(true);
-    expect(selectBtn.classList.contains("bg-brand-primary")).toBe(false);
+    expect(panBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(selectBtn.getAttribute("aria-pressed")).toBe("false");
 
     fireEvent.click(selectBtn);
     expect(useStore.getState().mode).toBe("select");
-    expect(selectBtn.classList.contains("bg-brand-primary")).toBe(true);
+    expect(selectBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(panBtn.getAttribute("aria-pressed")).toBe("false");
   });
 
   it("does not duplicate global controls hosted in AppHeader", () => {
@@ -84,7 +87,6 @@ describe("Toolbar", () => {
 
     const toggle = screen.getByTestId("wireframe-toggle");
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
-    expect(toggle.classList.contains("bg-brand-primary")).toBe(false);
 
     fireEvent.click(toggle);
     expect(onToggleWireframe).toHaveBeenCalledTimes(1);
@@ -99,6 +101,5 @@ describe("Toolbar", () => {
     );
     const updatedToggle = screen.getByTestId("wireframe-toggle");
     expect(updatedToggle.getAttribute("aria-pressed")).toBe("true");
-    expect(updatedToggle.classList.contains("bg-brand-primary")).toBe(true);
   });
 });

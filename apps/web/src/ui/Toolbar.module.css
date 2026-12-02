@@ -1,0 +1,23 @@
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  border-bottom: 1px solid var(--color-border-default);
+  background-color: var(--color-surface-sunken);
+  padding: 0.5rem;
+  color: var(--color-text-primary);
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.divider {
+  margin-block: 0.25rem;
+  block-size: 1rem;
+  inline-size: 1px;
+  background-color: var(--color-border-default);
+}
