@@ -1,5 +1,7 @@
-import React from "react";
+import React, { useId } from "react";
 import { SpaceConstraint } from "@storagemaxxing/assembly/SpaceConstraint";
+import { Input } from "../primitives/Input";
+import styles from "./ConstraintInputs.module.css";
 
 type ConstraintInputsProps = {
   readonly constraint: SpaceConstraint;
@@ -12,33 +14,40 @@ export const ConstraintInputs: React.FC<ConstraintInputsProps> = ({
   onMinChange,
   onMaxChange,
 }) => {
+  const minId = useId();
+  const maxId = useId();
+
   if (constraint.mode !== "soft" && constraint.mode !== "hard") {
     return null;
   }
 
   return (
-    <div className="flex gap-2">
-      <label className="flex items-center gap-1">
+    <div className={styles.container}>
+      <label htmlFor={minId} className={styles.label}>
         Min:
-        <input
+        <Input
+          id={minId}
           type="number"
+          size="sm"
           min={constraint.mode === "hard" ? 1 : 0}
           value={constraint.lo}
           onChange={onMinChange}
           data-testid="min-input"
-          className="w-15"
+          className={styles.input}
         />
       </label>
-      <label className="flex items-center gap-1">
+      <label htmlFor={maxId} className={styles.label}>
         Max:
-        <input
+        <Input
+          id={maxId}
           type="number"
+          size="sm"
           min={constraint.lo}
           value={constraint.hi ?? ""}
           onChange={onMaxChange}
           placeholder="none"
           data-testid="max-input"
-          className="w-15"
+          className={styles.input}
         />
       </label>
     </div>

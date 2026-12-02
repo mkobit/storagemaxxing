@@ -1,6 +1,9 @@
 import React from "react";
 import { SpaceConstraint } from "@storagemaxxing/assembly/SpaceConstraint";
+import { IconButton } from "../primitives/IconButton";
+import { Select } from "../primitives/Select";
 import { ConstraintInputs } from "./ConstraintInputs";
+import styles from "./ConstraintRow.module.css";
 
 export type ConstraintRowProps = {
   readonly constraint: SpaceConstraint;
@@ -106,22 +109,24 @@ export const ConstraintRow: React.FC<ConstraintRowProps> = ({
   };
 
   return (
-    <div className="mb-2 flex flex-col gap-1">
-      <span title={binName} className="shrink-0 truncate text-text-primary">
+    <div className={styles.row}>
+      <span title={binName} className={styles.binName}>
         {binName}
       </span>
-      <div className="flex flex-wrap items-center gap-4">
-        <select
+      <div className={styles.controls}>
+        <Select
+          size="sm"
           value={constraint.mode}
           onChange={handleModeChange}
           data-testid={`constraint-mode-${constraint.binId}`}
           aria-label={`Constraint mode for ${binName}`}
+          className={styles.modeSelect}
         >
           <option value="off">Off</option>
           <option value="auto">Auto</option>
           <option value="soft">Soft</option>
           <option value="hard">Hard</option>
-        </select>
+        </Select>
 
         <ConstraintInputs
           constraint={constraint}
@@ -129,14 +134,17 @@ export const ConstraintRow: React.FC<ConstraintRowProps> = ({
           onMaxChange={handleMaxChange}
         />
         {onDelete && (
-          <button
+          <IconButton
+            variant="ghost"
+            size="sm"
             onClick={onDelete}
             data-testid="remove-constraint"
-            className="cursor-pointer border-none bg-transparent px-2 py-0 text-xl leading-none text-status-danger"
+            aria-label={`Remove constraint for ${binName}`}
+            className={styles.removeButton}
             title="Remove constraint"
           >
             &times;
-          </button>
+          </IconButton>
         )}
       </div>
     </div>

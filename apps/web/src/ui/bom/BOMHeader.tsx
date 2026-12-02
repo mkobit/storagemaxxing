@@ -1,7 +1,9 @@
 import React from "react";
 import { BOM } from "@storagemaxxing/assembly/BaseTypes";
 import { ALL_BINS } from "@storagemaxxing/catalog/lookup";
+import { Button } from "../primitives/Button";
 import { exportBOMToCSV } from "./exportCSV";
+import styles from "./BOMHeader.module.css";
 
 interface BOMHeaderProps {
   readonly bom: BOM;
@@ -23,16 +25,17 @@ export const BOMHeader: React.FC<BOMHeaderProps> = ({ bom }) => {
   };
 
   return (
-    <div className="mb-4 flex items-center justify-between">
-      <h3 className="text-text-primary">Bill of Materials</h3>
-      <button
+    <div className={styles.header}>
+      <h3 className={styles.title}>Bill of Materials</h3>
+      <Button
+        variant="secondary"
+        size="sm"
         onClick={handleDownload}
         disabled={bom.items.length === 0}
         data-testid="bom-download-csv"
-        className="cursor-pointer px-4 py-2 disabled:cursor-not-allowed"
       >
         Download CSV
-      </button>
+      </Button>
     </div>
   );
 };

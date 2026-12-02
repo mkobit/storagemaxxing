@@ -3,7 +3,10 @@ import type {
   LayoutResolution,
   ComparableStorageSystem,
 } from "@storagemaxxing/store/layoutSelectors";
+import { Button } from "../primitives/Button";
+import { Panel } from "../primitives/Panel";
 import { toCardMetrics } from "./toCardMetrics";
+import styles from "./StrategyCard.module.css";
 
 type StrategyCardProps = {
   readonly system: ComparableStorageSystem;
@@ -42,71 +45,63 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
       : {};
 
   return (
-    <div
+    <Panel
+      variant="glass"
+      padding="md"
       data-testid={`strategy-card-${system}`}
-      className="glass-panel flex flex-col gap-3 p-4"
+      className={styles.card}
     >
-      <h3 className="text-text-primary">{SYSTEM_LABELS[system]}</h3>
-      <dl className="grid grid-cols-3 gap-2 text-sm">
+      <h3 className={styles.title}>{SYSTEM_LABELS[system]}</h3>
+      <dl className={styles.metrics}>
         <div>
-          <dt className="text-text-muted">Utilization</dt>
+          <dt className={styles.metricLabel}>Utilization</dt>
           <dd
             className={
-              isBestUtilization
-                ? "font-bold text-brand-primary"
-                : "text-text-primary"
+              isBestUtilization ? styles.metricBest : styles.metricValue
             }
           >
             {metrics.utilizationPct.toFixed(0)}%
           </dd>
         </div>
         <div>
-          <dt className="text-text-muted">Bins</dt>
+          <dt className={styles.metricLabel}>Bins</dt>
           <dd
-            className={
-              isBestBinCount
-                ? "font-bold text-brand-primary"
-                : "text-text-primary"
-            }
+            className={isBestBinCount ? styles.metricBest : styles.metricValue}
           >
             {metrics.binCount}
           </dd>
         </div>
         <div>
-          <dt className="text-text-muted">SKUs</dt>
+          <dt className={styles.metricLabel}>SKUs</dt>
           <dd
-            className={
-              isBestSkuCount
-                ? "font-bold text-brand-primary"
-                : "text-text-primary"
-            }
+            className={isBestSkuCount ? styles.metricBest : styles.metricValue}
           >
             {metrics.skuCount}
           </dd>
         </div>
       </dl>
 
-      <div className="flex gap-2">
-        <button
-          type="button"
+      <div className={styles.actions}>
+        <Button
+          variant="secondary"
+          size="sm"
           data-testid="view-layout"
           onClick={() => setExpanded((prev) => !prev)}
-          className="cursor-pointer rounded-sm border border-border-default bg-surface-raised px-2 py-1 text-xs text-text-primary"
         >
           {expanded ? "Hide layout" : "View Layout"}
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
           data-testid="select-and-customize"
           onClick={onSelectAndCustomize}
-          className="cursor-pointer rounded-sm border border-border-default bg-brand-primary px-2 py-1 text-xs text-text-inverse"
         >
           Select & Customize
-        </button>
+        </Button>
       </div>
 
       {expanded && (
-        <ul className="flex flex-col gap-1 text-xs text-text-secondary">
+        <ul className={styles.binList}>
           {Object.entries(placedCounts)
             .filter(([, count]) => count > 0)
             .map(([binId, count]) => (
@@ -116,6 +111,6 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
             ))}
         </ul>
       )}
-    </div>
+    </Panel>
   );
 };

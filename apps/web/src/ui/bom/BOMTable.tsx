@@ -3,6 +3,7 @@ import { BOM } from "@storagemaxxing/assembly/BaseTypes";
 import { BOMHeader } from "./BOMHeader";
 import { BOMRow } from "./BOMRow";
 import { BOMSummary } from "./BOMSummary";
+import styles from "./BOMTable.module.css";
 
 interface BOMTableProps {
   readonly bom: BOM;
@@ -10,7 +11,7 @@ interface BOMTableProps {
 
 export const BOMTable: React.FC<BOMTableProps> = ({ bom }) => {
   return (
-    <div className="flex h-full flex-col text-text-primary">
+    <div className={styles.container}>
       <BOMHeader bom={bom} />
 
       <div
@@ -19,22 +20,16 @@ export const BOMTable: React.FC<BOMTableProps> = ({ bom }) => {
         aria-label="Bill of materials"
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable BOM table container must be keyboard focusable for WCAG 2.1.1
         tabIndex={0}
-        className="flex-1 overflow-y-auto"
+        className={styles.scrollRegion}
       >
-        <table className="w-full border-collapse text-left">
-          <thead className="sticky top-0 bg-surface-sunken">
+        <table className={styles.table}>
+          <thead className={styles.thead}>
             <tr>
-              <th className="border-b border-border-default p-2">SKU</th>
-              <th className="border-b border-border-default p-2">Name</th>
-              <th className="border-b border-border-default p-2 text-right">
-                Quantity
-              </th>
-              <th className="border-b border-border-default p-2 text-right">
-                Unit Price
-              </th>
-              <th className="border-b border-border-default p-2 text-right">
-                Total
-              </th>
+              <th className={styles.th}>SKU</th>
+              <th className={styles.th}>Name</th>
+              <th className={`${styles.th} ${styles.thNumeric}`}>Quantity</th>
+              <th className={`${styles.th} ${styles.thNumeric}`}>Unit Price</th>
+              <th className={`${styles.th} ${styles.thNumeric}`}>Total</th>
             </tr>
           </thead>
           <tbody>
@@ -43,7 +38,7 @@ export const BOMTable: React.FC<BOMTableProps> = ({ bom }) => {
             ))}
             {bom.items.length === 0 && (
               <tr>
-                <td colSpan={5} className="p-4 text-center text-text-muted">
+                <td colSpan={5} className={styles.emptyCell}>
                   No items in BOM. Add and pack spaces to see materials.
                 </td>
               </tr>

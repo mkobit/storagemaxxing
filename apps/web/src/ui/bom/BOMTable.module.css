@@ -1,0 +1,38 @@
+.container {
+  display: flex;
+  block-size: 100%;
+  flex-direction: column;
+  color: var(--color-text-primary);
+}
+
+.scrollRegion {
+  flex: 1;
+  overflow-y: auto;
+}
+
+.table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.thead {
+  position: sticky;
+  inset-block-start: 0;
+  background-color: var(--color-surface-sunken);
+}
+
+.th {
+  border-block-end: 1px solid var(--color-border-default);
+  padding: 0.5rem;
+}
+
+.thNumeric {
+  text-align: end;
+}
+
+.emptyCell {
+  padding: 1rem;
+  text-align: center;
+  color: var(--color-text-muted);
+}

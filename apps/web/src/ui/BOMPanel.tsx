@@ -6,6 +6,8 @@ import { computeAggregateBom } from "@storagemaxxing/assembly/bom";
 import { PackingResult } from "@storagemaxxing/assembly/PackingResult";
 import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
 import { binId } from "@storagemaxxing/catalog/bin";
+import { Panel } from "./primitives/Panel";
+import styles from "./BOMPanel.module.css";
 
 const lookupBin = (id: string) => findBinById(ALL_BINS, binId(id));
 
@@ -31,11 +33,13 @@ export const BOMPanel: React.FC = () => {
   }, [spaces, templatesById]);
 
   return (
-    <div
+    <Panel
+      variant="glass"
+      padding="md"
       data-testid="bom-panel"
-      className="glass-panel h-full overflow-hidden p-4"
+      className={styles.panel}
     >
       <BOMTable bom={aggregateBom} />
-    </div>
+    </Panel>
   );
 };
