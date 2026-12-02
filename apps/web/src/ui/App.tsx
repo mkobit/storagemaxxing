@@ -5,6 +5,8 @@ import { useStore } from "@storagemaxxing/store/useStore";
 import { BOMPanel } from "./BOMPanel";
 import { ConstraintEditorPanel } from "./ConstraintEditorPanel";
 import { OptionsPanel } from "./options/OptionsPanel";
+import { Button } from "./primitives/Button";
+import styles from "./App.module.css";
 
 export const App: React.FC = () => {
   const hasHydrated = useStore((state) => state._hasHydrated);
@@ -17,56 +19,56 @@ export const App: React.FC = () => {
   }
 
   return (
-    <div className="flex h-screen flex-col">
+    <div className={styles.shell}>
       <AppHeader />
-      <div className="flex gap-4 bg-surface-sunken p-2 text-text-primary">
-        <button
+      <div className={styles.tabBar}>
+        <Button
+          variant="ghost"
+          size="sm"
+          active={activeTab === "layout"}
           data-testid="tab-layout"
-          className={activeTab === "layout" ? "font-bold" : "font-normal"}
           onClick={() => setActiveTab("layout")}
         >
           Layout
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          active={activeTab === "bom"}
           data-testid="tab-bom"
-          className={activeTab === "bom" ? "font-bold" : "font-normal"}
           onClick={() => setActiveTab("bom")}
         >
           BOM
-        </button>
-        <button
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          active={activeTab === "options"}
           data-testid="tab-options"
-          className={activeTab === "options" ? "font-bold" : "font-normal"}
           onClick={() => setActiveTab("options")}
         >
           Options
-        </button>
+        </Button>
       </div>
-      <div className="flex flex-1 overflow-hidden">
+      <div className={styles.workspace}>
         <ConstraintEditorPanel />
         <div
           className={
-            activeTab === "layout"
-              ? "flex flex-1 overflow-hidden"
-              : "hidden flex-1 overflow-hidden"
+            activeTab === "layout" ? styles.panelFlex : styles.panelHidden
           }
         >
           <LayoutCanvas />
         </div>
         <div
           className={
-            activeTab === "bom"
-              ? "block flex-1 overflow-hidden"
-              : "hidden flex-1 overflow-hidden"
+            activeTab === "bom" ? styles.panelBlock : styles.panelHidden
           }
         >
           <BOMPanel />
         </div>
         <div
           className={
-            activeTab === "options"
-              ? "block flex-1 overflow-hidden"
-              : "hidden flex-1 overflow-hidden"
+            activeTab === "options" ? styles.panelBlock : styles.panelHidden
           }
         >
           <OptionsPanel onStrategyApplied={() => setActiveTab("layout")} />

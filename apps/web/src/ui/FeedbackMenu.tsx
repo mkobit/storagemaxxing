@@ -1,9 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useStore } from "@storagemaxxing/store/useStore";
-
-const transition =
-  "transition-colors duration-[var(--motion-duration-fast)] ease-[var(--motion-ease-standard)]";
-const actionButton = `rounded-sm border border-border-default bg-surface-raised px-3 py-1 hover:bg-surface-hover ${transition}`;
+import { Button } from "./primitives/Button";
+import { Panel } from "./primitives/Panel";
+import styles from "./FeedbackMenu.module.css";
 
 const GITHUB_ISSUE_URL = (() => {
   const params = new URLSearchParams({
@@ -114,42 +113,42 @@ export const FeedbackMenu: React.FC = () => {
   };
 
   return (
-    <div ref={containerRef} className="relative" data-testid="feedback-menu">
-      <button
-        type="button"
-        className={actionButton}
+    <div ref={containerRef} className={styles.menu} data-testid="feedback-menu">
+      <Button
+        size="sm"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={handleToggle}
         data-testid="feedback-trigger"
       >
         Feedback
-      </button>
+      </Button>
       {isOpen && (
-        <div
+        <Panel
+          variant="raised"
+          padding="none"
           role="dialog"
           aria-label="Feedback"
           data-testid="feedback-popover"
-          className="absolute right-0 top-full z-30 mt-2 flex w-52 flex-col gap-2 rounded-sm border border-border-default bg-surface-raised p-3 shadow-lg"
+          className={styles.popover}
         >
-          <button
-            type="button"
-            className={`${actionButton} text-center text-sm`}
+          <Button
+            size="sm"
             onClick={handleCopyRepro}
             data-testid="copy-repro-json"
           >
             {copied ? "Copied" : "Copy repro JSON"}
-          </button>
+          </Button>
           <a
             href={GITHUB_ISSUE_URL}
             target="_blank"
             rel="noopener noreferrer"
-            className={`${actionButton} text-center text-sm`}
+            className={styles.linkAction}
             data-testid="open-github-issue"
           >
             Open GitHub issue
           </a>
-        </div>
+        </Panel>
       )}
     </div>
   );

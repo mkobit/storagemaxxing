@@ -8,12 +8,10 @@ import { DevToolsMenu } from "./DevToolsMenu";
 import { FeedbackMenu } from "./FeedbackMenu";
 import { SpaceManager } from "./spaceManager/SpaceManager";
 import { ThemeToggle } from "./theme/ThemeToggle";
+import { Button } from "./primitives/Button";
+import styles from "./AppHeader.module.css";
 
 const SKETCH_FILE_NAME = "storagemaxxing-sketch.json";
-
-const transition =
-  "transition-colors duration-[var(--motion-duration-fast)] ease-[var(--motion-ease-standard)]";
-const actionButton = `rounded-sm border border-border-default bg-surface-raised px-3 py-1 hover:bg-surface-hover ${transition}`;
 
 export const AppHeader: React.FC = () => {
   const loadSketch = useStore((state) => state.loadSketch);
@@ -50,34 +48,23 @@ export const AppHeader: React.FC = () => {
   };
 
   return (
-    <header
-      className="flex flex-wrap items-center justify-between gap-4 border-b border-border-default bg-surface-sunken px-4 py-3 text-text-primary"
-      data-testid="app-header"
-    >
-      <div className="flex flex-wrap items-center gap-4">
-        <h1 className="text-lg font-bold tracking-tight text-text-primary">
-          Storagemaxxing
-        </h1>
-        <div className="my-1 h-5 w-px bg-border-default" />
+    <header className={styles.header} data-testid="app-header">
+      <div className={styles.brandGroup}>
+        <h1 className={styles.title}>Storagemaxxing</h1>
+        <div className={styles.divider} />
         <SpaceManager />
       </div>
-      <div className="flex flex-wrap items-center gap-2">
-        <button
-          type="button"
-          className={actionButton}
-          onClick={handleExport}
-          data-testid="export-sketch"
-        >
+      <div className={styles.actions}>
+        <Button size="sm" onClick={handleExport} data-testid="export-sketch">
           Export
-        </button>
-        <button
-          type="button"
-          className={actionButton}
+        </Button>
+        <Button
+          size="sm"
           onClick={() => fileInputRef.current?.click()}
           data-testid="import-sketch"
         >
           Import
-        </button>
+        </Button>
         <input
           ref={fileInputRef}
           type="file"
@@ -85,18 +72,16 @@ export const AppHeader: React.FC = () => {
           onChange={handleImportFile}
           data-testid="import-sketch-input"
           aria-hidden="true"
-          className="hidden"
+          className={styles.fileInput}
         />
         {importError && (
-          <span className="self-center text-sm text-status-danger">
-            {importError}
-          </span>
+          <span className={styles.importError}>{importError}</span>
         )}
-        <div className="mx-1 my-1 h-5 w-px bg-border-default" />
+        <div className={`${styles.divider} ${styles.actionsDivider}`} />
         <DevToolsMenu />
-        <div className="mx-1 my-1 h-5 w-px bg-border-default" />
+        <div className={`${styles.divider} ${styles.actionsDivider}`} />
         <FeedbackMenu />
-        <div className="mx-1 my-1 h-5 w-px bg-border-default" />
+        <div className={`${styles.divider} ${styles.actionsDivider}`} />
         <ThemeToggle />
       </div>
     </header>

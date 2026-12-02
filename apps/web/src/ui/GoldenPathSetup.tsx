@@ -11,6 +11,9 @@ import { SpaceInstanceSchema } from "@storagemaxxing/assembly/SpaceInstance";
 import { createDimensions3D } from "@storagemaxxing/geometry/Dimensions3D";
 import { binColorForIndex } from "./binColorPalette";
 import { buildStarterDrawer, DEFAULT_STARTER_DRAWER } from "./starterDrawer";
+import { Button } from "./primitives/Button";
+import { Select } from "./primitives/Select";
+import styles from "./GoldenPathSetup.module.css";
 
 export const GoldenPathSetup: React.FC = () => {
   const [system, setSystem] = useState<StorageSystem>(GOLDEN_PATH_SYSTEM);
@@ -105,54 +108,51 @@ export const GoldenPathSetup: React.FC = () => {
     setActiveSpace(space.id);
   };
 
-  const transition =
-    "transition-colors duration-[var(--motion-duration-fast)] ease-[var(--motion-ease-standard)]";
-  const button = `rounded-sm border border-border-default bg-surface-raised px-3 py-1 hover:bg-surface-hover ${transition}`;
-
   return (
-    <div className="flex items-center gap-2">
-      <label htmlFor="system-select" className="text-sm">
+    <div className={styles.container}>
+      <label htmlFor="system-select" className={styles.label}>
         System
       </label>
-      <select
+      <Select
         id="system-select"
         data-testid="system-select"
-        className="rounded-sm border border-border-default bg-surface-raised px-2 py-1"
+        size="sm"
+        className={styles.select}
         value={system}
         onChange={(e) =>
           setSystem(e.target.value === "gridfinity" ? "gridfinity" : system)
         }
       >
         <option value="gridfinity">Gridfinity</option>
-      </select>
-      <button
-        className={button}
+      </Select>
+      <Button
+        size="sm"
         onClick={loadStarterLayout}
         data-testid="add-starter-bins"
       >
         Add starter bins
-      </button>
-      <button
-        className={button}
+      </Button>
+      <Button
+        size="sm"
         onClick={loadTinyStarterLayout}
         data-testid="add-tiny-starter-bins"
       >
         Add starter bins (tiny space)
-      </button>
-      <button
-        className={button}
+      </Button>
+      <Button
+        size="sm"
         onClick={loadPartialStarterLayout}
         data-testid="add-partial-starter-bins"
       >
         Add starter bins (partial space)
-      </button>
-      <button
-        className={button}
+      </Button>
+      <Button
+        size="sm"
         onClick={loadUnresolvedStarterLayout}
         data-testid="add-unresolved-starter-bins"
       >
         Add starter bins (unresolved bin)
-      </button>
+      </Button>
     </div>
   );
 };
