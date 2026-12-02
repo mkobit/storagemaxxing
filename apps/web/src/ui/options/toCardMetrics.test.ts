@@ -4,6 +4,25 @@ import {
   createPackingResult,
   createPackingMetrics,
 } from "@storagemaxxing/assembly/PackingResult";
+import { binId, type BinSpec } from "@storagemaxxing/catalog/bin";
+import { createDimensions3D } from "@storagemaxxing/geometry/Dimensions3D";
+
+const makeSyntheticSpec = (id: string, kind: "bin" | "accessory"): BinSpec => {
+  const base = {
+    id: binId(id),
+    name: id,
+    sku: id,
+    vendor: "Test",
+    system: "gridfinity" as const,
+    catalogSource: "builtin" as const,
+    nominal: createDimensions3D(2, 2, 1),
+    actual: createDimensions3D(2, 2, 1),
+    tolerance: createDimensions3D(0, 0, 0),
+  };
+  return kind === "accessory"
+    ? { ...base, kind: "accessory", accessoryType: "hook" }
+    : { ...base, kind: "bin" };
+};
 
 describe("toCardMetrics", () => {
   test("derives utilization percent, bin count, and SKU count from placedCounts", () => {
@@ -16,6 +35,7 @@ describe("toCardMetrics", () => {
     expect(toCardMetrics(result)).toEqual({
       utilizationPct: 75,
       binCount: 5,
+      accessoryCount: 0,
       skuCount: 2,
     });
   });
@@ -30,6 +50,7 @@ describe("toCardMetrics", () => {
     expect(toCardMetrics(result)).toEqual({
       utilizationPct: 0,
       binCount: 0,
+      accessoryCount: 0,
       skuCount: 0,
     });
   });
@@ -42,5 +63,46 @@ describe("toCardMetrics", () => {
     );
 
     expect(toCardMetrics(result).skuCount).toBe(1);
+  });
+
+  test("accessory-only layout reports zero bins and counts accessories separately", () => {
+    const catalog: readonly BinSpec[] = [
+      makeSyntheticSpec("hook-1", "accessory"),
+    ];
+    const result = createPackingResult(
+      [],
+      createPackingMetrics({ "hook-1": 4 }, 0.6, []),
+      "valid",
+    );
+
+    expect(toCardMetrics(result, catalog)).toEqual({
+      utilizationPct: 60,
+      binCount: 0,
+      accessoryCount: 4,
+      skuCount: 1,
+    });
+  });
+
+  test("mixed layout separates bin and accessory counts", () => {
+    const result = createPackingResult(
+      [],
+      createPackingMetrics(
+        {
+          "gridfinity-1x1x2": 3,
+          "gridfinity-hook-1x1": 2,
+          "gridfinity-label-2x1": 0,
+        },
+        0.85,
+        [],
+      ),
+      "valid",
+    );
+
+    expect(toCardMetrics(result)).toEqual({
+      utilizationPct: 85,
+      binCount: 3,
+      accessoryCount: 2,
+      skuCount: 2,
+    });
   });
 });

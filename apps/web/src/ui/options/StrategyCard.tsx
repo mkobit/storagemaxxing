@@ -5,7 +5,7 @@ import type {
 } from "@storagemaxxing/store/layoutSelectors";
 import { Button } from "../primitives/Button";
 import { Panel } from "../primitives/Panel";
-import { toCardMetrics } from "./toCardMetrics";
+import { toCardMetrics, ZERO_CARD_METRICS } from "./toCardMetrics";
 import styles from "./StrategyCard.module.css";
 
 type StrategyCardProps = {
@@ -37,7 +37,7 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
   const metrics =
     resolution.kind === "resolved"
       ? toCardMetrics(resolution.result)
-      : { utilizationPct: 0, binCount: 0, skuCount: 0 };
+      : ZERO_CARD_METRICS;
 
   const placedCounts =
     resolution.kind === "resolved"
@@ -70,6 +70,10 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
           >
             {metrics.binCount}
           </dd>
+        </div>
+        <div>
+          <dt className={styles.metricLabel}>Accessories</dt>
+          <dd className={styles.metricValue}>{metrics.accessoryCount}</dd>
         </div>
         <div>
           <dt className={styles.metricLabel}>SKUs</dt>

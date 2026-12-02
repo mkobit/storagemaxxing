@@ -7,6 +7,11 @@ mock.module("idb-keyval", () => ({
 
 import { render, screen, fireEvent } from "@testing-library/react";
 import { OptionsPanel } from "./OptionsPanel";
+import { StrategyCard } from "./StrategyCard";
+import {
+  createPackingMetrics,
+  createPackingResult,
+} from "@storagemaxxing/assembly/PackingResult";
 import { useStore } from "@storagemaxxing/store/useStore";
 import {
   SpaceInstanceSchema,
@@ -88,5 +93,37 @@ describe("OptionsPanel", () => {
       expect(updatedSpace?.system).toBe("gridfinity");
       expect(onStrategyApplied).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe("StrategyCard", () => {
+  it("renders separate Bins and Accessories counts for mixed layouts", () => {
+    render(
+      <StrategyCard
+        system="gridfinity"
+        resolution={{
+          kind: "resolved",
+          result: createPackingResult(
+            [],
+            createPackingMetrics(
+              { "gridfinity-1x1x2": 3, "gridfinity-hook-1x1": 2 },
+              0.75,
+              [],
+            ),
+            "valid",
+          ),
+          unresolvedBinIds: [],
+        }}
+        isBestUtilization={false}
+        isBestBinCount={false}
+        isBestSkuCount={false}
+        onSelectAndCustomize={() => {}}
+      />,
+    );
+
+    const binsLabel = screen.getByText("Bins");
+    const accessoriesLabel = screen.getByText("Accessories");
+    expect(binsLabel.nextElementSibling?.textContent).toBe("3");
+    expect(accessoriesLabel.nextElementSibling?.textContent).toBe("2");
   });
 });
