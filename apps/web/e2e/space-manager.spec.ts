@@ -14,7 +14,13 @@ const GRID_STROKE_COLOR = "#666666";
 
 const createSpace = async (
   page: WebViewPage,
-  options: { name: string; columns: number; rows: number; depth: number },
+  options: {
+    name: string;
+    columns: number | string;
+    rows: number | string;
+    depth: number | string;
+    backClearance?: string;
+  },
 ) => {
   await page.waitForSelector('[data-testid="toolbar"]');
   const openButton = page.getByTestId("create-space-open");
@@ -25,6 +31,11 @@ const createSpace = async (
   await page.getByTestId("create-space-columns").fill(String(options.columns));
   await page.getByTestId("create-space-rows").fill(String(options.rows));
   await page.getByTestId("create-space-depth").fill(String(options.depth));
+  if (options.backClearance !== undefined) {
+    await page
+      .getByTestId("create-space-back-clearance")
+      .fill(options.backClearance);
+  }
   await page.getByTestId("create-space-submit").click();
 };
 
@@ -126,6 +137,43 @@ describe("space-manager", () => {
       await pollPass(
         () => canvasStrokeAspectRatio(page),
         (ratio) => expect(ratio).toBeCloseTo(1, 1),
+        10_000,
+      );
+    });
+  });
+
+  it("accepts fractional inch dimensions with back clearance and excludes custom system", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await page.waitForSelector('[data-testid="toolbar"]');
+      const openButton = page.getByTestId("create-space-open");
+      if (await openButton.isVisible()) {
+        await openButton.click();
+      }
+
+      const systemOptions = await page.evaluate(() => {
+        const select = document.querySelector(
+          '[data-testid="create-space-system"]',
+        ) as HTMLSelectElement | null;
+        return select ? Array.from(select.options).map((o) => o.value) : [];
+      });
+      expect(systemOptions).not.toContain("custom");
+
+      await page.getByTestId("create-space-name").fill("Fractional drawer");
+      await page.getByTestId("create-space-columns").fill("15 3/4");
+      await page.getByTestId("create-space-rows").fill("10 1/2");
+      await page.getByTestId("create-space-depth").fill("3");
+      await page.getByTestId("create-space-back-clearance").fill("1 1/2");
+      await page.getByTestId("create-space-submit").click();
+
+      await expectLocator(page.locator("canvas")).toBeVisible();
+      await expectLocator(page.getByTestId("layout-validity-badge")).toHaveText(
+        "valid",
+      );
+
+      await pollPass(
+        () => canvasStrokeAspectRatio(page),
+        (ratio) => expect(ratio).toBeCloseTo(15.75 / 10.5, 1),
         10_000,
       );
     });

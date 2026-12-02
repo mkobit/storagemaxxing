@@ -1,45 +1,67 @@
 import { describe, it, expect } from "bun:test";
+import { inches } from "@storagemaxxing/geometry/Inches";
 import { CreateSpaceInputSchema } from "./CreateSpaceForm";
 
 describe("CreateSpaceInputSchema", () => {
-  it("parses valid input into positive numbers for columns/rows/depth", () => {
+  it("parses integer, decimal, and fractional inch inputs into numbers", () => {
     const result = CreateSpaceInputSchema.parse({
       name: "My drawer",
       system: "gridfinity",
-      columns: "5",
-      rows: "4",
-      depth: "2",
+      width: "15 3/4",
+      depth: "18.5",
+      height: "2-1/2",
     });
 
     expect(result).toEqual({
       name: "My drawer",
       system: "gridfinity",
-      columns: 5,
-      rows: 4,
-      depth: 2,
+      width: inches(15.75),
+      depth: inches(18.5),
+      height: inches(2.5),
+      backClearance: undefined,
     });
   });
 
-  it("throws when columns is non-numeric", () => {
-    expect(() =>
-      CreateSpaceInputSchema.parse({
-        name: "My drawer",
-        system: "gridfinity",
-        columns: "abc",
-        rows: "4",
-        depth: "2",
-      }),
-    ).toThrow();
+  it("parses optional fractional backClearance and treats blank as undefined", () => {
+    const withClearance = CreateSpaceInputSchema.parse({
+      name: "My drawer",
+      system: "gridfinity",
+      width: "15",
+      depth: "18",
+      height: "4",
+      backClearance: "1 1/2",
+    });
+    expect(withClearance.backClearance).toBe(inches(1.5));
+
+    const withZero = CreateSpaceInputSchema.parse({
+      name: "My drawer",
+      system: "gridfinity",
+      width: "15",
+      depth: "18",
+      height: "4",
+      backClearance: "0",
+    });
+    expect(withZero.backClearance).toBe(inches(0));
+
+    const withBlank = CreateSpaceInputSchema.parse({
+      name: "My drawer",
+      system: "gridfinity",
+      width: "15",
+      depth: "18",
+      height: "4",
+      backClearance: "   ",
+    });
+    expect(withBlank.backClearance).toBeUndefined();
   });
 
-  it("throws when rows is non-positive", () => {
+  it("throws when width is non-numeric", () => {
     expect(() =>
       CreateSpaceInputSchema.parse({
         name: "My drawer",
         system: "gridfinity",
-        columns: "5",
-        rows: "0",
-        depth: "2",
+        width: "abc",
+        depth: "4",
+        height: "2",
       }),
     ).toThrow();
   });
@@ -49,9 +71,45 @@ describe("CreateSpaceInputSchema", () => {
       CreateSpaceInputSchema.parse({
         name: "My drawer",
         system: "gridfinity",
-        columns: "5",
-        rows: "4",
-        depth: "-1",
+        width: "5",
+        depth: "0",
+        height: "2",
+      }),
+    ).toThrow();
+  });
+
+  it("throws when height is non-positive", () => {
+    expect(() =>
+      CreateSpaceInputSchema.parse({
+        name: "My drawer",
+        system: "gridfinity",
+        width: "5",
+        depth: "4",
+        height: "-1",
+      }),
+    ).toThrow();
+  });
+
+  it("throws when backClearance is negative or invalid", () => {
+    expect(() =>
+      CreateSpaceInputSchema.parse({
+        name: "My drawer",
+        system: "gridfinity",
+        width: "5",
+        depth: "4",
+        height: "2",
+        backClearance: "-0.5",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      CreateSpaceInputSchema.parse({
+        name: "My drawer",
+        system: "gridfinity",
+        width: "5",
+        depth: "4",
+        height: "2",
+        backClearance: "abc",
       }),
     ).toThrow();
   });
@@ -61,21 +119,31 @@ describe("CreateSpaceInputSchema", () => {
       CreateSpaceInputSchema.parse({
         name: "",
         system: "gridfinity",
-        columns: "5",
-        rows: "4",
-        depth: "2",
+        width: "5",
+        depth: "4",
+        height: "2",
       }),
     ).toThrow();
   });
 
-  it("throws when system is not a known StorageSystem", () => {
+  it("throws when system is unsupported or custom", () => {
     expect(() =>
       CreateSpaceInputSchema.parse({
         name: "My drawer",
         system: "not-a-system",
-        columns: "5",
-        rows: "4",
-        depth: "2",
+        width: "5",
+        depth: "4",
+        height: "2",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      CreateSpaceInputSchema.parse({
+        name: "My drawer",
+        system: "custom",
+        width: "5",
+        depth: "4",
+        height: "2",
       }),
     ).toThrow();
   });

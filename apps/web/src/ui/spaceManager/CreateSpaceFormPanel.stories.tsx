@@ -32,14 +32,14 @@ export const FilledValid: Story = {
 
     const nameInput = await canvas.findByLabelText("Space name");
     await userEvent.type(nameInput, "Workshop drawer");
-    await userEvent.type(canvas.getByLabelText("Columns"), "5");
-    await userEvent.type(canvas.getByLabelText("Rows"), "4");
-    await userEvent.type(canvas.getByLabelText("Depth"), "2");
+    await userEvent.type(canvas.getByLabelText("Width (in)"), "15 3/4");
+    await userEvent.type(canvas.getByLabelText("Depth (in)"), "18 1/2");
+    await userEvent.type(canvas.getByLabelText("Height (in)"), "4");
 
     await expect(nameInput).toHaveValue("Workshop drawer");
-    await expect(canvas.getByLabelText("Columns")).toHaveValue("5");
-    await expect(canvas.getByLabelText("Rows")).toHaveValue("4");
-    await expect(canvas.getByLabelText("Depth")).toHaveValue("2");
+    await expect(canvas.getByLabelText("Width (in)")).toHaveValue("15 3/4");
+    await expect(canvas.getByLabelText("Depth (in)")).toHaveValue("18 1/2");
+    await expect(canvas.getByLabelText("Height (in)")).toHaveValue("4");
     await expect(canvas.queryByTestId("create-space-error")).toBeNull();
   },
 };
@@ -69,9 +69,9 @@ export const ValidationErrorInvalidNumber: Story = {
       canvas.getByLabelText("Space name"),
       "Workshop drawer",
     );
-    await userEvent.type(canvas.getByLabelText("Columns"), "abc");
-    await userEvent.type(canvas.getByLabelText("Rows"), "4");
-    await userEvent.type(canvas.getByLabelText("Depth"), "2");
+    await userEvent.type(canvas.getByLabelText("Width (in)"), "abc");
+    await userEvent.type(canvas.getByLabelText("Depth (in)"), "4");
+    await userEvent.type(canvas.getByLabelText("Height (in)"), "2");
     await userEvent.click(submitButton);
 
     const error = canvas.getByTestId("create-space-error");

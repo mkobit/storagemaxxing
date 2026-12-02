@@ -1,6 +1,5 @@
 import React, { useState } from "react";
 import { useStore } from "@storagemaxxing/store/useStore";
-import { StorageSystemSchema } from "@storagemaxxing/catalog/StorageSystem";
 import { createSpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
 import { SpaceInstanceSchema } from "@storagemaxxing/assembly/SpaceInstance";
 import { createDimensions3D } from "@storagemaxxing/geometry/Dimensions3D";
@@ -9,7 +8,10 @@ import { Dialog } from "../primitives/Dialog";
 import { Field } from "../primitives/Field";
 import { Input } from "../primitives/Input";
 import { Select } from "../primitives/Select";
-import { CreateSpaceInputSchema } from "./CreateSpaceForm";
+import {
+  CreateSpaceInputSchema,
+  SUPPORTED_STORAGE_SYSTEMS,
+} from "./CreateSpaceForm";
 import styles from "./CreateSpaceDialog.module.css";
 
 export interface CreateSpaceDialogProps {
@@ -27,9 +29,10 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
 
   const [name, setName] = useState("");
   const [system, setSystem] = useState("gridfinity");
-  const [columns, setColumns] = useState("");
-  const [rows, setRows] = useState("");
+  const [width, setWidth] = useState("");
   const [depth, setDepth] = useState("");
+  const [height, setHeight] = useState("");
+  const [backClearance, setBackClearance] = useState("");
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
@@ -39,9 +42,10 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
     const parsed = CreateSpaceInputSchema.safeParse({
       name,
       system,
-      columns,
-      rows,
+      width,
       depth,
+      height,
+      backClearance,
     });
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? "Invalid input");
@@ -51,11 +55,14 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
     const template = createSpaceTemplate(
       crypto.randomUUID(),
       createDimensions3D(
-        parsed.data.columns,
-        parsed.data.rows,
+        parsed.data.width,
         parsed.data.depth,
+        parsed.data.height,
       ),
       "top",
+      parsed.data.backClearance !== undefined
+        ? { backClearance: parsed.data.backClearance }
+        : undefined,
     );
     const space = SpaceInstanceSchema.parse({
       id: crypto.randomUUID(),
@@ -71,9 +78,10 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
 
     setError(null);
     setName("");
-    setColumns("");
-    setRows("");
+    setWidth("");
     setDepth("");
+    setHeight("");
+    setBackClearance("");
     onClose();
   };
 
@@ -110,7 +118,7 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
             onChange={(e) => setSystem(e.target.value)}
             data-testid="create-space-system"
           >
-            {StorageSystemSchema.options.map((option) => (
+            {SUPPORTED_STORAGE_SYSTEMS.map((option) => (
               <option key={option} value={option}>
                 {option}
               </option>
@@ -119,40 +127,55 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
         </Field>
 
         <div className={styles.dimensionsGrid}>
-          <Field label="Columns" htmlFor="create-space-columns">
+          <Field label="Width (in)" htmlFor="create-space-columns">
             <Input
               id="create-space-columns"
               type="text"
-              placeholder="Columns"
-              aria-label="Columns"
-              value={columns}
-              onChange={(e) => setColumns(e.target.value)}
+              placeholder="e.g. 15 3/4"
+              aria-label="Width (in)"
+              value={width}
+              onChange={(e) => setWidth(e.target.value)}
               data-testid="create-space-columns"
             />
           </Field>
-          <Field label="Rows" htmlFor="create-space-rows">
+          <Field label="Depth (in)" htmlFor="create-space-rows">
             <Input
               id="create-space-rows"
               type="text"
-              placeholder="Rows"
-              aria-label="Rows"
-              value={rows}
-              onChange={(e) => setRows(e.target.value)}
+              placeholder="e.g. 18 1/2"
+              aria-label="Depth (in)"
+              value={depth}
+              onChange={(e) => setDepth(e.target.value)}
               data-testid="create-space-rows"
             />
           </Field>
-          <Field label="Depth" htmlFor="create-space-depth">
+          <Field label="Height (in)" htmlFor="create-space-depth">
             <Input
               id="create-space-depth"
               type="text"
-              placeholder="Depth"
-              aria-label="Depth"
-              value={depth}
-              onChange={(e) => setDepth(e.target.value)}
+              placeholder="e.g. 4"
+              aria-label="Height (in)"
+              value={height}
+              onChange={(e) => setHeight(e.target.value)}
               data-testid="create-space-depth"
             />
           </Field>
         </div>
+
+        <Field
+          label="Back clearance (in)"
+          htmlFor="create-space-back-clearance"
+        >
+          <Input
+            id="create-space-back-clearance"
+            type="text"
+            placeholder="Optional, e.g. 1 1/2"
+            aria-label="Back clearance (in)"
+            value={backClearance}
+            onChange={(e) => setBackClearance(e.target.value)}
+            data-testid="create-space-back-clearance"
+          />
+        </Field>
 
         {error && (
           <span
