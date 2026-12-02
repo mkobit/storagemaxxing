@@ -8,6 +8,7 @@ mock.module("idb-keyval", () => ({
 import { render, screen, fireEvent } from "@testing-library/react";
 import { CreateSpaceFormPanel } from "./CreateSpaceFormPanel";
 import { useStore } from "@storagemaxxing/store/useStore";
+import { GOLDEN_PATH_STARTER_BIN_IDS } from "@storagemaxxing/catalog/goldenPath";
 
 const openDialog = () => {
   const trigger = screen.queryByTestId("create-space-open");
@@ -200,5 +201,85 @@ describe("CreateSpaceFormPanel", () => {
     expect(screen.getByLabelText("Depth (in)")).toBeTruthy();
     expect(screen.getByLabelText("Height (in)")).toBeTruthy();
     expect(screen.getByLabelText("Back clearance (in)")).toBeTruthy();
+    expect(
+      screen.getByRole("group", { name: "Quick start preset" }),
+    ).toBeTruthy();
+  });
+
+  it("populates dimensions and system when a sample preset is selected and creates a packed starter space on submit", () => {
+    render(<CreateSpaceFormPanel />);
+    openDialog();
+
+    const customRadio = screen.getByTestId(
+      "create-space-preset-custom",
+    ) as HTMLInputElement;
+    expect(customRadio.checked).toBe(true);
+
+    fireEvent.click(screen.getByTestId("create-space-preset-ikea-alex"));
+
+    expect(
+      (screen.getByTestId("create-space-name") as HTMLInputElement).value,
+    ).toBe("IKEA Alex");
+    expect(
+      (screen.getByTestId("create-space-system") as HTMLSelectElement).value,
+    ).toBe("gridfinity");
+    expect(
+      (screen.getByTestId("create-space-columns") as HTMLInputElement).value,
+    ).toBe("11 1/2");
+    expect(
+      (screen.getByTestId("create-space-rows") as HTMLInputElement).value,
+    ).toBe("20 1/2");
+    expect(
+      (screen.getByTestId("create-space-depth") as HTMLInputElement).value,
+    ).toBe("2 3/4");
+    expect(useStore.getState().spaces.length).toBe(0);
+
+    fireEvent.click(screen.getByTestId("create-space-submit"));
+
+    const { spaces, activeSpaceId, templatesById } = useStore.getState();
+    expect(spaces.length).toBe(1);
+    expect(activeSpaceId).toEqual(spaces[0].id);
+    expect(spaces[0].name).toBe("IKEA Alex");
+    expect(spaces[0].system).toBe("gridfinity");
+    expect(Object.keys(spaces[0].constraints)).toEqual([
+      ...GOLDEN_PATH_STARTER_BIN_IDS,
+    ]);
+    const template = templatesById[spaces[0].templateId];
+    expect(template.w).toBe(11.5);
+    expect(template.l).toBe(20.5);
+    expect(template.h).toBe(2.75);
+    expect(screen.queryByTestId("create-space-form")).toBeNull();
+  });
+
+  it("supports Packout Deep preset and clears starter bins when switching back to Custom or changing system", () => {
+    render(<CreateSpaceFormPanel />);
+    openDialog();
+
+    fireEvent.click(screen.getByTestId("create-space-preset-packout-deep"));
+    expect(
+      (screen.getByTestId("create-space-name") as HTMLInputElement).value,
+    ).toBe("Packout Deep");
+    expect(
+      (screen.getByTestId("create-space-columns") as HTMLInputElement).value,
+    ).toBe("16 1/4");
+
+    fireEvent.click(screen.getByTestId("create-space-preset-custom"));
+    expect(
+      (screen.getByTestId("create-space-name") as HTMLInputElement).value,
+    ).toBe("");
+    expect(
+      (screen.getByTestId("create-space-columns") as HTMLInputElement).value,
+    ).toBe("");
+
+    fireEvent.click(screen.getByTestId("create-space-preset-packout-deep"));
+    fireEvent.change(screen.getByTestId("create-space-system"), {
+      target: { value: "schaller" },
+    });
+    fireEvent.click(screen.getByTestId("create-space-submit"));
+
+    const { spaces } = useStore.getState();
+    expect(spaces.length).toBe(1);
+    expect(spaces[0].system).toBe("schaller");
+    expect(spaces[0].constraints).toEqual({});
   });
 });

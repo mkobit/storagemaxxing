@@ -3,7 +3,10 @@ import {
   createSpaceTemplate,
   type SpaceTemplate,
 } from "@storagemaxxing/assembly/SpaceTemplate";
-import { createSpaceConstraint } from "@storagemaxxing/assembly/SpaceConstraint";
+import {
+  createSpaceConstraint,
+  type SpaceConstraint,
+} from "@storagemaxxing/assembly/SpaceConstraint";
 import {
   SpaceInstanceSchema,
   type SpaceInstance,
@@ -26,6 +29,19 @@ export const DEFAULT_STARTER_DRAWER: StarterDrawerParams = {
 };
 
 /**
+ * Builds starter bin constraints for a Gridfinity sample drawer.
+ */
+export const buildStarterConstraints = (): Readonly<
+  Record<string, SpaceConstraint>
+> => {
+  const constraints = GOLDEN_PATH_STARTER_BIN_IDS.map((id, i) => ({
+    ...createSpaceConstraint(id, 1, 0, 1),
+    color: binColorForIndex(i),
+  }));
+  return Object.fromEntries(constraints.map((c) => [c.binId, c]));
+};
+
+/**
  * Builds a pre-configured Gridfinity drawer template and space instance with
  * starter bin constraints so the layout renders a valid packed canvas.
  */
@@ -43,16 +59,12 @@ export const buildStarterDrawer = ({
     createDimensions3D(spaceSize, spaceSize, 2),
     "top",
   );
-  const constraints = GOLDEN_PATH_STARTER_BIN_IDS.map((id, i) => ({
-    ...createSpaceConstraint(id, 1, 0, 1),
-    color: binColorForIndex(i),
-  }));
   const space = SpaceInstanceSchema.parse({
     id: spaceId,
     templateId: template.id,
     name: spaceName,
     count: 1,
-    constraints: Object.fromEntries(constraints.map((c) => [c.binId, c])),
+    constraints: buildStarterConstraints(),
   });
   return { template, space };
 };
