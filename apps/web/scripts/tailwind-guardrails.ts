@@ -11,7 +11,7 @@ export type TailwindViolation = {
   readonly message: string;
 };
 
-export type TailwindFileUsage = {
+type TailwindFileUsage = {
   readonly file: string;
   readonly classNameOccurrences: number;
   readonly utilityTokens: number;
