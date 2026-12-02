@@ -1,5 +1,6 @@
 import { describe, expect, it, mock } from "bun:test";
 import {
+  deleteCloudflareWorker,
   evaluateWorkerPrune,
   parsePreviewWorkerName,
   sweepPreviewWorkers,
@@ -362,6 +363,44 @@ describe("sweep-pr-previews", () => {
           ttlDays: 0,
         }),
       ).rejects.toThrow("Invalid TTL days");
+    });
+  });
+
+  describe("deleteCloudflareWorker", () => {
+    it("resolves on 200 and 404 responses", async () => {
+      for (const status of [200, 404]) {
+        const mockFetch = mock(() =>
+          Promise.resolve(new Response("{}", { status })),
+        ) as unknown as typeof fetch;
+
+        await expect(
+          deleteCloudflareWorker(
+            "acc-123",
+            "storagemaxxing-web-pr-42",
+            "cf-token",
+            mockFetch,
+          ),
+        ).resolves.toBeUndefined();
+      }
+    });
+
+    it("throws on 403 and 5xx responses", async () => {
+      for (const status of [403, 500, 503]) {
+        const mockFetch = mock(() =>
+          Promise.resolve(new Response("Error", { status })),
+        ) as unknown as typeof fetch;
+
+        await expect(
+          deleteCloudflareWorker(
+            "acc-123",
+            "storagemaxxing-web-pr-42",
+            "cf-token",
+            mockFetch,
+          ),
+        ).rejects.toThrow(
+          `Failed to delete Cloudflare Worker "storagemaxxing-web-pr-42" (${status})`,
+        );
+      }
     });
   });
 });

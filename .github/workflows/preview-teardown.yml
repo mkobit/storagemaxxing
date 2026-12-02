@@ -48,7 +48,7 @@ jobs:
       - name: Delete preview Worker
         run: |
           worker_name="storagemaxxing-web-pr-${{ github.event.pull_request.number }}"
-          bun run --cwd apps/web preview:teardown --name "$worker_name" --force || true
+          bun run --cwd apps/web preview:teardown --name "$worker_name"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

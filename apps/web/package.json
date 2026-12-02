@@ -14,7 +14,7 @@
     "preview:comment": "bun scripts/comment-pr-preview.ts",
     "preview:deploy": "wrangler deploy",
     "preview:sweep": "bun scripts/sweep-pr-previews.ts",
-    "preview:teardown": "wrangler delete",
+    "preview:teardown": "bun scripts/teardown-pr-preview.ts",
     "screenshot": "bun scripts/screenshot.ts",
     "storybook": "storybook dev -p 6006",
     "test": "bun test src scripts",
