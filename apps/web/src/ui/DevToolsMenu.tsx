@@ -1,13 +1,13 @@
 import React from "react";
 import { GoldenPathSetup } from "./GoldenPathSetup";
+import { Panel } from "./primitives/Panel";
+import styles from "./DevToolsMenu.module.css";
 
 export const DevToolsMenu: React.FC = () => (
-  <details className="relative" data-testid="dev-tools-menu">
-    <summary className="cursor-pointer rounded-sm border border-border-default bg-surface-raised px-3 py-1 hover:bg-surface-hover">
-      Dev Tools
-    </summary>
-    <div className="absolute left-0 top-full z-20 mt-2 rounded-sm border border-border-default bg-surface-raised p-3 shadow-lg">
+  <details className={styles.menu} data-testid="dev-tools-menu">
+    <summary className={styles.summary}>Dev Tools</summary>
+    <Panel variant="raised" padding="none" className={styles.popover}>
       <GoldenPathSetup />
-    </div>
+    </Panel>
   </details>
 );
