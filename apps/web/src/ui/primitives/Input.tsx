@@ -1,7 +1,7 @@
 import type React from "react";
 import styles from "./Input.module.css";
 
-export type InputSize = "sm" | "md";
+type InputSize = "sm" | "md";
 
 export type InputProps = Readonly<
   Omit<React.ComponentPropsWithRef<"input">, "size"> & {

@@ -1,7 +1,7 @@
 import React, { useId } from "react";
 import styles from "./Field.module.css";
 
-export type FieldControlProps = Readonly<{
+type FieldControlProps = Readonly<{
   readonly id: string;
   readonly "aria-describedby"?: string;
   readonly "aria-invalid"?: true;

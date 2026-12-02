@@ -1,7 +1,7 @@
 import type React from "react";
 import styles from "./Select.module.css";
 
-export type SelectSize = "sm" | "md";
+type SelectSize = "sm" | "md";
 
 export type SelectProps = Readonly<
   Omit<React.ComponentPropsWithRef<"select">, "size"> & {

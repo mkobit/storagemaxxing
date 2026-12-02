@@ -3,8 +3,8 @@ import { useEffect, useId, useRef } from "react";
 import { IconButton } from "./IconButton";
 import styles from "./Dialog.module.css";
 
-export type DialogSize = "sm" | "md" | "lg";
-export type DialogClosedBy = "any" | "closerequest" | "none";
+type DialogSize = "sm" | "md" | "lg";
+type DialogClosedBy = "any" | "closerequest" | "none";
 
 export type DialogProps = Readonly<
   Omit<React.ComponentPropsWithRef<"dialog">, "open" | "title" | "onClose"> & {
