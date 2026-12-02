@@ -129,6 +129,9 @@ describe("multi-space-round-trip", () => {
       await waitForIndexedDbWrite(page);
 
       await page.reload();
+      await expectLocator(
+        page.getByTestId("space-switcher-trigger"),
+      ).toBeVisible();
 
       for (const space of SPACES) {
         await assertSpaceRestored(page, space);
