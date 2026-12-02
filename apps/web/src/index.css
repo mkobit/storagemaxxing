@@ -1,10 +1,5 @@
 @layer reset, base, theme, components;
 
-/* Self-hosted variable fonts: bundled by Vite from node_modules, so no
-   cross-origin request and no preconnect hint is needed (unlike a Google
-   Fonts CDN). Both ship font-display: swap on every @font-face already. */
-@import "@fontsource-variable/outfit/wght.css";
-@import "@fontsource-variable/inter/wght.css";
 @import "./styles/tokens.css";
 @import "./styles/base.css";
 

@@ -1,5 +1,7 @@
 import React from "react";
 import type { Decorator, Preview } from "@storybook/react-vite";
+import "@fontsource-variable/outfit/wght.css";
+import "@fontsource-variable/inter/wght.css";
 import "../src/index.css";
 import {
   ThemeContext,
