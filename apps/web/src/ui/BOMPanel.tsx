@@ -14,11 +14,13 @@ const lookupBin = (id: string) => findBinById(ALL_BINS, binId(id));
 export const BOMPanel: React.FC = () => {
   const spaces = useStore((state) => state.spaces);
   const templatesById = useStore((state) => state.templatesById);
+  const solverResultsBySpace = useStore((state) => state.solverResultsBySpace);
 
   const aggregateBom = useMemo(() => {
     const resolutionsBySpace = selectPackingResultsBySpace({
       spaces,
       templatesById,
+      solverResultsBySpace,
     });
     const packingResultsBySpace = Object.entries(resolutionsBySpace).reduce<
       Readonly<Record<string, PackingResult>>
@@ -30,7 +32,7 @@ export const BOMPanel: React.FC = () => {
       {},
     );
     return computeAggregateBom(spaces, packingResultsBySpace, lookupBin);
-  }, [spaces, templatesById]);
+  }, [spaces, templatesById, solverResultsBySpace]);
 
   return (
     <Panel
