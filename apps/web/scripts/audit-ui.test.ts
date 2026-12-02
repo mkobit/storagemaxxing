@@ -282,6 +282,15 @@ describe("audit-ui", () => {
           written.set(path, content);
         },
         ensureDir: () => {},
+        runTailwindGuardrails: () => ({
+          scannedFiles: 1,
+          filesWithTailwindUsage: 1,
+          totalClassNameOccurrences: 1,
+          totalUtilityTokens: 2,
+          files: [],
+          violations: [],
+          passed: true,
+        }),
       };
 
       return { deps, written, screenshots, state };
@@ -338,6 +347,38 @@ describe("audit-ui", () => {
         k.endsWith("report.json"),
       );
       expect(reportEntry).toBeDefined();
+    });
+
+    it("sets process.exitCode = 1 and skips browser launch when Tailwind guardrails fail", async () => {
+      const prevExitCode = process.exitCode;
+      const { deps, screenshots, written } = createMockAuditDeps(0);
+      try {
+        await runCli(["--url=http://127.0.0.1:4173"], {
+          ...deps,
+          runTailwindGuardrails: () => ({
+            scannedFiles: 1,
+            filesWithTailwindUsage: 1,
+            totalClassNameOccurrences: 1,
+            totalUtilityTokens: 1,
+            files: [],
+            violations: [
+              {
+                file: "src/ui/Bad.tsx",
+                line: 4,
+                kind: "raw-palette-color",
+                token: "bg-blue-500",
+                message: "disallowed",
+              },
+            ],
+            passed: false,
+          }),
+        });
+        expect(process.exitCode).toBe(1);
+        expect(screenshots).toHaveLength(0);
+        expect(written.size).toBe(0);
+      } finally {
+        process.exitCode = prevExitCode ?? 0;
+      }
     });
   });
 });
