@@ -1,0 +1,47 @@
+.panelBase {
+  border-radius: var(--radius-md);
+  color: var(--color-text-primary);
+}
+
+.panel {
+  background-color: var(--color-surface-panel);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: var(--shadow-sm);
+}
+
+.raised {
+  background-color: var(--color-surface-raised);
+  border: 1px solid var(--color-border-default);
+  box-shadow: var(--shadow-md);
+}
+
+.sunken {
+  background-color: var(--color-surface-sunken);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: none;
+}
+
+.glass {
+  background: var(--color-surface-glass);
+  border: 1px solid var(--color-border-subtle);
+  box-shadow: var(--shadow-glass);
+  /* Vendor-prefixed declaration must precede standard backdrop-filter so LightningCSS preserves both in prod builds. */
+  -webkit-backdrop-filter: blur(16px);
+  backdrop-filter: blur(16px);
+}
+
+.paddingNone {
+  padding: 0;
+}
+
+.paddingSm {
+  padding: 0.5rem;
+}
+
+.paddingMd {
+  padding: 1rem;
+}
+
+.paddingLg {
+  padding: 1.5rem;
+}
