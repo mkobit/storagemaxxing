@@ -32,6 +32,9 @@ import {
 import { Toolbar } from "./Toolbar";
 import { CreateSpaceDialog } from "./spaceManager/CreateSpaceDialog";
 import { buildStarterDrawer, DEFAULT_STARTER_DRAWER } from "./starterDrawer";
+import { Button } from "./primitives/Button";
+import { Panel } from "./primitives/Panel";
+import styles from "./LayoutCanvas.module.css";
 
 const VIEWPORT_MARGIN_PX = 20;
 
@@ -205,18 +208,9 @@ const paintWireframe = (
 const validityDotClassName: Readonly<
   Record<PackingResult["validity"], string>
 > = {
-  valid: "bg-status-success",
-  partial: "bg-status-warning",
-  invalid: "bg-status-danger",
-};
-
-const badgeBase: React.CSSProperties = {
-  position: "absolute",
-  top: 8,
-  padding: "2px 8px",
-  borderRadius: 4,
-  fontSize: 12,
-  fontWeight: 600,
+  valid: styles.dotValid,
+  partial: styles.dotPartial,
+  invalid: styles.dotInvalid,
 };
 
 type ResolvedCanvasProps = {
@@ -337,19 +331,20 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
     panOffset,
   ]);
 
+  const cursorClass =
+    mode === "pan"
+      ? isDragging
+        ? styles.cursorGrabbing
+        : styles.cursorGrab
+      : styles.cursorDefault;
+
   return (
-    <div style={{ position: "relative", display: "inline-block" }}>
+    <div className={styles.canvasWrapper}>
       <canvas
         ref={canvasRef}
         width={800}
         height={600}
-        className={`border border-border-strong bg-surface-sunken ${
-          mode === "pan"
-            ? isDragging
-              ? "cursor-grabbing"
-              : "cursor-grab"
-            : "cursor-default"
-        }`}
+        className={`${styles.canvas} ${cursorClass}`}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
@@ -357,20 +352,18 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
       />
       <span
         data-testid="layout-validity-badge"
-        className="flex items-center gap-1.5 rounded-sm border border-border-default bg-surface-raised px-2 py-0.5 text-xs font-semibold text-text-primary shadow-sm"
-        style={{ ...badgeBase, left: 8 }}
+        className={`${styles.badge} ${styles.validityBadge}`}
       >
         <span
           aria-hidden="true"
-          className={`h-2 w-2 rounded-full ${validityDotClassName[result.validity]}`}
+          className={`${styles.validityDot} ${validityDotClassName[result.validity]}`}
         />
         {result.validity}
       </span>
       {unresolvedBinIds.length > 0 && (
         <span
           data-testid="layout-unresolved-count"
-          className="rounded-sm border border-border-default bg-surface-raised px-2 py-0.5 text-xs font-semibold text-status-danger shadow-sm"
-          style={{ ...badgeBase, right: 8 }}
+          className={`${styles.badge} ${styles.unresolvedBadge}`}
         >
           {unresolvedBinIds.length} unresolved
         </span>
@@ -398,39 +391,39 @@ const EmptyStateOnboarding: React.FC<{
   readonly onCreateSpace: () => void;
   readonly onTrySampleDrawer: () => void;
 }> = ({ onCreateSpace, onTrySampleDrawer }) => (
-  <div className="flex h-full items-center justify-center p-8">
-    <div
+  <div className={styles.emptyState}>
+    <Panel
+      variant="raised"
+      padding="lg"
       data-testid="empty-state-onboarding"
-      className="flex max-w-md flex-col items-start gap-4 rounded-md border border-border-default bg-surface-raised p-6 shadow-sm"
+      className={styles.emptyCard}
     >
-      <div className="flex flex-col gap-1">
-        <h2 className="text-base font-semibold text-text-primary">
-          No space selected
-        </h2>
-        <p className="text-sm text-text-secondary">
+      <div className={styles.emptyTextGroup}>
+        <h2 className={styles.emptyTitle}>No space selected</h2>
+        <p className={styles.emptyDescription}>
           Create a drawer or cabinet to start packing bins, or try a pre-packed
           Gridfinity sample drawer.
         </p>
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
+      <div className={styles.emptyActions}>
+        <Button
+          variant="primary"
+          size="sm"
           data-testid="empty-state-create-space"
           onClick={onCreateSpace}
-          className="cursor-pointer rounded-sm border border-border-default bg-brand-primary px-4 py-1.5 text-sm font-semibold text-text-inverse transition-colors duration-[var(--motion-duration-fast)] ease-[var(--motion-ease-standard)] hover:opacity-90"
         >
           + Create your first space
-        </button>
-        <button
-          type="button"
+        </Button>
+        <Button
+          variant="secondary"
+          size="sm"
           data-testid="empty-state-try-sample"
           onClick={onTrySampleDrawer}
-          className="cursor-pointer rounded-sm border border-border-default bg-surface-sunken px-4 py-1.5 text-sm font-medium text-text-primary transition-colors duration-[var(--motion-duration-fast)] ease-[var(--motion-ease-standard)] hover:bg-surface-hover"
         >
           Try sample drawer
-        </button>
+        </Button>
       </div>
-    </div>
+    </Panel>
   </div>
 );
 
@@ -457,7 +450,7 @@ const renderResolution = ({
     return (
       <div
         data-testid="layout-error-missing-template"
-        className="p-8 text-status-danger"
+        className={styles.missingTemplate}
       >
         Selected space references missing template: {resolution.templateId}
       </div>
@@ -525,12 +518,12 @@ const PackingFailuresBanner: React.FC<{
   return (
     <div
       data-testid="packing-failures-banner"
-      className="flex flex-col gap-1 border-b border-border-default bg-surface-raised px-4 py-2 text-xs text-text-primary"
+      className={styles.failuresBanner}
     >
-      <div className="flex items-center gap-1.5 font-semibold">
+      <div className={styles.failuresHeader}>
         <span
           aria-hidden="true"
-          className={`h-2 w-2 rounded-full ${validityDotClassName[validity]}`}
+          className={`${styles.validityDot} ${validityDotClassName[validity]}`}
         />
         <span>
           {validity === "invalid"
@@ -538,7 +531,7 @@ const PackingFailuresBanner: React.FC<{
             : "Partial layout"}
         </span>
       </div>
-      <ul className="list-disc pl-5 text-text-secondary">
+      <ul className={styles.failuresList}>
         {metrics.failures.map((failure, index) => (
           <li
             key={`${failure.reason}-${"binId" in failure ? failure.binId : "space"}-${index}`}
@@ -559,19 +552,19 @@ const SolverStatus: React.FC<{
   const finished = run.status === "solved" || run.status === "error";
 
   return (
-    <div className="flex items-center gap-3 border-b border-border-default bg-surface-raised px-4 py-2 text-sm text-text-primary">
+    <div className={styles.solverStatus}>
       <span role={run.status === "error" ? "alert" : "status"}>
         {solverStatusMessage(run)}
         {finished && solverElapsedTime(run)}
       </span>
       {finished && (
-        <button
-          type="button"
-          className="rounded-sm border border-border-default px-2 py-1 hover:bg-surface-sunken"
+        <Button
+          size="sm"
+          variant="secondary"
           onClick={() => clearSolverState(run.spaceId)}
         >
           {run.status === "error" ? "Dismiss solver error" : "Use preview"}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -630,10 +623,7 @@ export const LayoutCanvas: React.FC = () => {
   };
 
   return (
-    <div
-      className="flex flex-1 flex-col overflow-hidden"
-      data-testid="layout-canvas-container"
-    >
+    <div className={styles.container} data-testid="layout-canvas-container">
       <Toolbar
         onZoomIn={handleZoomIn}
         onZoomOut={handleZoomOut}
@@ -650,7 +640,7 @@ export const LayoutCanvas: React.FC = () => {
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable viewport must be keyboard focusable for WCAG 2.1.1
         tabIndex={0}
         aria-busy={solverRun?.status === "running"}
-        className="flex-1 overflow-auto p-4"
+        className={styles.viewport}
       >
         {renderResolution({
           resolution,
