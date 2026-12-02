@@ -30,17 +30,13 @@ export const FilledValid: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
 
-    await userEvent.type(
-      canvas.getByLabelText("Space name"),
-      "Workshop drawer",
-    );
+    const nameInput = await canvas.findByLabelText("Space name");
+    await userEvent.type(nameInput, "Workshop drawer");
     await userEvent.type(canvas.getByLabelText("Columns"), "5");
     await userEvent.type(canvas.getByLabelText("Rows"), "4");
     await userEvent.type(canvas.getByLabelText("Depth"), "2");
 
-    await expect(canvas.getByLabelText("Space name")).toHaveValue(
-      "Workshop drawer",
-    );
+    await expect(nameInput).toHaveValue("Workshop drawer");
     await expect(canvas.getByLabelText("Columns")).toHaveValue("5");
     await expect(canvas.getByLabelText("Rows")).toHaveValue("4");
     await expect(canvas.getByLabelText("Depth")).toHaveValue("2");
@@ -51,7 +47,9 @@ export const FilledValid: Story = {
 export const ValidationErrorEmpty: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const submitButton = canvas.getByRole("button", { name: "Create space" });
+    const submitButton = await canvas.findByRole("button", {
+      name: "Create space",
+    });
 
     await userEvent.click(submitButton);
 
@@ -63,7 +61,9 @@ export const ValidationErrorEmpty: Story = {
 export const ValidationErrorInvalidNumber: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const submitButton = canvas.getByRole("button", { name: "Create space" });
+    const submitButton = await canvas.findByRole("button", {
+      name: "Create space",
+    });
 
     await userEvent.type(
       canvas.getByLabelText("Space name"),

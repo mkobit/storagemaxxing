@@ -127,12 +127,12 @@ describe("CreateSpaceFormPanel", () => {
     expect(screen.queryByTestId("create-space-form")).toBeNull();
   });
 
-  it("closes the dialog when Escape is pressed", () => {
+  it("closes the dialog when close event fires", () => {
     render(<CreateSpaceFormPanel />);
     openDialog();
     expect(screen.getByTestId("create-space-form")).toBeTruthy();
 
-    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent(screen.getByRole("dialog"), new Event("close"));
     expect(screen.queryByTestId("create-space-form")).toBeNull();
   });
 
@@ -149,9 +149,10 @@ describe("CreateSpaceFormPanel", () => {
     render(<CreateSpaceFormPanel />);
     openDialog();
 
-    const dialog = screen.getByRole("dialog");
-    expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(dialog.getAttribute("aria-labelledby")).toBe("create-space-title");
+    const dialog = screen.getByRole("dialog", { name: "Create space" });
+    expect(dialog.tagName).toBe("DIALOG");
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.getAttribute("aria-labelledby")).toBeTruthy();
     expect(screen.getByLabelText("Space name")).toBeTruthy();
     expect(screen.getByLabelText("Storage system")).toBeTruthy();
     expect(screen.getByLabelText("Columns")).toBeTruthy();

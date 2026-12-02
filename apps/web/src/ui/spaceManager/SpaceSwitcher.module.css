@@ -1,0 +1,91 @@
+.emptyState {
+  font-size: 0.875rem;
+  color: var(--color-text-secondary);
+}
+
+.container {
+  position: relative;
+}
+
+.trigger {
+  gap: 0.375rem;
+}
+
+.triggerLabel {
+  max-inline-size: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chevron {
+  font-size: 0.75rem;
+  color: var(--color-text-muted);
+}
+
+.menu {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 100%;
+  z-index: 30;
+  margin-block-start: 0.25rem;
+  display: flex;
+  max-block-size: 15rem;
+  min-inline-size: 12rem;
+  max-inline-size: 20rem;
+  flex-direction: column;
+  gap: 0.125rem;
+  overflow-y: auto;
+  border-radius: var(--radius-sm);
+  padding: 0.25rem;
+  box-shadow: var(--shadow-lg);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border: none;
+  border-radius: var(--radius-sm);
+  background-color: transparent;
+  padding-block: 0.375rem;
+  padding-inline: 0.75rem;
+  text-align: start;
+  font-family: var(--font-body);
+  font-size: 0.875rem;
+  color: var(--color-text-primary);
+  cursor: pointer;
+  transition-property: background-color, color;
+  transition-duration: var(--motion-duration-fast);
+  transition-timing-function: var(--motion-ease-standard);
+
+  &:hover {
+    background-color: var(--color-surface-hover);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-primary);
+    outline-offset: -2px;
+  }
+}
+
+.itemActive {
+  background-color: var(--color-brand-primary);
+  font-weight: 700;
+  color: var(--color-text-inverse);
+
+  &:hover {
+    background-color: var(--color-brand-primary);
+  }
+}
+
+.itemName {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.checkmark {
+  margin-inline-start: 0.5rem;
+  font-weight: 700;
+}
