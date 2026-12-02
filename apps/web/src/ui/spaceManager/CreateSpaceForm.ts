@@ -52,3 +52,12 @@ export const CreateSpaceInputSchema = z.object({
   height: positiveInchesSchema("Height"),
   backClearance: optionalNonNegativeInchesSchema("Back clearance"),
 });
+
+export const EditSpaceInputSchema = z.object({
+  name: z.string().trim().min(1, "Space name is required"),
+  count: z.coerce
+    .number()
+    .int("Drawer count must be a whole number")
+    .min(1, "Drawer count must be at least 1"),
+  backClearance: optionalNonNegativeInchesSchema("Back clearance"),
+});

@@ -100,6 +100,14 @@ export const SpaceSwitcher: React.FC<SpaceSwitcherProps> = ({
                 }
               >
                 <span className={styles.itemName}>{space.name}</span>
+                {space.count > 1 && (
+                  <span
+                    className={styles.itemCount}
+                    aria-label={`${space.count} drawers`}
+                  >
+                    ×{space.count}
+                  </span>
+                )}
                 {isActive && (
                   <span aria-hidden="true" className={styles.checkmark}>
                     ✓
