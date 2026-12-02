@@ -7,7 +7,11 @@ import {
 } from "@storagemaxxing/store/layoutSelectors";
 import { Panel } from "../primitives/Panel";
 import { StrategyCard } from "./StrategyCard";
-import { toCardMetrics } from "./toCardMetrics";
+import {
+  toCardMetrics,
+  ZERO_CARD_METRICS,
+  type StrategyCardMetrics,
+} from "./toCardMetrics";
 import styles from "./OptionsPanel.module.css";
 
 const SYSTEMS: readonly ComparableStorageSystem[] = [
@@ -19,10 +23,10 @@ const SYSTEMS: readonly ComparableStorageSystem[] = [
 
 const toCardMetricsOrZero = (
   resolution: LayoutResolution,
-): ReturnType<typeof toCardMetrics> =>
+): StrategyCardMetrics =>
   resolution.kind === "resolved"
     ? toCardMetrics(resolution.result)
-    : { utilizationPct: 0, binCount: 0, skuCount: 0 };
+    : ZERO_CARD_METRICS;
 
 type OptionsPanelProps = {
   readonly onStrategyApplied?: () => void;
