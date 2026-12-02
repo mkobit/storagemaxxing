@@ -1,6 +1,11 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import { fillAndSubmitCreateSpace } from "./screenshot-recipes";
+import {
+  auditTailwindDirectory,
+  formatTailwindAuditReport,
+  type TailwindAuditSummary,
+} from "./tailwind-guardrails";
 import { buildAndServeDist, parseUrlArg, type ServedDist } from "./web-server";
 import {
   closeAllWebViews,
@@ -156,6 +161,7 @@ export type AuditDependencies = {
   readonly analyzeAxe?: (page: WebViewPage) => Promise<AxeAnalyzeResult>;
   readonly writeFile?: (path: string, content: string) => Promise<unknown>;
   readonly ensureDir?: (path: string) => void;
+  readonly runTailwindGuardrails?: () => TailwindAuditSummary;
 };
 
 const defaultAnalyzeAxe = (page: WebViewPage): Promise<AxeAnalyzeResult> =>
@@ -170,6 +176,8 @@ const defaultDeps: Required<AuditDependencies> = {
   ensureDir: (path) => {
     mkdirSync(path, { recursive: true });
   },
+  runTailwindGuardrails: () =>
+    auditTailwindDirectory(resolve(WEB_ROOT, "src"), { rootDir: WEB_ROOT }),
 };
 export function parseAuditArgs(args: readonly string[]): AuditCliArgs {
   const help = args.includes("--help") || args.includes("-h");
@@ -692,6 +700,13 @@ export async function runCli(
 
   if (parsed.help) {
     console.log(AUDIT_USAGE);
+    return;
+  }
+
+  const tailwindSummary = deps.runTailwindGuardrails();
+  console.log(formatTailwindAuditReport(tailwindSummary));
+  if (!tailwindSummary.passed) {
+    process.exitCode = 1;
     return;
   }
 
