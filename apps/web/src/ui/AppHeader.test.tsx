@@ -137,6 +137,180 @@ describe("AppHeader", () => {
     );
   });
 
+  it("prompts before replacing an existing project and preserves it after reload when cancelled", async () => {
+    const previousStorage = useStore.persist.getOptions().storage;
+    type PersistStorage = NonNullable<typeof previousStorage>;
+    const memoryMap = new Map<string, unknown>();
+    const memoryStorage: PersistStorage = {
+      getItem: (name) =>
+        (memoryMap.get(name) as Awaited<
+          ReturnType<PersistStorage["getItem"]>
+        >) ?? null,
+      setItem: (name, value) => {
+        // eslint-disable-next-line functional/immutable-data -- in-memory persist storage test double
+        memoryMap.set(name, value);
+      },
+      removeItem: (name) => {
+        // eslint-disable-next-line functional/immutable-data -- in-memory persist storage test double
+        memoryMap.delete(name);
+      },
+    };
+    useStore.persist.setOptions({ storage: memoryStorage });
+
+    try {
+      const existingTemplate = createSpaceTemplate(
+        "existing-template",
+        createDimensions3D(8, 8, 3),
+        "top",
+      );
+      const existingSpace = SpaceInstanceSchema.parse({
+        id: "existing-space",
+        templateId: existingTemplate.id,
+        name: "Existing drawer",
+        count: 1,
+        constraints: {},
+      });
+      useStore.getState().addTemplate(existingTemplate);
+      useStore.getState().addSpace(existingSpace);
+      useStore.getState().setActiveSpace(existingSpace.id);
+
+      const importedTemplate = createSpaceTemplate(
+        "imported-template",
+        createDimensions3D(6, 6, 2),
+        "top",
+      );
+      const importedSpace = SpaceInstanceSchema.parse({
+        id: "imported-space",
+        templateId: importedTemplate.id,
+        name: "Imported drawer",
+        count: 1,
+        constraints: {},
+      });
+      const sketchJson = serializeSketch({
+        spaces: [importedSpace],
+        activeSpaceId: importedSpace.id,
+        templatesById: { [importedTemplate.id]: importedTemplate },
+        constraintsBySpace: {},
+      });
+
+      const { unmount } = renderAppHeader();
+      uploadFile(screen.getByTestId("import-sketch-input"), sketchJson);
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole("dialog", { name: "Replace current project?" }),
+        ).toBeTruthy(),
+      );
+      expect(useStore.getState().activeSpaceId).toBe(existingSpace.id);
+
+      fireEvent.click(screen.getByTestId("cancel-import-sketch"));
+      expect(screen.queryByTestId("import-confirm-dialog")).toBeNull();
+      expect(useStore.getState().spaces.map((s) => s.id)).toEqual([
+        existingSpace.id,
+      ]);
+
+      unmount();
+      useStore.persist.setOptions({ storage: previousStorage });
+      useStore.setState(initialState);
+      useStore.persist.setOptions({ storage: memoryStorage });
+      await useStore.persist.rehydrate();
+
+      expect(useStore.getState().spaces.map((s) => s.id)).toEqual([
+        existingSpace.id,
+      ]);
+      expect(useStore.getState().activeSpaceId).toBe(existingSpace.id);
+    } finally {
+      useStore.persist.setOptions({ storage: previousStorage });
+    }
+  });
+
+  it("replaces and persists the imported project when confirmed", async () => {
+    const previousStorage = useStore.persist.getOptions().storage;
+    type PersistStorage = NonNullable<typeof previousStorage>;
+    const memoryMap = new Map<string, unknown>();
+    const memoryStorage: PersistStorage = {
+      getItem: (name) =>
+        (memoryMap.get(name) as Awaited<
+          ReturnType<PersistStorage["getItem"]>
+        >) ?? null,
+      setItem: (name, value) => {
+        // eslint-disable-next-line functional/immutable-data -- in-memory persist storage test double
+        memoryMap.set(name, value);
+      },
+      removeItem: (name) => {
+        // eslint-disable-next-line functional/immutable-data -- in-memory persist storage test double
+        memoryMap.delete(name);
+      },
+    };
+    useStore.persist.setOptions({ storage: memoryStorage });
+
+    try {
+      const existingTemplate = createSpaceTemplate(
+        "existing-template",
+        createDimensions3D(8, 8, 3),
+        "top",
+      );
+      const existingSpace = SpaceInstanceSchema.parse({
+        id: "existing-space",
+        templateId: existingTemplate.id,
+        name: "Existing drawer",
+        count: 1,
+        constraints: {},
+      });
+      useStore.getState().addTemplate(existingTemplate);
+      useStore.getState().addSpace(existingSpace);
+      useStore.getState().setActiveSpace(existingSpace.id);
+
+      const importedTemplate = createSpaceTemplate(
+        "imported-template",
+        createDimensions3D(6, 6, 2),
+        "top",
+      );
+      const importedSpace = SpaceInstanceSchema.parse({
+        id: "imported-space",
+        templateId: importedTemplate.id,
+        name: "Imported drawer",
+        count: 1,
+        constraints: {},
+      });
+      const sketchJson = serializeSketch({
+        spaces: [importedSpace],
+        activeSpaceId: importedSpace.id,
+        templatesById: { [importedTemplate.id]: importedTemplate },
+        constraintsBySpace: {},
+      });
+
+      const { unmount } = renderAppHeader();
+      uploadFile(screen.getByTestId("import-sketch-input"), sketchJson);
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole("dialog", { name: "Replace current project?" }),
+        ).toBeTruthy(),
+      );
+
+      fireEvent.click(screen.getByTestId("confirm-import-sketch"));
+      expect(screen.queryByTestId("import-confirm-dialog")).toBeNull();
+      expect(useStore.getState().spaces.map((s) => s.id)).toEqual([
+        importedSpace.id,
+      ]);
+      expect(useStore.getState().activeSpaceId).toBe(importedSpace.id);
+
+      unmount();
+      useStore.persist.setOptions({ storage: previousStorage });
+      useStore.setState(initialState);
+      useStore.persist.setOptions({ storage: memoryStorage });
+      await useStore.persist.rehydrate();
+
+      expect(useStore.getState().spaces.map((s) => s.id)).toEqual([
+        importedSpace.id,
+      ]);
+      expect(useStore.getState().activeSpaceId).toBe(importedSpace.id);
+    } finally {
+      useStore.persist.setOptions({ storage: previousStorage });
+    }
+  });
+
   it("opens Feedback popover, copies repro JSON, links to GitHub issues, and closes on Escape or outside click", async () => {
     const template = createSpaceTemplate(
       "template-1",
