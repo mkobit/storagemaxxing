@@ -19,9 +19,10 @@ const openDialog = () => {
 const fillAndSubmit = (fields: {
   readonly name?: string;
   readonly system?: string;
-  readonly columns?: string;
-  readonly rows?: string;
+  readonly width?: string;
   readonly depth?: string;
+  readonly height?: string;
+  readonly backClearance?: string;
 }) => {
   openDialog();
   if (fields.name !== undefined) {
@@ -34,19 +35,24 @@ const fillAndSubmit = (fields: {
       target: { value: fields.system },
     });
   }
-  if (fields.columns !== undefined) {
+  if (fields.width !== undefined) {
     fireEvent.change(screen.getByTestId("create-space-columns"), {
-      target: { value: fields.columns },
-    });
-  }
-  if (fields.rows !== undefined) {
-    fireEvent.change(screen.getByTestId("create-space-rows"), {
-      target: { value: fields.rows },
+      target: { value: fields.width },
     });
   }
   if (fields.depth !== undefined) {
-    fireEvent.change(screen.getByTestId("create-space-depth"), {
+    fireEvent.change(screen.getByTestId("create-space-rows"), {
       target: { value: fields.depth },
+    });
+  }
+  if (fields.height !== undefined) {
+    fireEvent.change(screen.getByTestId("create-space-depth"), {
+      target: { value: fields.height },
+    });
+  }
+  if (fields.backClearance !== undefined) {
+    fireEvent.change(screen.getByTestId("create-space-back-clearance"), {
+      target: { value: fields.backClearance },
     });
   }
   fireEvent.click(screen.getByTestId("create-space-submit"));
@@ -62,38 +68,56 @@ describe("CreateSpaceFormPanel", () => {
     });
   });
 
-  it("creates a template and space sized to the entered dimensions, makes it active, and closes the dialog", () => {
+  it("creates a template and space sized to the entered fractional inch dimensions and optional back clearance, makes it active, and closes the dialog", () => {
     render(<CreateSpaceFormPanel />);
 
     fillAndSubmit({
       name: "My drawer",
       system: "gridfinity",
-      columns: "5",
-      rows: "4",
-      depth: "2",
+      width: "15 3/4",
+      depth: "18.5",
+      height: "2 1/2",
+      backClearance: "1 1/4",
     });
 
     const { spaces, activeSpaceId, templatesById } = useStore.getState();
     expect(spaces.length).toBe(1);
     expect(activeSpaceId).toEqual(spaces[0].id);
     const template = templatesById[spaces[0].templateId];
-    expect(template.w).toBe(5);
-    expect(template.l).toBe(4);
-    expect(template.h).toBe(2);
+    expect(template.w).toBe(15.75);
+    expect(template.l).toBe(18.5);
+    expect(template.h).toBe(2.5);
+    expect(template.backClearance).toBe(1.25);
     expect(spaces[0].constraints).toEqual({});
 
     expect(screen.queryByTestId("create-space-form")).toBeNull();
   });
 
-  it("shows an inline error and adds nothing to the store when rows is non-numeric", () => {
+  it("omits backClearance on template when Back clearance (in) is left blank", () => {
     render(<CreateSpaceFormPanel />);
 
     fillAndSubmit({
       name: "My drawer",
       system: "gridfinity",
-      columns: "5",
-      rows: "abc",
-      depth: "2",
+      width: "12",
+      depth: "10",
+      height: "3",
+    });
+
+    const { spaces, templatesById } = useStore.getState();
+    expect(spaces.length).toBe(1);
+    expect(templatesById[spaces[0].templateId].backClearance).toBeUndefined();
+  });
+
+  it("shows an inline error and adds nothing to the store when depth is non-numeric", () => {
+    render(<CreateSpaceFormPanel />);
+
+    fillAndSubmit({
+      name: "My drawer",
+      system: "gridfinity",
+      width: "5",
+      depth: "abc",
+      height: "2",
     });
 
     expect(useStore.getState().spaces.length).toBe(0);
@@ -108,14 +132,31 @@ describe("CreateSpaceFormPanel", () => {
     fillAndSubmit({
       name: "",
       system: "gridfinity",
-      columns: "5",
-      rows: "4",
-      depth: "2",
+      width: "5",
+      depth: "4",
+      height: "2",
     });
 
     expect(useStore.getState().spaces.length).toBe(0);
     expect(screen.getByTestId("create-space-error")).toBeTruthy();
     expect(screen.getByTestId("create-space-form")).toBeTruthy();
+  });
+
+  it("does not offer unsupported custom storage system", () => {
+    render(<CreateSpaceFormPanel />);
+    openDialog();
+
+    const select = screen.getByTestId(
+      "create-space-system",
+    ) as HTMLSelectElement;
+    const optionValues = Array.from(select.options).map((o) => o.value);
+    expect(optionValues).not.toContain("custom");
+    expect(optionValues).toEqual([
+      "schaller",
+      "gridfinity",
+      "akromils",
+      "opengrid",
+    ]);
   });
 
   it("closes the dialog when Cancel is clicked", () => {
@@ -145,7 +186,7 @@ describe("CreateSpaceFormPanel", () => {
     expect(screen.queryByTestId("create-space-form")).toBeNull();
   });
 
-  it("renders accessible modal dialog with labels and aria attributes", () => {
+  it("renders accessible modal dialog with inch labels and aria attributes", () => {
     render(<CreateSpaceFormPanel />);
     openDialog();
 
@@ -155,8 +196,9 @@ describe("CreateSpaceFormPanel", () => {
     expect(dialog.getAttribute("aria-labelledby")).toBeTruthy();
     expect(screen.getByLabelText("Space name")).toBeTruthy();
     expect(screen.getByLabelText("Storage system")).toBeTruthy();
-    expect(screen.getByLabelText("Columns")).toBeTruthy();
-    expect(screen.getByLabelText("Rows")).toBeTruthy();
-    expect(screen.getByLabelText("Depth")).toBeTruthy();
+    expect(screen.getByLabelText("Width (in)")).toBeTruthy();
+    expect(screen.getByLabelText("Depth (in)")).toBeTruthy();
+    expect(screen.getByLabelText("Height (in)")).toBeTruthy();
+    expect(screen.getByLabelText("Back clearance (in)")).toBeTruthy();
   });
 });
