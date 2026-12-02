@@ -1,15 +1,12 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useStore } from "@storagemaxxing/store/useStore";
+import { Button } from "../primitives/Button";
+import { Panel } from "../primitives/Panel";
+import styles from "./SpaceSwitcher.module.css";
 
 export interface SpaceSwitcherProps {
   readonly defaultOpen?: boolean;
 }
-
-const transition =
-  "transition-colors duration-[var(--motion-duration-fast)] ease-[var(--motion-ease-standard)]";
-const triggerStyle = `flex items-center gap-1.5 rounded-sm border border-border-default bg-surface-raised px-3 py-1 text-sm font-medium text-text-primary hover:bg-surface-hover ${transition}`;
-const activeItemStyle = `flex items-center justify-between rounded-sm bg-brand-primary px-3 py-1.5 text-left text-sm font-bold text-text-inverse ${transition}`;
-const inactiveItemStyle = `flex items-center justify-between rounded-sm px-3 py-1.5 text-left text-sm text-text-primary hover:bg-surface-hover ${transition}`;
 
 export const SpaceSwitcher: React.FC<SpaceSwitcherProps> = ({
   defaultOpen = false,
@@ -50,7 +47,7 @@ export const SpaceSwitcher: React.FC<SpaceSwitcherProps> = ({
 
   if (spaces.length === 0) {
     return (
-      <div data-testid="space-switcher" className="text-sm text-text-secondary">
+      <div data-testid="space-switcher" className={styles.emptyState}>
         No spaces yet
       </div>
     );
@@ -59,26 +56,32 @@ export const SpaceSwitcher: React.FC<SpaceSwitcherProps> = ({
   const activeSpace = spaces.find((s) => s.id === activeSpaceId) ?? spaces[0];
 
   return (
-    <div ref={containerRef} data-testid="space-switcher" className="relative">
-      <button
-        type="button"
+    <div
+      ref={containerRef}
+      data-testid="space-switcher"
+      className={styles.container}
+    >
+      <Button
+        size="sm"
         data-testid="space-switcher-trigger"
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         onClick={() => setIsOpen((prev) => !prev)}
-        className={triggerStyle}
+        className={styles.trigger}
       >
-        <span className="max-w-48 truncate">{activeSpace?.name}</span>
-        <span aria-hidden="true" className="text-xs text-text-muted">
+        <span className={styles.triggerLabel}>{activeSpace?.name}</span>
+        <span aria-hidden="true" className={styles.chevron}>
           ▾
         </span>
-      </button>
+      </Button>
 
       {isOpen && (
-        <div
+        <Panel
+          variant="raised"
+          padding="none"
           aria-label="Spaces"
           data-testid="space-switcher-menu"
-          className="absolute left-0 top-full z-30 mt-1 flex max-h-60 min-w-48 max-w-xs flex-col gap-0.5 overflow-y-auto rounded-sm border border-border-default bg-surface-raised p-1 shadow-lg"
+          className={styles.menu}
         >
           {spaces.map((space) => {
             const isActive = space.id === activeSpaceId;
@@ -92,18 +95,20 @@ export const SpaceSwitcher: React.FC<SpaceSwitcherProps> = ({
                   setActiveSpace(space.id);
                   setIsOpen(false);
                 }}
-                className={isActive ? activeItemStyle : inactiveItemStyle}
+                className={
+                  isActive ? `${styles.item} ${styles.itemActive}` : styles.item
+                }
               >
-                <span className="truncate">{space.name}</span>
+                <span className={styles.itemName}>{space.name}</span>
                 {isActive && (
-                  <span aria-hidden="true" className="ml-2 font-bold">
+                  <span aria-hidden="true" className={styles.checkmark}>
                     ✓
                   </span>
                 )}
               </button>
             );
           })}
-        </div>
+        </Panel>
       )}
     </div>
   );

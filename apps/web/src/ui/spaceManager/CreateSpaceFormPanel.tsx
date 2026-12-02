@@ -1,13 +1,10 @@
 import React, { useState } from "react";
+import { Button } from "../primitives/Button";
 import { CreateSpaceDialog } from "./CreateSpaceDialog";
 
 export interface CreateSpaceFormPanelProps {
   readonly defaultOpen?: boolean;
 }
-
-const transition =
-  "transition-colors duration-[var(--motion-duration-fast)] ease-[var(--motion-ease-standard)]";
-const button = `rounded-sm border border-border-default bg-surface-raised px-3 py-1 hover:bg-surface-hover ${transition}`;
 
 export const CreateSpaceFormPanel: React.FC<CreateSpaceFormPanelProps> = ({
   defaultOpen = false,
@@ -16,14 +13,13 @@ export const CreateSpaceFormPanel: React.FC<CreateSpaceFormPanelProps> = ({
 
   return (
     <>
-      <button
-        type="button"
+      <Button
+        size="sm"
         data-testid="create-space-open"
         onClick={() => setIsOpen(true)}
-        className={button}
       >
         + New space
-      </button>
+      </Button>
       <CreateSpaceDialog isOpen={isOpen} onClose={() => setIsOpen(false)} />
     </>
   );
