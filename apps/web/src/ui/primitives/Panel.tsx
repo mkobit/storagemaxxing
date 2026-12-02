@@ -1,9 +1,9 @@
 import type React from "react";
 import styles from "./Panel.module.css";
 
-export type PanelVariant = "panel" | "raised" | "sunken" | "glass";
-export type PanelPadding = "none" | "sm" | "md" | "lg";
-export type PanelElement = "div" | "section" | "aside";
+type PanelVariant = "panel" | "raised" | "sunken" | "glass";
+type PanelPadding = "none" | "sm" | "md" | "lg";
+type PanelElement = "div" | "section" | "aside";
 
 const PADDING_CLASS: Readonly<Record<PanelPadding, string>> = {
   none: styles.paddingNone,

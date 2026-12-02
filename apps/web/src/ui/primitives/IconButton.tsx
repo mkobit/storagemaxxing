@@ -1,8 +1,8 @@
 import type React from "react";
 import styles from "./IconButton.module.css";
 
-export type IconButtonVariant = "secondary" | "ghost" | "primary";
-export type IconButtonSize = "sm" | "md";
+type IconButtonVariant = "secondary" | "ghost" | "primary";
+type IconButtonSize = "sm" | "md";
 
 export type IconButtonProps = Readonly<
   Omit<React.ComponentPropsWithRef<"button">, "aria-label"> & {

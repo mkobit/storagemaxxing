@@ -1,8 +1,8 @@
 import type React from "react";
 import styles from "./Button.module.css";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
-export type ButtonSize = "sm" | "md";
+type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+type ButtonSize = "sm" | "md";
 
 export type ButtonProps = Readonly<
   React.ComponentPropsWithRef<"button"> & {
