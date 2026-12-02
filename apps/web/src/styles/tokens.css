@@ -1,0 +1,110 @@
+/* Native CSS design tokens.
+   Defined in @layer theme so cascade order with @layer reset, base, components,
+   utilities is explicit while remaining available without Tailwind @theme. */
+@layer theme {
+  :root {
+    color-scheme: light;
+
+    /* Brand colors: blue-600, not blue-500, so white text on brand-primary
+       buttons meets 4.5:1 WCAG AA contrast (blue-500 only reaches 3.67:1). */
+    --color-brand-primary: #2563eb;
+    --color-brand-secondary: #64748b;
+    --color-brand-accent: #f59e0b;
+
+    /* Surface, text, and border colors: light values here, dark overrides in .dark below. */
+    --color-surface-base: #ffffff;
+    --color-surface-panel: #ffffff;
+    --color-surface-raised: #ffffff;
+    --color-surface-sunken: #f9fafb;
+    --color-surface-hover: #f3f4f6;
+    --color-surface-glass: rgb(255 255 255 / 72%);
+
+    --color-text-primary: #1e293b;
+    --color-text-secondary: #475569;
+    /* slate-500, not slate-400: #94a3b8 on white was 2.56:1, below the 4.5:1
+       WCAG AA floor for normal text. */
+    --color-text-muted: #64748b;
+    --color-text-inverse: #ffffff;
+
+    --color-border-default: #cbd5e1;
+    --color-border-subtle: #e2e8f0;
+    --color-border-strong: #64748b;
+
+    --color-status-success: #16a34a;
+    --color-status-warning: #d97706;
+    --color-status-danger: #dc2626;
+
+    /* LayoutCanvas draws directly to a <canvas> 2D context, which does not resolve
+       CSS custom properties on its own -- these are read at draw time via
+       getComputedStyle instead of a Tailwind utility class. */
+    --color-canvas-grid: #666666;
+    --color-canvas-outline: #000000;
+    --color-canvas-fallback-fill: #cccccc;
+    --color-canvas-wireframe-surface: #e2e8f0;
+    --color-canvas-reach-clearance: rgba(100, 116, 139, 0.15);
+
+    --radius-sm: 0.25rem;
+    --radius-md: 0.5rem;
+    --radius-lg: 1rem;
+    --radius-full: 9999px;
+
+    --shadow-sm: 0 1px 2px rgb(15 23 42 / 6%);
+    --shadow-md: 0 4px 12px rgb(15 23 42 / 10%);
+    --shadow-lg: 0 12px 32px rgb(15 23 42 / 16%);
+    --shadow-glass: 0 8px 32px rgb(15 23 42 / 12%);
+
+    --motion-duration-fast: 120ms;
+    --motion-duration-base: 200ms;
+    --motion-duration-slow: 320ms;
+    --motion-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+    --motion-ease-decelerate: cubic-bezier(0, 0, 0.2, 1);
+    --motion-ease-accelerate: cubic-bezier(0.4, 0, 1, 1);
+
+    --font-heading: "Outfit Variable", ui-sans-serif, system-ui, sans-serif;
+    --font-body: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+  }
+
+  /* Class-based dark mode: an explicit .dark on <html> overrides prefers-color-scheme so a user's
+     pinned choice always wins (see openspec/changes/premium-ui-design-system/design.md). */
+  .dark {
+    color-scheme: dark;
+
+    --color-surface-base: #0f172a;
+    --color-surface-panel: #1e293b;
+    --color-surface-raised: #1e293b;
+    --color-surface-sunken: #0f172a;
+    --color-surface-hover: #334155;
+    --color-surface-glass: rgb(15 23 42 / 72%);
+
+    --color-text-primary: #f1f5f9;
+    --color-text-secondary: #cbd5e1;
+    /* slate-400, not slate-500: #64748b on surface-sunken dark (#0f172a) was
+       3.75:1, below the 4.5:1 WCAG AA floor for normal text. */
+    --color-text-muted: #94a3b8;
+    --color-text-inverse: #0f172a;
+
+    --color-border-default: #334155;
+    --color-border-subtle: #1e293b;
+    --color-border-strong: #94a3b8;
+
+    --color-status-success: #22c55e;
+    --color-status-warning: #f59e0b;
+    /* red-400, not red-500: #ef4444 on surface-raised dark (#1e293b) was
+       3.88:1, below the 4.5:1 WCAG AA floor for normal text. */
+    --color-status-danger: #f87171;
+
+    /* blue-400, not the base blue-600: used as *text* (e.g. text-brand-primary
+       highlights) against dark surfaces, which needs a lighter blue than the
+       white-on-blue button case the base value is tuned for. */
+    --color-brand-primary: #60a5fa;
+
+    /* Canvas background (bg-surface-sunken) flips to near-black in dark mode --
+       these need their own overrides since getComputedStyle reads whatever is
+       resolved at draw time, and the light-mode values have no contrast here. */
+    --color-canvas-grid: #64748b;
+    --color-canvas-outline: #cbd5e1;
+    --color-canvas-fallback-fill: #475569;
+    --color-canvas-wireframe-surface: #334155;
+    --color-canvas-reach-clearance: rgba(148, 163, 184, 0.15);
+  }
+}
