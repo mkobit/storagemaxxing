@@ -156,17 +156,23 @@ describe("tailwind-guardrails", () => {
           "bg-blue-500",
           "w-[99px]",
         ]);
-        expect(summary.violations.every((v) => v.file === "src/nested/Bad.tsx")).toBe(
-          true,
-        );
+        expect(
+          summary.violations.every((v) => v.file === "src/nested/Bad.tsx"),
+        ).toBe(true);
 
         const formatted = formatTailwindAuditReport(summary);
-        expect(formatted).toContain("Tailwind guardrails: FAIL (2 violation(s))");
+        expect(formatted).toContain(
+          "Tailwind guardrails: FAIL (2 violation(s))",
+        );
         expect(formatted).toContain(
           "Remaining Tailwind usage: 2/2 files, 2 className attributes, 4 utility tokens",
         );
-        expect(formatted).toContain("src/nested/Bad.tsx:1 [raw-palette-color] bg-blue-500");
-        expect(formatted).toContain("src/nested/Bad.tsx:1 [arbitrary-value] w-[99px]");
+        expect(formatted).toContain(
+          "src/nested/Bad.tsx:1 [raw-palette-color] bg-blue-500",
+        );
+        expect(formatted).toContain(
+          "src/nested/Bad.tsx:1 [arbitrary-value] w-[99px]",
+        );
       } finally {
         rmSync(tempRoot, { recursive: true, force: true });
       }

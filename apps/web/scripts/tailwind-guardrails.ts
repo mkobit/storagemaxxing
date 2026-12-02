@@ -39,8 +39,7 @@ type ExtractedString = {
 const RAW_PALETTE_COLOR_RE =
   /^(?:[a-z0-9-]+:)*(bg|text|border|ring|fill|stroke|divide|accent|caret|outline|shadow|from|via|to|decoration|placeholder)-(slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-(?:50|100|200|300|400|500|600|700|800|900|950)(?:\/\d+)?$/;
 
-const ARBITRARY_UTILITY_RE =
-  /^(?:[a-z0-9-]+:)*[a-z][a-z0-9-]*-\[([^\]]+)\]$/;
+const ARBITRARY_UTILITY_RE = /^(?:[a-z0-9-]+:)*[a-z][a-z0-9-]*-\[([^\]]+)\]$/;
 
 const ARBITRARY_PROPERTY_RE = /^(?:[a-z0-9-]+:)*\[[a-z-]+:[^\]]+\]$/;
 
