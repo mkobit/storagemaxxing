@@ -3,6 +3,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  auditTailwindCss,
   auditTailwindDirectory,
   auditTailwindSource,
   formatTailwindAuditReport,
@@ -176,6 +177,30 @@ describe("tailwind-guardrails", () => {
       } finally {
         rmSync(tempRoot, { recursive: true, force: true });
       }
+    });
+
+    it('rejects @import "tailwindcss" and @theme in CSS files while ignoring comments', () => {
+      const css = [
+        '/* Comment mentioning @import "tailwindcss" and @theme */',
+        '@import "tailwindcss";',
+        "@theme inline {",
+        "  --color-x: red;",
+        "}",
+      ].join("\n");
+
+      const violations = auditTailwindCss(css, "src/index.css");
+      expect(violations).toHaveLength(2);
+      expect(violations[0]).toMatchObject({
+        file: "src/index.css",
+        line: 2,
+        kind: "tailwind-import",
+      });
+      expect(violations[1]).toMatchObject({
+        file: "src/index.css",
+        line: 3,
+        kind: "tailwind-import",
+        token: "@theme",
+      });
     });
   });
 });

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { relative, resolve } from "node:path";
 
-export type TailwindViolationKind = "raw-palette-color" | "arbitrary-value";
+export type TailwindViolationKind =
+  "raw-palette-color" | "arbitrary-value" | "tailwind-import";
 
 export type TailwindViolation = {
   readonly file: string;
@@ -267,9 +268,60 @@ export function auditTailwindSource(
   return { violations, classNameOccurrences, utilityTokens };
 }
 
-function collectSourceFiles(dir: string): readonly string[] {
+const TAILWIND_CSS_IMPORT_RE = /^\s*@import\s+["']tailwindcss(?:\/[^"']*)?["']/;
+const TAILWIND_CSS_THEME_RE = /^\s*@theme\b/;
+
+function stripCssBlockCommentsPreservingLines(source: string): string {
+  return source.replace(/\/\*[\s\S]*?\*\//g, (match) =>
+    match.replace(/[^\n]/g, " "),
+  );
+}
+
+/**
+ * Audits a CSS source string for disallowed Tailwind directives (`@import "tailwindcss"`, `@theme`).
+ */
+export function auditTailwindCss(
+  source: string,
+  file: string,
+): readonly TailwindViolation[] {
+  const violations: TailwindViolation[] = [];
+  const stripped = stripCssBlockCommentsPreservingLines(source);
+  const lines = stripped.split("\n");
+
+  for (let idx = 0; idx < lines.length; idx += 1) {
+    const lineText = lines[idx]!;
+    const lineNumber = idx + 1;
+    if (TAILWIND_CSS_IMPORT_RE.test(lineText)) {
+      violations.push({
+        file,
+        line: lineNumber,
+        kind: "tailwind-import",
+        token: lineText.trim(),
+        message:
+          'Tailwind CSS "@import" is disallowed; use native CSS tokens and CSS Modules instead',
+      });
+    } else if (TAILWIND_CSS_THEME_RE.test(lineText)) {
+      violations.push({
+        file,
+        line: lineNumber,
+        kind: "tailwind-import",
+        token: "@theme",
+        message:
+          'Tailwind "@theme" directive is disallowed; use native CSS custom properties in tokens.css instead',
+      });
+    }
+  }
+
+  return violations;
+}
+
+function collectFiles(dir: string): {
+  readonly sourceFiles: readonly string[];
+  readonly cssFiles: readonly string[];
+} {
   const entries = readdirSync(dir).sort();
-  const files: string[] = [];
+  const sourceFiles: string[] = [];
+  const cssFiles: string[] = [];
 
   for (const entry of entries) {
     if (entry === "node_modules" || entry.startsWith(".")) {
@@ -278,7 +330,13 @@ function collectSourceFiles(dir: string): readonly string[] {
     const fullPath = resolve(dir, entry);
     const stat = statSync(fullPath);
     if (stat.isDirectory()) {
-      files.push(...collectSourceFiles(fullPath));
+      const nested = collectFiles(fullPath);
+      sourceFiles.push(...nested.sourceFiles);
+      cssFiles.push(...nested.cssFiles);
+      continue;
+    }
+    if (entry.endsWith(".css")) {
+      cssFiles.push(fullPath);
       continue;
     }
     if (
@@ -288,29 +346,29 @@ function collectSourceFiles(dir: string): readonly string[] {
       !entry.endsWith(".spec.ts") &&
       !entry.endsWith(".spec.tsx")
     ) {
-      files.push(fullPath);
+      sourceFiles.push(fullPath);
     }
   }
 
-  return files;
+  return { sourceFiles, cssFiles };
 }
 
 /**
  * Recursively scans a source directory for Tailwind guardrail violations and
- * summarizes remaining Tailwind utility usage across all non-test `.ts`/`.tsx` files.
+ * summarizes remaining Tailwind utility usage across all non-test `.ts`/`.tsx` and `.css` files.
  */
 export function auditTailwindDirectory(
   srcDir: string,
   options: TailwindDirectoryOptions = {},
 ): TailwindAuditSummary {
   const rootDir = options.rootDir ?? srcDir;
-  const filePaths = collectSourceFiles(srcDir);
+  const { sourceFiles, cssFiles } = collectFiles(srcDir);
   const violations: TailwindViolation[] = [];
   const files: TailwindFileUsage[] = [];
   let totalClassNameOccurrences = 0;
   let totalUtilityTokens = 0;
 
-  for (const fullPath of filePaths) {
+  for (const fullPath of sourceFiles) {
     const relPath = relative(rootDir, fullPath).replace(/\\/g, "/");
     const source = readFileSync(fullPath, "utf8");
     const result = auditTailwindSource(source, relPath);
@@ -327,8 +385,14 @@ export function auditTailwindDirectory(
     }
   }
 
+  for (const fullPath of cssFiles) {
+    const relPath = relative(rootDir, fullPath).replace(/\\/g, "/");
+    const source = readFileSync(fullPath, "utf8");
+    violations.push(...auditTailwindCss(source, relPath));
+  }
+
   return {
-    scannedFiles: filePaths.length,
+    scannedFiles: sourceFiles.length + cssFiles.length,
     filesWithTailwindUsage: files.length,
     totalClassNameOccurrences,
     totalUtilityTokens,

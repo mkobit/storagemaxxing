@@ -113,7 +113,7 @@ export const DevToolsOpen: Story = {
           constraintsBySpace: {},
         }}
       >
-        <div className="min-h-32">
+        <div style={{ minHeight: "8rem" }}>
           <Story />
         </div>
       </StoreDecorator>
