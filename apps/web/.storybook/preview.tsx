@@ -22,11 +22,19 @@ const withTheme: Decorator = (Story, context) => {
 
   return (
     <ThemeContext.Provider value={value}>
-      {/* Mirrors App.tsx's root wrapper (bg-surface-sunken + text-text-primary)
-          so isolated stories inherit the same ambient surface/text colors as
-          the real app -- without it, dark-theme stories render on the raw
-          white iframe background and fail axe's color-contrast check. */}
-      <div className="w-fit min-w-full bg-surface-sunken p-4 text-text-primary">
+      {/* Mirrors App.tsx's root wrapper so isolated stories inherit the same
+          ambient surface/text colors as the real app -- without it, dark-theme
+          stories render on the raw white iframe background and fail axe's
+          color-contrast check. */}
+      <div
+        style={{
+          width: "fit-content",
+          minWidth: "100%",
+          backgroundColor: "var(--color-surface-sunken)",
+          padding: "1rem",
+          color: "var(--color-text-primary)",
+        }}
+      >
         <Story />
       </div>
     </ThemeContext.Provider>

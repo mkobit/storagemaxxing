@@ -1,6 +1,5 @@
-@layer reset, base, theme, components, utilities;
+@layer reset, base, theme, components;
 
-@import "tailwindcss";
 /* Self-hosted variable fonts: bundled by Vite from node_modules, so no
    cross-origin request and no preconnect hint is needed (unlike a Google
    Fonts CDN). Both ship font-display: swap on every @font-face already. */
@@ -8,66 +7,6 @@
 @import "@fontsource-variable/inter/wght.css";
 @import "./styles/tokens.css";
 @import "./styles/base.css";
-
-/* Map native CSS custom properties in ./styles/tokens.css to Tailwind v4 utility
-   keys via `@theme inline` so existing utility classes (including opacity
-   modifiers like `bg-brand-primary/10`) continue to resolve to the native
-   `:root` / `.dark` tokens during incremental migration. */
-@theme inline {
-  --color-brand-primary: var(--color-brand-primary);
-  --color-brand-secondary: var(--color-brand-secondary);
-  --color-brand-accent: var(--color-brand-accent);
-
-  --color-surface-base: var(--color-surface-base);
-  --color-surface-panel: var(--color-surface-panel);
-  --color-surface-raised: var(--color-surface-raised);
-  --color-surface-sunken: var(--color-surface-sunken);
-  --color-surface-hover: var(--color-surface-hover);
-  --color-surface-glass: var(--color-surface-glass);
-
-  --color-text-primary: var(--color-text-primary);
-  --color-text-secondary: var(--color-text-secondary);
-  --color-text-muted: var(--color-text-muted);
-  --color-text-inverse: var(--color-text-inverse);
-
-  --color-border-default: var(--color-border-default);
-  --color-border-subtle: var(--color-border-subtle);
-  --color-border-strong: var(--color-border-strong);
-
-  --color-status-success: var(--color-status-success);
-  --color-status-warning: var(--color-status-warning);
-  --color-status-danger: var(--color-status-danger);
-
-  --color-canvas-grid: var(--color-canvas-grid);
-  --color-canvas-outline: var(--color-canvas-outline);
-  --color-canvas-fallback-fill: var(--color-canvas-fallback-fill);
-  --color-canvas-wireframe-surface: var(--color-canvas-wireframe-surface);
-  --color-canvas-reach-clearance: var(--color-canvas-reach-clearance);
-
-  --radius-sm: var(--radius-sm);
-  --radius-md: var(--radius-md);
-  --radius-lg: var(--radius-lg);
-  --radius-full: var(--radius-full);
-
-  --shadow-sm: var(--shadow-sm);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
-  --shadow-glass: var(--shadow-glass);
-
-  --motion-duration-fast: var(--motion-duration-fast);
-  --motion-duration-base: var(--motion-duration-base);
-  --motion-duration-slow: var(--motion-duration-slow);
-  --motion-ease-standard: var(--motion-ease-standard);
-  --motion-ease-decelerate: var(--motion-ease-decelerate);
-  --motion-ease-accelerate: var(--motion-ease-accelerate);
-
-  --font-heading: var(--font-heading);
-  --font-body: var(--font-body);
-  /* Tailwind preflight's `html` rule reads this special theme key, so body
-     text gets --font-body everywhere via inheritance with no per-component
-     migration needed. */
-  --default-font-family: var(--font-body);
-}
 
 /* Shared glassmorphism treatment for panel-level surfaces (sidebar, BOM panel,
    constraint editor) per design.md 'Glassmorphism treatment'. -webkit- prefix
