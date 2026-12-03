@@ -1,7 +1,8 @@
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useStore } from "@storagemaxxing/store/useStore";
 import type { AppState } from "@storagemaxxing/store/StoreTypes";
 import {
+  buildShareableUrl,
   serializeSketch,
   parseSketch,
   type Sketch,
@@ -25,9 +26,59 @@ const hasExistingProject = (
 
 export const AppHeader: React.FC = () => {
   const loadSketch = useStore((state) => state.loadSketch);
+  const hasActiveSpace = useStore(
+    (state) =>
+      state.activeSpaceId !== null &&
+      state.spaces.some((s) => s.id === state.activeSpaceId),
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const lastCopyMessageRef = useRef("");
   const [importError, setImportError] = useState<string | null>(null);
   const [pendingSketch, setPendingSketch] = useState<Sketch | null>(null);
+  const [copyStatus, setCopyStatus] = useState("");
+
+  useEffect(
+    () => () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    },
+    [],
+  );
+
+  const handleCopyShareLink = async (): Promise<void> => {
+    const shareUrl = buildShareableUrl(
+      window.location.href,
+      useStore.getState(),
+    );
+    if (!shareUrl) return;
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      const nextMessage =
+        lastCopyMessageRef.current === "Copied" ? "Copied\u00A0" : "Copied";
+      // eslint-disable-next-line functional/immutable-data -- ref tracks previous live-region announcement so VoiceOver re-announces repeated copies
+      lastCopyMessageRef.current = nextMessage;
+      setCopyStatus(nextMessage);
+    } catch {
+      const nextMessage =
+        lastCopyMessageRef.current === "Copy failed"
+          ? "Copy failed\u00A0"
+          : "Copy failed";
+      // eslint-disable-next-line functional/immutable-data -- ref tracks previous live-region announcement so VoiceOver re-announces repeated failures
+      lastCopyMessageRef.current = nextMessage;
+      setCopyStatus(nextMessage);
+    }
+    // eslint-disable-next-line functional/immutable-data -- ref stores timer id to cancel pending status clear on repeat click or unmount
+    copyTimerRef.current = window.setTimeout(() => {
+      setCopyStatus("");
+      // eslint-disable-next-line functional/immutable-data -- ref clears timer id when timeout fires
+      copyTimerRef.current = null;
+    }, 2000);
+  };
 
   const handleExport = () => {
     const json = serializeSketch(useStore.getState());
@@ -81,6 +132,22 @@ export const AppHeader: React.FC = () => {
         <SpaceManager />
       </div>
       <div className={styles.actions}>
+        <Button
+          type="button"
+          size="sm"
+          disabled={!hasActiveSpace}
+          onClick={handleCopyShareLink}
+          data-testid="copy-share-link"
+        >
+          Copy link
+        </Button>
+        <span
+          role="status"
+          className={styles.copyStatus}
+          data-testid="copy-share-status"
+        >
+          {copyStatus}
+        </span>
         <Button size="sm" onClick={handleExport} data-testid="export-sketch">
           Export
         </Button>

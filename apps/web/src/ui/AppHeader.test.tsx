@@ -10,7 +10,10 @@ import { AppHeader } from "./AppHeader";
 import { ThemeProvider } from "./theme/ThemeProvider";
 import { useStore } from "@storagemaxxing/store/useStore";
 import { initialState } from "@storagemaxxing/store/StoreTypes";
-import { serializeSketch } from "@storagemaxxing/store/SketchSerialization";
+import {
+  parseSketchFromUrl,
+  serializeSketch,
+} from "@storagemaxxing/store/SketchSerialization";
 import { createSpaceConstraint } from "@storagemaxxing/assembly/SpaceConstraint";
 import { SpaceInstanceSchema } from "@storagemaxxing/assembly/SpaceInstance";
 import { createSpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
@@ -387,5 +390,102 @@ describe("AppHeader", () => {
 
     fireEvent.mouseDown(document.body);
     expect(screen.queryByTestId("feedback-popover")).toBeNull();
+  });
+
+  it("disables Copy link when there is no active space", () => {
+    renderAppHeader();
+    const copyButton = screen.getByTestId(
+      "copy-share-link",
+    ) as HTMLButtonElement;
+    expect(copyButton.disabled).toBe(true);
+  });
+
+  it("copies a shareable URL encoding the active space and reports status", async () => {
+    const template = createSpaceTemplate(
+      "template-share",
+      createDimensions3D(6, 6, 2),
+      "top",
+    );
+    const constraint = createSpaceConstraint("gridfinity-1x1x2", 2, 3, 5);
+    const space = SpaceInstanceSchema.parse({
+      id: "space-share",
+      templateId: template.id,
+      name: "Shareable drawer",
+      count: 1,
+      constraints: { "gridfinity-1x1x2": constraint },
+    });
+    useStore.setState({
+      spaces: [space],
+      activeSpaceId: space.id,
+      templatesById: { [template.id]: template },
+      constraintsBySpace: { [template.id]: [constraint] },
+    });
+
+    const writeText = mock(async () => {});
+    // eslint-disable-next-line functional/immutable-data -- happy-dom does not provide navigator.clipboard by default
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    renderAppHeader();
+    const copyButton = screen.getByTestId(
+      "copy-share-link",
+    ) as HTMLButtonElement;
+    expect(copyButton.disabled).toBe(false);
+
+    fireEvent.click(copyButton);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("copy-share-status").textContent).toBe(
+        "Copied",
+      );
+    });
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedUrl = (
+      writeText.mock.calls[0] as unknown as readonly [string]
+    )[0];
+    const parsed = parseSketchFromUrl(copiedUrl);
+    expect(parsed?.activeSpaceId).toBe(space.id);
+    expect(parsed?.spaces.map((s) => s.name)).toEqual(["Shareable drawer"]);
+  });
+
+  it("reports Copy failed when clipboard write rejects", async () => {
+    const template = createSpaceTemplate(
+      "template-fail",
+      createDimensions3D(6, 6, 2),
+      "top",
+    );
+    const space = SpaceInstanceSchema.parse({
+      id: "space-fail",
+      templateId: template.id,
+      name: "Fail drawer",
+      count: 1,
+      constraints: {},
+    });
+    useStore.setState({
+      spaces: [space],
+      activeSpaceId: space.id,
+      templatesById: { [template.id]: template },
+      constraintsBySpace: {},
+    });
+
+    const writeText = mock(async () => {
+      throw new Error("Clipboard denied");
+    });
+    // eslint-disable-next-line functional/immutable-data -- happy-dom does not provide navigator.clipboard by default
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    renderAppHeader();
+    fireEvent.click(screen.getByTestId("copy-share-link"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("copy-share-status").textContent).toBe(
+        "Copy failed",
+      );
+    });
   });
 });

@@ -20,11 +20,14 @@ ToolMode
 applySolverEventInState
 applyStrategyInState
 buildAutoFillConstraints
+buildShareableUrl
 clearObstaclesInState
 clearSolverStateInState
+extractActiveSpaceSketch
 initialState
 isBinInstallationAllowed
 parseSketch
+parseSketchFromUrl
 removeConstraintFromState
 selectActiveSolverRun
 selectOptionsModeStrategies

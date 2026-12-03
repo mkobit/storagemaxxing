@@ -5,11 +5,15 @@ mock.module("idb-keyval", () => ({
   del: async () => {},
 }));
 
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { App } from "./App";
 import { ThemeProvider } from "./theme/ThemeProvider";
 import { useStore } from "@storagemaxxing/store/useStore";
 import { initialState } from "@storagemaxxing/store/StoreTypes";
+import { buildShareableUrl } from "@storagemaxxing/store/SketchSerialization";
+import { SpaceInstanceSchema } from "@storagemaxxing/assembly/SpaceInstance";
+import { createSpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
+import { createDimensions3D } from "@storagemaxxing/geometry/Dimensions3D";
 
 const renderApp = () => render(<App />, { wrapper: ThemeProvider });
 
@@ -17,6 +21,8 @@ describe("App", () => {
   beforeEach(() => {
     useStore.setState({ ...initialState, _hasHydrated: true });
     window.localStorage.clear();
+    // eslint-disable-next-line functional/immutable-data -- reset URL hash between tests
+    window.location.hash = "";
   });
 
   it("renders accessible tablist semantics with roving tabIndex", () => {
@@ -85,5 +91,38 @@ describe("App", () => {
     fireEvent.keyDown(layoutTab, { key: "End" });
     expect(document.activeElement).toBe(optionsTab);
     expect(optionsTab.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("restores a space from a shareable URL hash after hydration", async () => {
+    const template = createSpaceTemplate(
+      "template-url",
+      createDimensions3D(6, 6, 2),
+      "top",
+    );
+    const space = SpaceInstanceSchema.parse({
+      id: "space-url",
+      templateId: template.id,
+      name: "Shared from URL",
+      count: 1,
+      constraints: {},
+    });
+    const shareUrl = buildShareableUrl(window.location.href, {
+      spaces: [space],
+      activeSpaceId: space.id,
+      templatesById: { [template.id]: template },
+      constraintsBySpace: {},
+    });
+    expect(shareUrl).toBeTruthy();
+    // eslint-disable-next-line functional/immutable-data -- simulate opening a bookmarked share URL
+    window.location.hash = new URL(shareUrl ?? "").hash;
+
+    renderApp();
+
+    await waitFor(() => {
+      expect(useStore.getState().activeSpaceId).toBe(space.id);
+    });
+    expect(useStore.getState().spaces.map((s) => s.name)).toEqual([
+      "Shared from URL",
+    ]);
   });
 });

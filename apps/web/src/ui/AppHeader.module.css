@@ -54,6 +54,12 @@
   color: var(--color-status-danger);
 }
 
+.copyStatus {
+  align-self: center;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
 .confirmMessage {
   margin: 0;
   font-size: 0.9375rem;
