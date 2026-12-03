@@ -24,6 +24,7 @@ environment:
   variables:
     PATH: /home/agent/.local/share/mise/shims:/home/agent/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
     MISE_YES: "1"
+    BUN_CHROME_PATH: /opt/chrome-headless-shell-linux64/chrome-headless-shell
 
 setup:
   startup:
@@ -92,6 +93,7 @@ setup:
           libxfixes3 \
           libxkbcommon0 \
           libxrandr2 \
+          unzip \
           xfonts-cyrillic \
           xfonts-scalable \
           xvfb
@@ -113,3 +115,15 @@ setup:
         mise exec -- bd version
       user: "1000"
       description: "Install repository tools from mise.toml and mise.lock for agent"
+    - command: |
+        set -eu
+        version="158.0.8127.107"
+        archive=$(mktemp --suffix=.zip)
+        trap 'rm -f "$archive"' EXIT
+        curl -fsSL "https://storage.googleapis.com/chrome-for-testing-public/${version}/linux64/chrome-headless-shell-linux64.zip" -o "$archive"
+        rm -rf /opt/chrome-headless-shell-linux64
+        unzip -q "$archive" -d /opt
+        chmod -R a+rX /opt/chrome-headless-shell-linux64
+        ln -sf /opt/chrome-headless-shell-linux64/chrome-headless-shell /usr/local/bin/chromium
+        /usr/local/bin/chromium --version
+      description: "Install headless Chromium for Bun.WebView"
