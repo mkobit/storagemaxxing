@@ -2,7 +2,7 @@
 
 ## Overview
 
-Playwright Chromium end-to-end test suite verifying user journeys, 2D/wireframe canvas rendering, persistence, theme/typography tokens, and installation-constraint fixtures.
+`Bun.WebView` end-to-end test suite verifying user journeys, 2D/wireframe canvas rendering, persistence, theme/typography tokens, and installation-constraint fixtures.
 
 ## Interface
 
@@ -28,17 +28,17 @@ Playwright Chromium end-to-end test suite verifying user journeys, 2D/wireframe 
 
 ## Invariants
 
-- `apps/web/playwright.config.ts` partitions specs across `chromium` (`grepInvert: /@drill-fixture/`, `127.0.0.1:${PORT}`) and `chromium-e2e-fixtures` (`grep: /@drill-fixture/`, `127.0.0.1:${DRILL_PORT}`, `E2E_DRILL_FIXTURE: "true"`), allocating distinct ephemeral ports when `PORT` is unset.
-- Playwright runs with `fullyParallel: true`, `forbidOnly: !!process.env.CI`, `retries: CI ? 2 : 0`, `workers: CI ? 2 : undefined`, and `reuseExistingServer: false`.
+- `apps/web/bunfig.e2e.toml` configures `bun test` with `preload = []` and `timeout = 30000`.
+- `apps/web/e2e/webview-test.ts` lazily builds and serves static production bundles in-process on `127.0.0.1:0` via `web-server.ts` (`getDefaultBaseUrl()` and `getDrillFixtureBaseUrl()` with `E2E_DRILL_FIXTURE: "true"`), and closes all `Bun.WebView` instances and servers on process exit.
 - Specs are typechecked by `apps/web/tsconfig.json`, ESLint-ignored in `eslint.config.ts`, and excluded from root `bun test` (`bunfig.toml` sets `root = "packages"`).
 
 ## Side effects
 
-- Builds static production bundles into `apps/web/dist/e2e-default` and `apps/web/dist/e2e-drill`, spawns two `vite preview` servers on `127.0.0.1`, launches headless Chromium, and mutates DOM, canvas pixels, IndexedDB (`storagemaxxing-db`), and `localStorage` (`storagemaxxing-theme`).
-- Triggers browser downloads (`storagemaxxing-sketch.json`) and uploads, and writes test outputs under `apps/web/playwright-report/` and `apps/web/test-results/`.
+- Builds static production bundles into isolated temp directories via `web-server.ts`, serves them in-process via `Bun.serve` on `127.0.0.1:0`, launches headless Chromium via `Bun.WebView`, and mutates DOM, canvas pixels, IndexedDB (`storagemaxxing-db`), and `localStorage` (`storagemaxxing-theme`).
+- Triggers browser downloads (`storagemaxxing-sketch.json`) and uploads, and writes PNG baselines under `apps/web/e2e/visual.spec.ts-snapshots/` when `UPDATE_SNAPSHOTS=1` is set.
 
 ## Verification
 
 - Run: `bun run --filter @storagemaxxing/web test:e2e`
 - Run: `bun run sbx:test:e2e`
-- Update visual baselines (Linux): `bun run --filter @storagemaxxing/web test:e2e -- --update-snapshots=all visual.spec.ts`
+- Update visual baselines (Linux): `UPDATE_SNAPSHOTS=1 bun run --filter @storagemaxxing/web test:e2e -- visual.spec.ts`

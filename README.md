@@ -7,7 +7,7 @@ Storagemaxxing is a Bun workspace monorepo for planning, packing, and visualizin
 ## Subdirectories & system boundaries
 
 - `agent_docs`: [agent_docs/README.md](./agent_docs/README.md) - Agent operational rails, Beads workflow, multi-agent sandbox rules, product strategy, and Bun tooling patterns.
-- `apps`: [apps/README.md](./apps/README.md) - User-facing `@storagemaxxing/web` React/Vite application, Web Worker solver entrypoint, Playwright e2e configuration, and UI tooling scripts.
+- `apps`: [apps/README.md](./apps/README.md) - User-facing `@storagemaxxing/web` React/Vite application, Web Worker solver entrypoint, `Bun.WebView` e2e configuration, and UI tooling scripts.
 - `docker`: [docker/README.md](./docker/README.md) - Multi-stage Emscripten Docker build recipe compiling Google OR-Tools CP-SAT `v9.11` into single-threaded `ortools-sat.js` and `ortools-sat.wasm`.
 - `docs`: [docs/README.md](./docs/README.md) - Historical product and UX drafts, user journeys, Jules reference notes/ADRs, and evidence-backed research reports.
 - `packages`: [packages/README.md](./packages/README.md) - Workspace libraries for geometry primitives (`geometry`), bin catalogs (`catalog`), domain schemas and BOM calculations (`assembly`), 2D bin packing and CP-SAT WASM bindings (`packer`), and Zustand + IndexedDB state management (`store`).
