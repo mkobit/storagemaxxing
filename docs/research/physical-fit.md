@@ -182,6 +182,20 @@ The clearance result is expected current behavior and is not a defect.
 A later OpenSpec proposal should state the chosen access and exclusion semantics before implementation work starts.
 The host owns any follow-up Beads and integration decisions.
 
+## Front-access rule
+
+For `accessFace === "front"`, the target access model is **independent straight front extraction** with **demand-only depth sizing**:
+
+1. **Independent straight front extraction**: Every placed bin must be removable along a straight path toward `z = 0` without moving or intersecting another placed bin.
+   For any placed bin $i$ with effective footprint $[x_i, x_i + w_i) \times [z_i, z_i + l_i)$, no other placed bin $j \neq i$ may intersect the extraction corridor $[x_i, x_i + w_i) \times [0, z_i)$.
+   Two placed bins intersect along `x` when $x_i < x_j + w_j$ and $x_j < x_i + w_i$, and bin $j$ enters the corridor when $0 < z_j + l_j$ and $z_j < z_i$.
+   Under this rule, each `x`-span can hold at most one bin along `z` (a strict front row at `z = 0` satisfies this trivially).
+2. **Demand-only depth sizing (unused inventory invariance)**: Unrequested inventory in `availableBins`—bins with no entry in `constraints`, or with a `mode: "off"` (`hi: 0`) constraint—must not widen the front-access packing depth or change placements, counts, or validity.
+   Only height-eligible bins that are actively requested (`hard`, `soft`, or `auto` constraints) may contribute to front-access depth sizing.
+
+Current `packSpace` behavior (recorded in `packer.test.ts` and `physicalFitProbe.test.ts`) clamps `dims.l` to `min(space.l, getMaxBinDepth(eligibleBins))` across all height-eligible `availableBins` and does not exclude blocked extraction corridors.
+Production enforcement of these two rules is deferred to follow-up implementation work.
+
 ## Evidence limits
 
 These are small synthetic fixtures, not measurements from physical drawers or manufacturer tolerances.
