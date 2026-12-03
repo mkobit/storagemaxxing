@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { binId } from "./bin";
 import { OPENGRID_CATALOG } from "./opengrid";
 
 test("OPENGRID_CATALOG generates correct number of bins", () => {
@@ -49,4 +50,31 @@ test("openGrid 3 units and Gridfinity 2 units both span 84mm", () => {
     // 3 openGrid units (3 x 28mm) == 2 Gridfinity units (2 x 42mm) == 84mm
     expect(bin3x1x1.nominal.w).toBeCloseTo(84 / 25.4, 4);
   }
+});
+
+test("preserves all legacy opengrid-* bin and accessory IDs", () => {
+  const footprints = [
+    [1, 1],
+    [1, 2],
+    [2, 1],
+    [2, 2],
+    [1, 3],
+    [3, 1],
+    [2, 3],
+    [3, 2],
+    [3, 3],
+  ] as const;
+  const heights = [1, 2, 3, 4] as const;
+
+  const expectedIds = [
+    ...footprints.flatMap(([w, d]) =>
+      heights.map((h) => binId(`opengrid-${w}x${d}x${h}`)),
+    ),
+    binId("opengrid-hook-1x1"),
+    binId("opengrid-accessory-bin-2x2x1"),
+  ];
+
+  const actualIds = new Set(OPENGRID_CATALOG.map((entry) => entry.id));
+  expect(OPENGRID_CATALOG.length).toBe(38);
+  expect(actualIds).toEqual(new Set(expectedIds));
 });

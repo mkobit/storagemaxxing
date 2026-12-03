@@ -17,6 +17,10 @@ const HEIGHTS = [1, 2, 3, 4] as const;
 
 // PRD §5.6 / docs/jules/constraints.md §1.2: openGrid base unit is 28mm,
 // interoperable with Gridfinity's 42mm unit at a 3:2 ratio (84mm common multiple).
+// Provenance note (sm-09h1): these entries encode the internal 28mm divider-grid
+// model, not upstream openGrid-3D/openGrid-docs mounting boards (6.8mm/4mm) or
+// the PRD §5.7 75mm wall-panel system. Existing IDs are preserved for sketch
+// backward compatibility (see docs/research/catalog-evidence.md).
 const OPENGRID_BASE_MM = 28;
 
 // Compartments are formed by 3mm dividers slotted between connectors, so the
