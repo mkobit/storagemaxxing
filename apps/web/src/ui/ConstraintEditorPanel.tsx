@@ -8,6 +8,7 @@ import {
   SpaceConstraint,
   createSpaceConstraint,
 } from "@storagemaxxing/assembly/SpaceConstraint";
+import type { SpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
 import { binColorForIndex } from "./binColorPalette";
 import { isBinInstallationAllowed } from "@storagemaxxing/store/layoutSelectors";
 import { Button } from "./primitives/Button";
@@ -28,6 +29,92 @@ const getCatalogItemTitle = (
     : "requires drilling — not allowed for this space";
 };
 
+const SYSTEM_KEYWORDS = ["akromils", "schaller"] as const;
+
+const detectSpaceSystem = (
+  activeSpace: {
+    readonly system?: string;
+    readonly templateId: string;
+    readonly name: string;
+  },
+  constraints: readonly SpaceConstraint[],
+): string => {
+  if (activeSpace.system) return activeSpace.system;
+  if (constraints.length > 0) {
+    const binDef = findBinById(ALL_BINS, binId(constraints[0].binId));
+    if (binDef?.system) return binDef.system;
+  }
+  const lowerId = activeSpace.templateId.toLowerCase();
+  const lowerName = activeSpace.name.toLowerCase();
+  return (
+    SYSTEM_KEYWORDS.find(
+      (kw) => lowerId.includes(kw) || lowerName.includes(kw),
+    ) ?? "gridfinity"
+  );
+};
+
+const parseMaxWeightLbsInput = (rawValue: string): number | undefined => {
+  if (rawValue === "") return undefined;
+  const parsed = Number(rawValue);
+  return Number.isNaN(parsed) ? undefined : parsed;
+};
+
+const getTemplateSettings = (activeTemplate: SpaceTemplate | undefined) => {
+  const installationConstraints = activeTemplate?.installationConstraints ?? [];
+  const maxWeightConstraint = installationConstraints.find(
+    (c) => c.type === "maxWeightLbs",
+  );
+  return {
+    installationConstraints,
+    drillable: !installationConstraints.some((c) => c.type === "noDrill"),
+    railPresent: installationConstraints.some((c) => c.type === "railPresent"),
+    maxWeightLbsValue: maxWeightConstraint?.value,
+    obstacles: activeTemplate?.obstacles ?? [],
+  };
+};
+
+type CatalogItemRowProps = {
+  readonly item: BinSpec;
+  readonly testIdPrefix: string;
+  readonly isAdded: boolean;
+  readonly installationAllowed: boolean;
+  readonly onAdd: (id: string) => void;
+};
+
+const CatalogItemRow: React.FC<CatalogItemRowProps> = ({
+  item,
+  testIdPrefix,
+  isAdded,
+  installationAllowed,
+  onAdd,
+}) => {
+  const disabled = isAdded || !installationAllowed;
+  const title = getCatalogItemTitle(item, installationAllowed);
+  return (
+    <div
+      className={`${styles.catalogItem}${
+        installationAllowed ? "" : ` ${styles.catalogItemDisabled}`
+      }`}
+    >
+      <span title={title} className={styles.catalogItemName}>
+        {item.name}
+      </span>
+      <Button
+        variant={isAdded ? "ghost" : "secondary"}
+        size="sm"
+        onClick={() => onAdd(item.id)}
+        disabled={disabled}
+        title={title}
+        aria-label={isAdded ? `${item.name} added` : `Add ${item.name}`}
+        data-testid={`${testIdPrefix}-${item.id}`}
+        className={isAdded ? styles.addedButton : undefined}
+      >
+        {isAdded ? "Added" : "+ Add"}
+      </Button>
+    </div>
+  );
+};
+
 export const ConstraintEditorPanel: React.FC = () => {
   const activeSpace = useStore((state) =>
     state.spaces.find((s) => s.id === state.activeSpaceId),
@@ -43,6 +130,9 @@ export const ConstraintEditorPanel: React.FC = () => {
   const setSpaceDrillable = useStore((state) => state.setSpaceDrillable);
   const setSpaceRailPresent = useStore((state) => state.setSpaceRailPresent);
   const setSpaceMaxWeightLbs = useStore((state) => state.setSpaceMaxWeightLbs);
+  const clearObstaclesForSpace = useStore(
+    (state) => state.clearObstaclesForSpace,
+  );
 
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -61,36 +151,15 @@ export const ConstraintEditorPanel: React.FC = () => {
 
   const constraints = Object.values(activeSpace.constraints);
   const activeTemplate = templatesById[activeSpace.templateId];
-  const installationConstraints = activeTemplate?.installationConstraints ?? [];
-  const drillable = !installationConstraints.some((c) => c.type === "noDrill");
-  const railPresent = installationConstraints.some(
-    (c) => c.type === "railPresent",
-  );
-  const maxWeightConstraint = installationConstraints.find(
-    (c) => c.type === "maxWeightLbs",
-  );
-  const maxWeightLbsValue = maxWeightConstraint?.value;
+  const {
+    installationConstraints,
+    drillable,
+    railPresent,
+    maxWeightLbsValue,
+    obstacles,
+  } = getTemplateSettings(activeTemplate);
 
-  const detectedSystem = (() => {
-    if (activeSpace.system) return activeSpace.system;
-    if (constraints.length > 0) {
-      const binDef = findBinById(ALL_BINS, binId(constraints[0].binId));
-      if (binDef) return binDef.system;
-    }
-    if (
-      activeSpace.templateId.toLowerCase().includes("akromils") ||
-      activeSpace.name.toLowerCase().includes("akromils")
-    ) {
-      return "akromils";
-    }
-    if (
-      activeSpace.templateId.toLowerCase().includes("schaller") ||
-      activeSpace.name.toLowerCase().includes("schaller")
-    ) {
-      return "schaller";
-    }
-    return "gridfinity";
-  })();
+  const detectedSystem = detectSpaceSystem(activeSpace, constraints);
 
   const compatibleItems = ALL_BINS.filter(
     (item) => item.system === detectedSystem,
@@ -132,46 +201,14 @@ export const ConstraintEditorPanel: React.FC = () => {
   };
 
   const handleMaxWeightLbsChange = (rawValue: string) => {
-    const parsed = Number(rawValue);
     setSpaceMaxWeightLbs(
       activeSpace.templateId,
-      rawValue === "" || Number.isNaN(parsed) ? undefined : parsed,
+      parseMaxWeightLbsInput(rawValue),
     );
   };
 
-  const renderCatalogItem = (item: BinSpec, testIdPrefix: string) => {
-    const binSpecId = BinSpecIdSchema.parse(item.id);
-    const isAdded = activeSpace.constraints[binSpecId] !== undefined;
-    const installationAllowed = isBinInstallationAllowed(
-      item,
-      installationConstraints,
-    );
-    const disabled = isAdded || !installationAllowed;
-    const title = getCatalogItemTitle(item, installationAllowed);
-    return (
-      <div
-        key={item.id}
-        className={`${styles.catalogItem}${
-          installationAllowed ? "" : ` ${styles.catalogItemDisabled}`
-        }`}
-      >
-        <span title={title} className={styles.catalogItemName}>
-          {item.name}
-        </span>
-        <Button
-          variant={isAdded ? "ghost" : "secondary"}
-          size="sm"
-          onClick={() => handleAddBinConstraint(item.id)}
-          disabled={disabled}
-          title={title}
-          aria-label={isAdded ? `${item.name} added` : `Add ${item.name}`}
-          data-testid={`${testIdPrefix}-${item.id}`}
-          className={isAdded ? styles.addedButton : undefined}
-        >
-          {isAdded ? "Added" : "+ Add"}
-        </Button>
-      </div>
-    );
+  const handleClearObstacles = () => {
+    clearObstaclesForSpace(activeSpace.templateId);
   };
 
   const renderCatalogSection = (
@@ -182,7 +219,22 @@ export const ConstraintEditorPanel: React.FC = () => {
     items.length === 0 ? (
       <div className={styles.catalogEmpty}>{emptyMessage}</div>
     ) : (
-      items.map((item) => renderCatalogItem(item, testIdPrefix))
+      items.map((item) => {
+        const binSpecId = BinSpecIdSchema.parse(item.id);
+        return (
+          <CatalogItemRow
+            key={item.id}
+            item={item}
+            testIdPrefix={testIdPrefix}
+            isAdded={activeSpace.constraints[binSpecId] !== undefined}
+            installationAllowed={isBinInstallationAllowed(
+              item,
+              installationConstraints,
+            )}
+            onAdd={handleAddBinConstraint}
+          />
+        );
+      })
     );
 
   return (
@@ -223,6 +275,17 @@ export const ConstraintEditorPanel: React.FC = () => {
             onChange={(e) => handleMaxWeightLbsChange(e.target.value)}
           />
         </Field>
+
+        {obstacles.length > 0 && (
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={handleClearObstacles}
+            data-testid="clear-obstacles"
+          >
+            Clear obstacles
+          </Button>
+        )}
       </div>
 
       <hr className={styles.divider} />

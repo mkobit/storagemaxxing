@@ -20,6 +20,7 @@ ToolMode
 applySolverEventInState
 applyStrategyInState
 buildAutoFillConstraints
+clearObstaclesInState
 clearSolverStateInState
 initialState
 isBinInstallationAllowed

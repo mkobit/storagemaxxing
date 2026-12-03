@@ -19,6 +19,7 @@ import {
   createPackingMetrics,
   createPackingResult,
 } from "@storagemaxxing/assembly/PackingResult";
+import { ObstacleSchema } from "@storagemaxxing/assembly/BaseTypes";
 
 const templateOneId = SpaceTemplateIdSchema.parse("template-1");
 const templateTwoId = SpaceTemplateIdSchema.parse("template-2");
@@ -139,5 +140,54 @@ describe("useStore space editing, count, and removal", () => {
     expect(
       useStore.getState().templatesById[templateOneId]?.backClearance,
     ).toBeUndefined();
+  });
+
+  it("clearObstaclesForSpace removes all obstacles and invalidates solverResultsBySpace for that template", () => {
+    const obstacle = ObstacleSchema.parse({
+      x: 1,
+      y: 0,
+      z: 1,
+      w: 2,
+      l: 2,
+      h: 1,
+      label: "Pipe",
+      permanent: false,
+    });
+    useStore.setState((state) => ({
+      templatesById: {
+        ...state.templatesById,
+        [templateOneId]: {
+          ...templateOne,
+          obstacles: [obstacle],
+        },
+      },
+    }));
+
+    useStore.getState().clearObstaclesForSpace(templateOneId);
+
+    expect(
+      useStore.getState().templatesById[templateOneId]?.obstacles,
+    ).toBeUndefined();
+    expect(
+      useStore.getState().solverResultsBySpace[spaceOneId],
+    ).toBeUndefined();
+    expect(useStore.getState().solverResultsBySpace[spaceTwoId]).toBe(
+      dummyResult,
+    );
+    expect(useStore.getState().spaces.map((s) => s.id)).toEqual([
+      spaceOneId,
+      spaceTwoId,
+    ]);
+  });
+
+  it("clearObstaclesForSpace is a no-op when template has no obstacles", () => {
+    useStore.getState().clearObstaclesForSpace(templateOneId);
+
+    expect(
+      useStore.getState().templatesById[templateOneId]?.obstacles,
+    ).toBeUndefined();
+    expect(useStore.getState().solverResultsBySpace[spaceOneId]).toBe(
+      dummyResult,
+    );
   });
 });

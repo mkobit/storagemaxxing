@@ -218,3 +218,21 @@ export const setTemplateBackClearanceInState = (
     },
   };
 };
+
+export const clearObstaclesInState = (
+  state: AppState,
+  templateId: SpaceTemplateId,
+): Pick<AppState, "templatesById"> => {
+  const template = state.templatesById[templateId];
+  if (template === undefined || !template.obstacles?.length) {
+    return { templatesById: state.templatesById };
+  }
+
+  const { obstacles: _, ...rest } = template;
+  return {
+    templatesById: {
+      ...state.templatesById,
+      [templateId]: rest,
+    },
+  };
+};

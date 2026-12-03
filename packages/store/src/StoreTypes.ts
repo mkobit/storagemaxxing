@@ -71,6 +71,7 @@ type AppActions = {
     templateId: SpaceTemplateId,
     backClearance: number | undefined,
   ) => void;
+  readonly clearObstaclesForSpace: (templateId: SpaceTemplateId) => void;
   readonly applySpaceStrategy: (
     spaceId: SpaceInstanceId,
     system: ComparableStorageSystem,
