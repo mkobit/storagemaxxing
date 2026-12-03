@@ -3,15 +3,27 @@ import {
   createPackingMetrics,
   createPackingResult,
 } from "@storagemaxxing/assembly/PackingResult";
+import { createPlacedBin } from "@storagemaxxing/assembly/PlacedBin";
+import { createPoint3D } from "@storagemaxxing/geometry/Point3D";
 import type { LayoutResolution } from "@storagemaxxing/store/layoutSelectors";
 import { StrategyCard } from "./StrategyCard";
 
 const resolvedFixture: LayoutResolution = {
   kind: "resolved",
   result: createPackingResult(
-    [],
+    [
+      createPlacedBin("gridfinity-2x2x2", createPoint3D(0, 0, 0)),
+      createPlacedBin("gridfinity-2x2x2", createPoint3D(3.31, 0, 0)),
+      createPlacedBin("gridfinity-1x2x2", createPoint3D(6.62, 0, 0)),
+      createPlacedBin("gridfinity-1x2x2", createPoint3D(8.27, 0, 0)),
+      createPlacedBin("gridfinity-hook-1x1", createPoint3D(0, 0, 3.31)),
+    ],
     createPackingMetrics(
-      { "gridfinity-2x2": 6, "gridfinity-1x2": 3 },
+      {
+        "gridfinity-2x2x2": 2,
+        "gridfinity-1x2x2": 2,
+        "gridfinity-hook-1x1": 1,
+      },
       0.82,
       [],
     ),

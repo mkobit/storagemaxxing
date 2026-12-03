@@ -71,7 +71,14 @@ import { createSpaceConstraint } from "@storagemaxxing/assembly/SpaceConstraint"
 import { SpaceInstanceSchema } from "@storagemaxxing/assembly/SpaceInstance";
 import { createSpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
 import { createDimensions3D } from "@storagemaxxing/geometry/Dimensions3D";
-import { BinSpecIdSchema } from "@storagemaxxing/assembly/BaseTypes";
+import {
+  BinSpecIdSchema,
+  ObstacleSchema,
+} from "@storagemaxxing/assembly/BaseTypes";
+import {
+  createPackingMetrics,
+  createPackingResult,
+} from "@storagemaxxing/assembly/PackingResult";
 import { SpaceInstanceIdSchema } from "@storagemaxxing/assembly/SpaceInstance";
 import { SpaceTemplateIdSchema } from "@storagemaxxing/assembly/SpaceTemplate";
 
@@ -454,6 +461,73 @@ describe("ConstraintEditorPanel", () => {
           (c) => c.type === "maxWeightLbs",
         ),
       ).toBe(false);
+    });
+  });
+
+  describe("clear obstacles action", () => {
+    it("hides Clear obstacles when the active space has no obstacles", () => {
+      render(<ConstraintEditorPanel />);
+      expect(
+        screen.queryByRole("button", { name: "Clear obstacles" }),
+      ).toBeNull();
+    });
+
+    it("removes all obstacles, preserves the space, and invalidates solver results when clicked", () => {
+      const dummyResult = createPackingResult(
+        [],
+        createPackingMetrics({}, 0, []),
+        "valid",
+      );
+      const obstacleOne = ObstacleSchema.parse({
+        x: 0,
+        y: 0,
+        z: 0,
+        w: 2,
+        l: 2,
+        h: 1,
+        label: "Pipe",
+        permanent: false,
+      });
+      const obstacleTwo = ObstacleSchema.parse({
+        x: 3,
+        y: 0,
+        z: 3,
+        w: 1,
+        l: 1,
+        h: 1,
+        label: "Bracket",
+        permanent: true,
+      });
+
+      useStore.setState({
+        templatesById: {
+          [templateId]: {
+            ...createSpaceTemplate(
+              templateId,
+              createDimensions3D(6, 6, 2),
+              "top",
+            ),
+            obstacles: [obstacleOne, obstacleTwo],
+          },
+        },
+        solverResultsBySpace: {
+          [spaceId]: dummyResult,
+        },
+      });
+
+      render(<ConstraintEditorPanel />);
+      const clearButton = screen.getByRole("button", {
+        name: "Clear obstacles",
+      });
+      fireEvent.click(clearButton);
+
+      const updatedTemplate = useStore.getState().templatesById[templateId];
+      expect(updatedTemplate?.obstacles).toBeUndefined();
+      expect(useStore.getState().spaces.map((s) => s.id)).toEqual([spaceId]);
+      expect(useStore.getState().solverResultsBySpace[spaceId]).toBeUndefined();
+      expect(
+        screen.queryByRole("button", { name: "Clear obstacles" }),
+      ).toBeNull();
     });
   });
 });

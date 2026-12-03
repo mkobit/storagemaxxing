@@ -10,6 +10,7 @@ import {
   setTemplateMaxWeightLbsInState,
   updateSpaceInState,
   setTemplateBackClearanceInState,
+  clearObstaclesInState,
   applyStrategyInState,
 } from "./StoreHelpers";
 import {
@@ -150,6 +151,18 @@ export const useStore = create<StoreState>()(
           const changed =
             state.templatesById[templateId]?.backClearance !==
             next.templatesById[templateId]?.backClearance;
+          return {
+            ...next,
+            solverResultsBySpace: changed
+              ? invalidateSolverResultsForTemplate(state, templateId)
+              : state.solverResultsBySpace,
+          };
+        }),
+      clearObstaclesForSpace: (templateId) =>
+        set((state) => {
+          const next = clearObstaclesInState(state, templateId);
+          const changed =
+            next.templatesById[templateId] !== state.templatesById[templateId];
           return {
             ...next,
             solverResultsBySpace: changed

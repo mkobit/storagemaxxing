@@ -43,6 +43,59 @@ describe("SketchSerialization", () => {
     expect(sketch.constraintsBySpace).toEqual(state.constraintsBySpace);
   });
 
+  test("round-trips a sketch with legacy opengrid-* bin IDs", () => {
+    const opengridBinConstraint = createSpaceConstraint(
+      "opengrid-2x2x1",
+      1,
+      2,
+      4,
+    );
+    const opengridHookConstraint = createSpaceConstraint(
+      "opengrid-hook-1x1",
+      0,
+      1,
+      2,
+    );
+    const opengridAccessoryConstraint = createSpaceConstraint(
+      "opengrid-accessory-bin-2x2x1",
+      0,
+      1,
+      1,
+    );
+
+    const opengridSpace = SpaceInstanceSchema.parse({
+      id: "space-opengrid",
+      templateId: template.id,
+      name: "openGrid legacy test space",
+      count: 1,
+      constraints: {
+        "opengrid-2x2x1": opengridBinConstraint,
+        "opengrid-hook-1x1": opengridHookConstraint,
+        "opengrid-accessory-bin-2x2x1": opengridAccessoryConstraint,
+      },
+    });
+
+    const opengridState: AppState = {
+      ...initialState,
+      spaces: [opengridSpace],
+      activeSpaceId: opengridSpace.id,
+      templatesById: { [template.id]: template },
+      constraintsBySpace: {
+        [template.id]: [
+          opengridBinConstraint,
+          opengridHookConstraint,
+          opengridAccessoryConstraint,
+        ],
+      },
+    };
+
+    const json = serializeSketch(opengridState);
+    const sketch = parseSketch(json);
+
+    expect(sketch.spaces).toEqual(opengridState.spaces);
+    expect(sketch.constraintsBySpace).toEqual(opengridState.constraintsBySpace);
+  });
+
   test("rejects malformed sketch JSON", () => {
     expect(() => parseSketch(JSON.stringify({ nonsense: true }))).toThrow();
   });

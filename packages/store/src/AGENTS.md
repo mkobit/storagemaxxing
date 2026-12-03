@@ -21,6 +21,7 @@ applySolverEventInState
 applyStrategyInState
 buildAutoFillConstraints
 buildShareableUrl
+clearObstaclesInState
 clearSolverStateInState
 extractActiveSpaceSketch
 initialState

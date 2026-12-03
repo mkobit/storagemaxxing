@@ -134,3 +134,49 @@ These proposals do not change the canonical specs or current API.
 Keep each approved metric objective and explain its scope.
 Preserve the no-ranking rule in all later work.
 Do not combine occupancy, container count, price, or purchase needs into a score or recommendation.
+
+## Occupancy and SKU comparison decisions (sm-kzxd)
+
+This section resolves the occupancy tolerance and SKU semantics for Options Mode before any ranking or presentation code changes.
+Container counts (`Bins`) and accessory counts (`Accessories`) are already separated in [`toCardMetrics`](../../apps/web/src/ui/options/toCardMetrics.ts) and [`StrategyCard`](../../apps/web/src/ui/options/StrategyCard.tsx).
+
+### Effective footprint occupancy
+
+**Definition:** Effective footprint occupancy (`utilizationPct`) is the percentage of accessible space footprint (`dims.w × dims.l`) reserved by placed items' effective footprints (`(actual.w + tolerance.w) × (actual.l + tolerance.l)`).
+
+- **Why tolerance is included:** Clearance tolerance reserves physical space for insertion, removal, and manufacturing variance. Outer dimensions (`actual` or `nominal`) exclude clearance and understate space consumption; interior container volume is excluded because `BinSpec` has no interior dimensions or capacity field.
+- **Access orientation scope:** Top-access spaces use the full template footprint (`w × l`). Front-access spaces cap `dims.l` at `min(space.l, maxBinDepth)` via `getEffectiveSpaceDimensions`, so occupancy measures the accessible front-row footprint rather than full shelf depth.
+- **Accessories:** Placed items with `kind: "accessory"` (hooks, baseplates) occupy the packing plane and count toward effective footprint occupancy.
+- **Presentation and highlighting:** Label the metric as occupancy (or effective occupancy) with a brief note that clearance tolerance is included and interior volume is not measured. Highlight the maximum value (`isBestUtilization`, ties allowed) only when `utilizationPct > 0`; do not highlight `0%` when no system places an item.
+
+**Examples:**
+
+| Case               | Space dims          | Placed items (actual + tolerance) | Effective area / Space area | Displayed occupancy      |
+| ------------------ | ------------------- | --------------------------------- | --------------------------- | ------------------------ |
+| Tolerant bin       | 4 × 4 top drawer    | 1 × (2×2 + 0.5×0.5 tolerance)     | 6.25 / 16                   | 39% (not 25% outer)      |
+| Front-access shelf | 12 × 14 front shelf | 3 × (4×4 + 0×0 tolerance)         | 48 / (12 × 4) = 48 / 48     | 100% front-row (not 34%) |
+| Empty / unfitted   | 4 × 4 top drawer    | None                              | 0 / 16                      | 0% (not highlighted)     |
+
+### SKU count and highlighting
+
+**Definition:** `skuCount` is the number of distinct purchasable item types placed in the layout (`count > 0`), keyed by `(vendor, sku)` from catalog metadata, with a fallback to `binId` when a placed ID is absent from the catalog lookup.
+
+- **Identity key:** All 131 built-in catalog items have unique `sku` and `(vendor, sku)` values, so `binId` and `(vendor, sku)` yield the same count on built-in data today. Keying by `(vendor, sku)` prevents double-counting when custom or imported catalogs map multiple `binId` entries to the same vendor SKU, and avoids collisions if two vendors reuse a SKU string.
+- **Item kind scope:** `skuCount` includes both placed containers (`kind: "bin"`) and placed accessories (`kind: "accessory"`), because both appear as BOM lines that must be ordered and managed.
+- **Highlighting policy:** Omit best-value highlighting on `SKUs` (`isBestSkuCount` removed) and render `SKUs` as a neutral informational metric. The current `Math.max` highlight in [`OptionsPanel`](../../apps/web/src/ui/options/OptionsPanel.tsx) rewards more distinct SKUs without a stated user benefit and conflicts with ordering simplicity, while highlighting `Math.min` would bias toward single-SKU uniform layouts over practical multi-size mixes.
+
+**Examples:**
+
+| Placed counts                                                              | Catalog metadata                          | `Bins` | `Accessories` | `SKUs` | Highlighted as best? |
+| -------------------------------------------------------------------------- | ----------------------------------------- | ------ | ------------- | ------ | -------------------- |
+| `gridfinity-1x1x2: 3`, `gridfinity-hook-1x1: 2`, `gridfinity-label-2x1: 0` | 1 bin, 1 accessory, 1 zero-count          | 3      | 2             | 2      | No (neutral)         |
+| `custom-a: 2`, `custom-b: 1`                                               | Both `vendor: "Acme", sku: "A-1"` (`bin`) | 3      | 0             | 1      | No (neutral)         |
+| `{}`                                                                       | None                                      | 0      | 0             | 0      | No (neutral)         |
+
+### Scoped follow-up implementation tasks
+
+Implementation is scoped separately from this semantic decision:
+
+1. **Occupancy label and zero-tie highlight guard:** Update `StrategyCard.tsx` and `OptionsPanel.tsx` (with unit tests and Storybook stories) to clarify effective occupancy labeling/tolerance disclosure and require `> 0` before highlighting `isBestUtilization` or `isBestBinCount`.
+2. **Deduplicate `skuCount` by `(vendor, sku)`:** Update `toCardMetrics.ts` and `toCardMetrics.test.ts` to key positive placed entries by `(vendor, sku)` when `findBinById` resolves a `BinSpec`, falling back to `binId` for unknown IDs.
+3. **Remove `isBestSkuCount` highlight:** Remove `bestSkuCount` and `isBestSkuCount` from `OptionsPanel.tsx`, `StrategyCard.tsx`, stories, tests, and `apps/web/src/ui/options/README.md`, keeping `SKUs` neutral.
