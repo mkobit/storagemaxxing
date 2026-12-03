@@ -1,4 +1,10 @@
-import React, { useRef, useEffect, useMemo, useState } from "react";
+import React, {
+  useRef,
+  useEffect,
+  useMemo,
+  useState,
+  useCallback,
+} from "react";
 import { useStore } from "@storagemaxxing/store/useStore";
 import type { AppState } from "@storagemaxxing/store/StoreTypes";
 import {
@@ -37,11 +43,30 @@ import { Panel } from "./primitives/Panel";
 import styles from "./LayoutCanvas.module.css";
 
 const VIEWPORT_MARGIN_PX = 20;
+const DEFAULT_CANVAS_WIDTH = 800;
+const DEFAULT_CANVAS_HEIGHT = 600;
+const MIN_ZOOM = 0.25;
+const MAX_ZOOM = 4;
+
+const clampZoom = (zoom: number): number =>
+  Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, zoom));
 
 export type LayoutTransform = {
   readonly fit: ViewportFit;
   readonly bounds: Rect2D;
 };
+
+export type InspectedBin = {
+  readonly binId: string;
+  readonly placedIndex: number;
+  readonly name: string;
+  readonly sku: string;
+  readonly footprintLabel: string;
+  readonly count: number;
+};
+
+const formatInches = (value: number): string =>
+  String(Number(value.toFixed(2)));
 
 const lookupBin = (id: string): BinSpec | undefined =>
   findBinById(ALL_BINS, binId(id));
@@ -136,17 +161,81 @@ const drawAccessoryHatch = (
   ctx.restore();
 };
 
+const compute2DLayoutTransform = (params: {
+  readonly template: SpaceTemplate | null;
+  readonly result: PackingResult;
+  readonly viewport: Dimensions2D;
+  readonly zoomLevel: number;
+  readonly panOffset: { readonly x: number; readonly y: number };
+}): LayoutTransform => {
+  const { template, result, viewport, zoomLevel, panOffset } = params;
+  const bounds = computeLayoutBounds(template, result.placedBins, lookupBin);
+  const baseFit = computeViewportFit(bounds, viewport, VIEWPORT_MARGIN_PX);
+  const effectiveScale = baseFit.scale * zoomLevel;
+  const fit: ViewportFit = {
+    scale: effectiveScale,
+    offsetX:
+      (viewport.w - bounds.dimensions.w * effectiveScale) / 2 + panOffset.x,
+    offsetY:
+      (viewport.l - bounds.dimensions.l * effectiveScale) / 2 + panOffset.y,
+  };
+  return { fit, bounds };
+};
+
+export const hitTestPlacedBin = (
+  canvasX: number,
+  canvasY: number,
+  result: PackingResult,
+  transform: LayoutTransform,
+): InspectedBin | null => {
+  const { fit, bounds } = transform;
+  const match = [...result.placedBins.entries()]
+    .reverse()
+    .find(([, placed]) => {
+      const spec = lookupBin(placed.binId);
+      if (!spec) return false;
+      const x = (placed.origin[0] - bounds.origin[0]) * fit.scale + fit.offsetX;
+      const y = (placed.origin[2] - bounds.origin[1]) * fit.scale + fit.offsetY;
+      const w = spec.nominal.w * fit.scale;
+      const l = spec.nominal.l * fit.scale;
+      return (
+        canvasX >= x && canvasX <= x + w && canvasY >= y && canvasY <= y + l
+      );
+    });
+  if (!match) return null;
+  const [placedIndex, placed] = match;
+  const spec = lookupBin(placed.binId);
+  if (!spec) return null;
+  const count =
+    result.metrics.placedCounts[placed.binId] ??
+    result.placedBins.filter((b) => b.binId === placed.binId).length;
+  return {
+    binId: placed.binId,
+    placedIndex,
+    name: spec.name,
+    sku: spec.sku,
+    footprintLabel: `${formatInches(spec.nominal.w)} × ${formatInches(spec.nominal.l)} in`,
+    count,
+  };
+};
+
 const drawPackedLayout = (
   ctx: CanvasRenderingContext2D,
   packingResult: PackingResult,
   constraints: readonly SpaceConstraint[],
-  transform: LayoutTransform,
+  options: {
+    readonly transform: LayoutTransform;
+    readonly highlightedIndex?: number | null;
+  },
 ) => {
+  const { transform, highlightedIndex = null } = options;
   const { fit, bounds } = transform;
   const fallbackFill = resolveCanvasToken("--color-canvas-fallback-fill");
   const outline = resolveCanvasToken("--color-canvas-outline");
   const gridColor = resolveCanvasToken("--color-canvas-grid");
-  packingResult.placedBins.forEach((placed) => {
+  const highlightStroke =
+    resolveCanvasToken("--color-brand-primary") || outline;
+  packingResult.placedBins.forEach((placed, index) => {
     const spec = lookupBin(placed.binId);
     if (!spec) return;
     const constraint = constraints.find((c) => c.binId === placed.binId);
@@ -168,6 +257,15 @@ const drawPackedLayout = (
     ctx.strokeRect(x, y, w, l);
     if (isAccessory) {
       ctx.setLineDash([]);
+    }
+    if (index === highlightedIndex) {
+      ctx.save();
+      /* eslint-disable functional/immutable-data -- Canvas 2D API requires imperative property assignment */
+      ctx.strokeStyle = highlightStroke;
+      ctx.lineWidth = 2.5;
+      /* eslint-enable functional/immutable-data -- re-enable after the imperative Canvas 2D block above */
+      ctx.strokeRect(x, y, w, l);
+      ctx.restore();
     }
   });
 };
@@ -213,6 +311,204 @@ const validityDotClassName: Readonly<
   invalid: styles.dotInvalid,
 };
 
+type CanvasSize = { readonly width: number; readonly height: number };
+type PanOffset = { readonly x: number; readonly y: number };
+
+const getCanvasLocalCoords = (
+  e: React.MouseEvent<HTMLCanvasElement>,
+  canvasSize: CanvasSize,
+): PanOffset => {
+  const rect = e.currentTarget.getBoundingClientRect();
+  if (rect.width > 0 && rect.height > 0) {
+    return {
+      x: ((e.clientX - rect.left) / rect.width) * canvasSize.width,
+      y: ((e.clientY - rect.top) / rect.height) * canvasSize.height,
+    };
+  }
+  return { x: e.clientX, y: e.clientY };
+};
+
+const resolveWheelCursor = (
+  event: WheelEvent,
+  rect: DOMRect,
+  fallbackSize: CanvasSize,
+): {
+  readonly cursorX: number;
+  readonly cursorY: number;
+  readonly width: number;
+  readonly height: number;
+} => {
+  const width = rect.width > 0 ? rect.width : fallbackSize.width;
+  const height = rect.height > 0 ? rect.height : fallbackSize.height;
+  const hasRect = rect.width > 0 && rect.height > 0;
+  return {
+    width,
+    height,
+    cursorX:
+      hasRect && Number.isFinite(event.clientX)
+        ? event.clientX - rect.left
+        : width / 2,
+    cursorY:
+      hasRect && Number.isFinite(event.clientY)
+        ? event.clientY - rect.top
+        : height / 2,
+  };
+};
+
+const computeWheelViewportUpdate = (params: {
+  readonly event: WheelEvent;
+  readonly canvas: HTMLCanvasElement;
+  readonly canvasSize: CanvasSize;
+  readonly zoomLevel: number;
+  readonly panOffset: PanOffset;
+}): { readonly zoom: number; readonly pan: PanOffset } | null => {
+  const { event, canvas, canvasSize, zoomLevel, panOffset } = params;
+  if (event.deltaY === 0) return null;
+  const { cursorX, cursorY, width, height } = resolveWheelCursor(
+    event,
+    canvas.getBoundingClientRect(),
+    canvasSize,
+  );
+  const clampedDelta = Math.max(-200, Math.min(200, event.deltaY));
+  const nextZoom = clampZoom(zoomLevel * Math.exp(-clampedDelta * 0.002));
+  if (nextZoom === zoomLevel) return null;
+  const ratio = nextZoom / zoomLevel;
+  const centerX = width / 2;
+  const centerY = height / 2;
+  return {
+    zoom: nextZoom,
+    pan: {
+      x: cursorX - centerX - (cursorX - centerX - panOffset.x) * ratio,
+      y: cursorY - centerY - (cursorY - centerY - panOffset.y) * ratio,
+    },
+  };
+};
+
+const getCursorClass = (
+  mode: AppState["mode"],
+  isDragging: boolean,
+  isHoveringBin: boolean,
+): string => {
+  if (mode === "pan") {
+    return isDragging ? styles.cursorGrabbing : styles.cursorGrab;
+  }
+  return isHoveringBin ? styles.cursorPointer : styles.cursorDefault;
+};
+
+const paintResolvedCanvas = (params: {
+  readonly canvas: HTMLCanvasElement;
+  readonly canvasSize: CanvasSize;
+  readonly devicePixelRatio: number;
+  readonly result: PackingResult;
+  readonly template: SpaceTemplate | null;
+  readonly constraints: readonly SpaceConstraint[];
+  readonly wireframeEnabled: boolean;
+  readonly zoomLevel: number;
+  readonly panOffset: PanOffset;
+  readonly layoutTransform: LayoutTransform;
+  readonly highlightedIndex: number | null;
+}) => {
+  const {
+    canvas,
+    canvasSize,
+    devicePixelRatio,
+    result,
+    template,
+    constraints,
+    wireframeEnabled,
+    zoomLevel,
+    panOffset,
+    layoutTransform,
+    highlightedIndex,
+  } = params;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+
+  if (typeof ctx.setTransform === "function") {
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(devicePixelRatio, 0, 0, devicePixelRatio, 0, 0);
+  } else {
+    ctx.clearRect(0, 0, canvasSize.width, canvasSize.height);
+  }
+
+  if (wireframeEnabled) {
+    const viewport = createDimensions2D(canvasSize.width, canvasSize.height);
+    const scene = buildWireframeScene(result, template, constraints, lookupBin);
+    const baseFit = computeViewportFit(
+      scene.boundingBox,
+      viewport,
+      VIEWPORT_MARGIN_PX,
+    );
+    const effectiveScale = baseFit.scale * zoomLevel;
+    const fit: ViewportFit = {
+      scale: effectiveScale,
+      offsetX:
+        (canvasSize.width - scene.boundingBox.dimensions.w * effectiveScale) /
+          2 +
+        panOffset.x,
+      offsetY:
+        (canvasSize.height - scene.boundingBox.dimensions.l * effectiveScale) /
+          2 +
+        panOffset.y,
+    };
+    paintWireframe(ctx, scene, fit);
+    return;
+  }
+
+  if (template) drawSpaceBounds(ctx, template, layoutTransform);
+  drawPackedLayout(ctx, result, constraints, {
+    transform: layoutTransform,
+    highlightedIndex,
+  });
+};
+
+const BinInspectorCard: React.FC<{
+  readonly bin: InspectedBin;
+  readonly isPinned: boolean;
+  readonly onClose: () => void;
+}> = ({ bin, isPinned, onClose }) => (
+  <div
+    data-testid="bin-inspector"
+    role="status"
+    aria-live="polite"
+    className={styles.binInspector}
+  >
+    <div className={styles.binInspectorHeader}>
+      <span
+        data-testid="bin-inspector-name"
+        className={styles.binInspectorName}
+      >
+        {bin.name}
+      </span>
+      {isPinned && (
+        <button
+          type="button"
+          className={styles.binInspectorClose}
+          aria-label="Close bin details"
+          onClick={onClose}
+        >
+          ×
+        </button>
+      )}
+    </div>
+    <dl className={styles.binInspectorMeta}>
+      <div className={styles.binInspectorRow}>
+        <dt>SKU</dt>
+        <dd data-testid="bin-inspector-sku">{bin.sku}</dd>
+      </div>
+      <div className={styles.binInspectorRow}>
+        <dt>Footprint</dt>
+        <dd data-testid="bin-inspector-footprint">{bin.footprintLabel}</dd>
+      </div>
+      <div className={styles.binInspectorRow}>
+        <dt>Count</dt>
+        <dd data-testid="bin-inspector-count">{bin.count}</dd>
+      </div>
+    </dl>
+  </div>
+);
+
 type ResolvedCanvasProps = {
   readonly result: PackingResult;
   readonly unresolvedBinIds: readonly string[];
@@ -220,12 +516,77 @@ type ResolvedCanvasProps = {
   readonly constraints: readonly SpaceConstraint[];
   readonly wireframeEnabled: boolean;
   readonly zoomLevel: number;
-  readonly panOffset: { readonly x: number; readonly y: number };
-  readonly onPanChange: (offset: {
-    readonly x: number;
-    readonly y: number;
-  }) => void;
+  readonly panOffset: PanOffset;
+  readonly onPanChange: (offset: PanOffset) => void;
+  readonly onViewportChange: (zoom: number, pan: PanOffset) => void;
 };
+
+const useCanvasViewportMetrics = (
+  wrapperRef: React.RefObject<HTMLDivElement | null>,
+): { readonly canvasSize: CanvasSize; readonly devicePixelRatio: number } => {
+  const [canvasSize, setCanvasSize] = useState<CanvasSize>({
+    width: DEFAULT_CANVAS_WIDTH,
+    height: DEFAULT_CANVAS_HEIGHT,
+  });
+  const [devicePixelRatio, setDevicePixelRatio] = useState<number>(() =>
+    typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1,
+  );
+
+  useEffect(() => {
+    const wrapper = wrapperRef.current;
+    if (!wrapper) return;
+
+    const syncMetrics = (width: number, height: number) => {
+      const nextWidth = Math.round(width);
+      const nextHeight = Math.round(height);
+      if (nextWidth > 0 && nextHeight > 0) {
+        setCanvasSize((prev) =>
+          prev.width === nextWidth && prev.height === nextHeight
+            ? prev
+            : { width: nextWidth, height: nextHeight },
+        );
+      }
+      const nextDpr = window.devicePixelRatio || 1;
+      setDevicePixelRatio((prev) => (prev === nextDpr ? prev : nextDpr));
+    };
+
+    const observer =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver((entries) => {
+            const entry = entries[0];
+            if (entry) {
+              syncMetrics(entry.contentRect.width, entry.contentRect.height);
+            }
+          })
+        : null;
+    observer?.observe(wrapper);
+
+    const handleWindowResize = () => {
+      const rect = wrapper.getBoundingClientRect();
+      syncMetrics(rect.width, rect.height);
+    };
+    window.addEventListener("resize", handleWindowResize);
+
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener("resize", handleWindowResize);
+    };
+  }, [wrapperRef]);
+
+  return { canvasSize, devicePixelRatio };
+};
+
+type InspectedEntry = {
+  readonly result: PackingResult;
+  readonly bin: InspectedBin;
+} | null;
+
+const resolveEntryForResult = (
+  entry: InspectedEntry,
+  result: PackingResult,
+  canInspect: boolean,
+): InspectedBin | null =>
+  canInspect && entry?.result === result ? entry.bin : null;
 
 const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   result,
@@ -236,32 +597,77 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   zoomLevel,
   panOffset,
   onPanChange,
+  onViewportChange,
 }) => {
+  const wrapperRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { resolvedTheme } = useTheme();
   const mode = useStore((state) => state.mode);
+  const { canvasSize, devicePixelRatio } = useCanvasViewportMetrics(wrapperRef);
   const [isDragging, setIsDragging] = useState(false);
-  const [dragStart, setDragStart] = useState<{
-    readonly x: number;
-    readonly y: number;
-  } | null>(null);
+  const [dragStart, setDragStart] = useState<PanOffset | null>(null);
+  const [hoveredEntry, setHoveredEntry] = useState<InspectedEntry>(null);
+  const [selectedEntry, setSelectedEntry] = useState<InspectedEntry>(null);
+
+  const canInspect = mode === "select" && !wireframeEnabled;
+  const hoveredBin = resolveEntryForResult(hoveredEntry, result, canInspect);
+  const selectedBin = resolveEntryForResult(selectedEntry, result, canInspect);
+  const activeInspectedBin = hoveredBin ?? selectedBin;
+
+  const layoutTransform = useMemo(
+    () =>
+      compute2DLayoutTransform({
+        template,
+        result,
+        viewport: createDimensions2D(canvasSize.width, canvasSize.height),
+        zoomLevel,
+        panOffset,
+      }),
+    [template, result, canvasSize, zoomLevel, panOffset],
+  );
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const handleWheel = (event: WheelEvent) => {
+      const update = computeWheelViewportUpdate({
+        event,
+        canvas,
+        canvasSize,
+        zoomLevel,
+        panOffset,
+      });
+      event.preventDefault();
+      if (update) {
+        onViewportChange(update.zoom, update.pan);
+      }
+    };
+    canvas.addEventListener("wheel", handleWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", handleWheel);
+  }, [canvasSize, zoomLevel, panOffset, onViewportChange]);
 
   const handleMouseDown = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (mode === "pan") {
-      setIsDragging(true);
-      setDragStart({
-        x: e.clientX - panOffset.x,
-        y: e.clientY - panOffset.y,
-      });
-    }
+    if (mode !== "pan") return;
+    setIsDragging(true);
+    setDragStart({ x: e.clientX - panOffset.x, y: e.clientY - panOffset.y });
   };
 
   const handleMouseMove = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    if (!isDragging || !dragStart || mode !== "pan") return;
-    onPanChange({
-      x: e.clientX - dragStart.x,
-      y: e.clientY - dragStart.y,
-    });
+    if (mode === "pan" && isDragging && dragStart) {
+      onPanChange({ x: e.clientX - dragStart.x, y: e.clientY - dragStart.y });
+      return;
+    }
+    if (!canInspect) return;
+    const { x, y } = getCanvasLocalCoords(e, canvasSize);
+    const hit = hitTestPlacedBin(x, y, result, layoutTransform);
+    setHoveredEntry(hit ? { result, bin: hit } : null);
+  };
+
+  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
+    if (!canInspect) return;
+    const { x, y } = getCanvasLocalCoords(e, canvasSize);
+    const hit = hitTestPlacedBin(x, y, result, layoutTransform);
+    setSelectedEntry(hit ? { result, bin: hit } : null);
   };
 
   const handleMouseUp = () => {
@@ -269,58 +675,33 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
     setDragStart(null);
   };
 
+  const handleMouseLeave = () => {
+    handleMouseUp();
+    setHoveredEntry(null);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.key === "Escape" && selectedBin) {
+      setSelectedEntry(null);
+    }
+  };
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    const viewport: Dimensions2D = createDimensions2D(
-      canvas.width,
-      canvas.height,
-    );
-
-    if (wireframeEnabled) {
-      const scene = buildWireframeScene(
-        result,
-        template,
-        constraints,
-        lookupBin,
-      );
-      const baseFit = computeViewportFit(
-        scene.boundingBox,
-        viewport,
-        VIEWPORT_MARGIN_PX,
-      );
-      const effectiveScale = baseFit.scale * zoomLevel;
-      const fit: ViewportFit = {
-        scale: effectiveScale,
-        offsetX:
-          (canvas.width - scene.boundingBox.dimensions.w * effectiveScale) / 2 +
-          panOffset.x,
-        offsetY:
-          (canvas.height - scene.boundingBox.dimensions.l * effectiveScale) /
-            2 +
-          panOffset.y,
-      };
-      paintWireframe(ctx, scene, fit);
-      return;
-    }
-
-    const bounds = computeLayoutBounds(template, result.placedBins, lookupBin);
-    const baseFit = computeViewportFit(bounds, viewport, VIEWPORT_MARGIN_PX);
-    const effectiveScale = baseFit.scale * zoomLevel;
-    const fit: ViewportFit = {
-      scale: effectiveScale,
-      offsetX:
-        (canvas.width - bounds.dimensions.w * effectiveScale) / 2 + panOffset.x,
-      offsetY:
-        (canvas.height - bounds.dimensions.l * effectiveScale) / 2 +
-        panOffset.y,
-    };
-    const transform: LayoutTransform = { fit, bounds };
-    if (template) drawSpaceBounds(ctx, template, transform);
-    drawPackedLayout(ctx, result, constraints, transform);
+    paintResolvedCanvas({
+      canvas,
+      canvasSize,
+      devicePixelRatio,
+      result,
+      template,
+      constraints,
+      wireframeEnabled,
+      zoomLevel,
+      panOffset,
+      layoutTransform,
+      highlightedIndex: activeInspectedBin?.placedIndex ?? null,
+    });
   }, [
     result,
     template,
@@ -329,26 +710,31 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
     wireframeEnabled,
     zoomLevel,
     panOffset,
+    canvasSize,
+    devicePixelRatio,
+    layoutTransform,
+    activeInspectedBin?.placedIndex,
   ]);
 
-  const cursorClass =
-    mode === "pan"
-      ? isDragging
-        ? styles.cursorGrabbing
-        : styles.cursorGrab
-      : styles.cursorDefault;
+  const cursorClass = getCursorClass(mode, isDragging, hoveredBin !== null);
 
   return (
-    <div className={styles.canvasWrapper}>
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape key dismisses pinned bin inspection details
+    <div
+      ref={wrapperRef}
+      className={styles.canvasWrapper}
+      onKeyDown={handleKeyDown}
+    >
       <canvas
         ref={canvasRef}
-        width={800}
-        height={600}
+        width={Math.round(canvasSize.width * devicePixelRatio)}
+        height={Math.round(canvasSize.height * devicePixelRatio)}
         className={`${styles.canvas} ${cursorClass}`}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
         onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseUp}
+        onMouseLeave={handleMouseLeave}
+        onClick={handleClick}
       />
       <span
         data-testid="layout-validity-badge"
@@ -368,6 +754,13 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
           {unresolvedBinIds.length} unresolved
         </span>
       )}
+      {activeInspectedBin && (
+        <BinInspectorCard
+          bin={activeInspectedBin}
+          isPinned={Boolean(selectedBin && !hoveredBin)}
+          onClose={() => setSelectedEntry(null)}
+        />
+      )}
     </div>
   );
 };
@@ -383,6 +776,10 @@ type ResolutionProps = {
     readonly x: number;
     readonly y: number;
   }) => void;
+  readonly onViewportChange: (
+    zoom: number,
+    pan: { readonly x: number; readonly y: number },
+  ) => void;
   readonly onCreateSpace: () => void;
   readonly onTrySampleDrawer: () => void;
 };
@@ -435,6 +832,7 @@ const renderResolution = ({
   zoomLevel,
   panOffset,
   onPanChange,
+  onViewportChange,
   onCreateSpace,
   onTrySampleDrawer,
 }: ResolutionProps): React.ReactElement => {
@@ -466,6 +864,7 @@ const renderResolution = ({
       zoomLevel={zoomLevel}
       panOffset={panOffset}
       onPanChange={onPanChange}
+      onViewportChange={onViewportChange}
     />
   );
 };
@@ -607,12 +1006,19 @@ export const LayoutCanvas: React.FC = () => {
     [activeSpace],
   );
 
-  const handleZoomIn = () => setZoomLevel((z) => Math.min(z * 1.25, 4));
-  const handleZoomOut = () => setZoomLevel((z) => Math.max(z / 1.25, 0.25));
+  const handleZoomIn = () => setZoomLevel((z) => clampZoom(z * 1.25));
+  const handleZoomOut = () => setZoomLevel((z) => clampZoom(z / 1.25));
   const handleFit = () => {
     setZoomLevel(1);
     setPanOffset({ x: 0, y: 0 });
   };
+  const handleViewportChange = useCallback(
+    (nextZoom: number, nextPan: { readonly x: number; readonly y: number }) => {
+      setZoomLevel(nextZoom);
+      setPanOffset(nextPan);
+    },
+    [],
+  );
   const handleToggleWireframe = () =>
     setWireframeEnabled((enabled) => !enabled);
   const handleTrySampleDrawer = () => {
@@ -650,6 +1056,7 @@ export const LayoutCanvas: React.FC = () => {
           zoomLevel,
           panOffset,
           onPanChange: setPanOffset,
+          onViewportChange: handleViewportChange,
           onCreateSpace: () => setIsCreateSpaceOpen(true),
           onTrySampleDrawer: handleTrySampleDrawer,
         })}
