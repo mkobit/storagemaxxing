@@ -162,3 +162,59 @@ export const setTemplateMaxWeightLbsInState = (
     },
   };
 };
+
+export const updateSpaceInState = (
+  state: AppState,
+  id: SpaceInstanceId,
+  updates: { readonly name?: string; readonly count?: number },
+): Pick<AppState, "spaces"> => ({
+  spaces: state.spaces.map((space) => {
+    if (space.id !== id) return space;
+    const trimmedName = updates.name?.trim();
+    const nextName =
+      trimmedName !== undefined && trimmedName.length > 0
+        ? trimmedName
+        : space.name;
+    const nextCount =
+      updates.count !== undefined &&
+      Number.isInteger(updates.count) &&
+      updates.count >= 1
+        ? updates.count
+        : space.count;
+    return {
+      ...space,
+      name: nextName,
+      count: nextCount,
+    };
+  }),
+});
+
+export const setTemplateBackClearanceInState = (
+  state: AppState,
+  templateId: SpaceTemplateId,
+  backClearance: number | undefined,
+): Pick<AppState, "templatesById"> => {
+  const template = state.templatesById[templateId];
+  if (template === undefined) return { templatesById: state.templatesById };
+
+  if (backClearance === undefined) {
+    const { backClearance: _, ...rest } = template;
+    return {
+      templatesById: {
+        ...state.templatesById,
+        [templateId]: rest,
+      },
+    };
+  }
+
+  if (!Number.isFinite(backClearance) || backClearance < 0) {
+    return { templatesById: state.templatesById };
+  }
+
+  return {
+    templatesById: {
+      ...state.templatesById,
+      [templateId]: { ...template, backClearance },
+    },
+  };
+};

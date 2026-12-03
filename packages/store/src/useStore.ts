@@ -8,6 +8,8 @@ import {
   setTemplateDrillableInState,
   setTemplateRailPresentInState,
   setTemplateMaxWeightLbsInState,
+  updateSpaceInState,
+  setTemplateBackClearanceInState,
   applyStrategyInState,
 } from "./StoreHelpers";
 import {
@@ -75,12 +77,20 @@ export const useStore = create<StoreState>()(
           const { [id]: _run, ...solverRunsBySpace } = state.solverRunsBySpace;
           const { [id]: _res, ...solverResultsBySpace } =
             state.solverResultsBySpace;
+          const spaces = state.spaces.filter((s) => s.id !== id);
+          const activeSpaceId =
+            state.activeSpaceId === id
+              ? (spaces[0]?.id ?? null)
+              : state.activeSpaceId;
           return {
-            spaces: state.spaces.filter((s) => s.id !== id),
+            spaces,
+            activeSpaceId,
             solverRunsBySpace,
             solverResultsBySpace,
           };
         }),
+      updateSpace: (id, updates) =>
+        set((state) => updateSpaceInState(state, id, updates)),
       setActiveSpace: (activeSpaceId) => set({ activeSpaceId }),
       setConstraintForSpace: (templateId, constraint) =>
         set((state) => ({
@@ -130,6 +140,23 @@ export const useStore = create<StoreState>()(
             templateId,
           ),
         })),
+      setSpaceBackClearance: (templateId, backClearance) =>
+        set((state) => {
+          const next = setTemplateBackClearanceInState(
+            state,
+            templateId,
+            backClearance,
+          );
+          const changed =
+            state.templatesById[templateId]?.backClearance !==
+            next.templatesById[templateId]?.backClearance;
+          return {
+            ...next,
+            solverResultsBySpace: changed
+              ? invalidateSolverResultsForTemplate(state, templateId)
+              : state.solverResultsBySpace,
+          };
+        }),
       applySpaceStrategy: (spaceId, system) =>
         set((state) => {
           const space = state.spaces.find((s) => s.id === spaceId);

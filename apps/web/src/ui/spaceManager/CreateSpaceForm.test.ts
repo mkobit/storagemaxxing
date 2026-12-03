@@ -1,6 +1,9 @@
 import { describe, it, expect } from "bun:test";
 import { inches } from "@storagemaxxing/geometry/Inches";
-import { CreateSpaceInputSchema } from "./CreateSpaceForm";
+import {
+  CreateSpaceInputSchema,
+  EditSpaceInputSchema,
+} from "./CreateSpaceForm";
 
 describe("CreateSpaceInputSchema", () => {
   it("parses integer, decimal, and fractional inch inputs into numbers", () => {
@@ -144,6 +147,65 @@ describe("CreateSpaceInputSchema", () => {
         width: "5",
         depth: "4",
         height: "2",
+      }),
+    ).toThrow();
+  });
+});
+
+describe("EditSpaceInputSchema", () => {
+  it("parses valid name, integer count, and fractional backClearance", () => {
+    const result = EditSpaceInputSchema.parse({
+      name: "  Updated drawer  ",
+      count: "3",
+      backClearance: "1 1/2",
+    });
+
+    expect(result).toEqual({
+      name: "Updated drawer",
+      count: 3,
+      backClearance: inches(1.5),
+    });
+  });
+
+  it("treats blank backClearance as undefined", () => {
+    const result = EditSpaceInputSchema.parse({
+      name: "Drawer",
+      count: "1",
+      backClearance: "   ",
+    });
+
+    expect(result.backClearance).toBeUndefined();
+  });
+
+  it("rejects non-positive or non-integer count", () => {
+    expect(() =>
+      EditSpaceInputSchema.parse({
+        name: "Drawer",
+        count: "0",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      EditSpaceInputSchema.parse({
+        name: "Drawer",
+        count: "1.5",
+      }),
+    ).toThrow();
+  });
+
+  it("rejects blank name or negative backClearance", () => {
+    expect(() =>
+      EditSpaceInputSchema.parse({
+        name: "  ",
+        count: "1",
+      }),
+    ).toThrow();
+
+    expect(() =>
+      EditSpaceInputSchema.parse({
+        name: "Drawer",
+        count: "1",
+        backClearance: "-1",
       }),
     ).toThrow();
   });

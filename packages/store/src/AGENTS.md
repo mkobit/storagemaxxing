@@ -31,11 +31,13 @@ selectPackedLayout
 selectPackingResultsBySpace
 selectSolverRun
 serializeSketch
+setTemplateBackClearanceInState
 setTemplateDrillableInState
 setTemplateMaxWeightLbsInState
 setTemplateRailPresentInState
 startSolverRunInState
 updateConstraintInState
+updateSpaceInState
 useStore
 ```
 
