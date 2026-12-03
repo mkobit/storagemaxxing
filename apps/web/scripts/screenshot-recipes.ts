@@ -84,7 +84,7 @@ const SCREENSHOT_RECIPES: Readonly<Record<string, ScreenshotRecipe>> = {
   "options-mode": {
     run: async (page) => {
       await createGoldenPathSpace(page);
-      await page.getByRole("button", { name: "Options", exact: true }).click();
+      await page.getByRole("tab", { name: "Options", exact: true }).click();
       await page.waitForSelector('[data-testid="strategy-card-schaller"]');
     },
   },
@@ -95,7 +95,7 @@ const SCREENSHOT_RECIPES: Readonly<Record<string, ScreenshotRecipe>> = {
       await page.waitForSelector(
         '[data-testid="constraint-row-schaller-1x1x2"]',
       );
-      await page.getByRole("button", { name: "BOM", exact: true }).click();
+      await page.getByRole("tab", { name: "BOM", exact: true }).click();
       await page.waitForSelector('[data-testid="bom-panel"]');
       await page.waitForSelector('[data-testid="bom-row-schaller-1x1x2"]');
     },

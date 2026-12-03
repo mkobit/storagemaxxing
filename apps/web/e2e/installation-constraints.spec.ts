@@ -88,13 +88,15 @@ describe("installation-constraints", () => {
         page.getByTestId("constraint-row-test-drill-bin"),
       ).toBeVisible();
 
-      await page.getByRole("button", { name: "BOM" }).click();
+      await page.getByRole("tab", { name: "BOM" }).click();
       const bomPanel = page.getByTestId("bom-panel");
       await expectLocator(
         bomPanel.locator("tr", { hasText: "TEST-DRILL-1" }),
       ).toBeVisible();
 
+      await page.getByRole("tab", { name: "Layout" }).click();
       await page.getByTestId("drillable-toggle").click();
+      await page.getByRole("tab", { name: "BOM" }).click();
       await expectLocator(
         bomPanel.locator("tr", { hasText: "TEST-DRILL-1" }),
       ).toHaveCount(0);

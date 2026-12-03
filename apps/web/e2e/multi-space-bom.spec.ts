@@ -70,7 +70,7 @@ describe("multi-space-bom", () => {
         "valid",
       );
 
-      await page.getByRole("button", { name: "BOM" }).click();
+      await page.getByRole("tab", { name: "BOM" }).click();
 
       const panel = page.getByTestId("bom-panel");
       await expectLocator(panel.locator("tbody tr")).toHaveCount(2);
