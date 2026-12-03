@@ -111,9 +111,14 @@ describe("comparison research probes", () => {
         counts: { "priced-bin": 4 },
         area: 1,
         bom: {
-          items: [{ binId: BinSpecIdSchema.parse(pricedBin.id), quantity: 4 }],
-          totalPrice: 12,
-          isApproximatePrice: false,
+          items: [
+            {
+              binId: BinSpecIdSchema.parse(pricedBin.id),
+              quantity: 4,
+              price: { kind: "exact", unitPrice: 3, lineTotal: 12 },
+            },
+          ],
+          total: { kind: "exact", amount: 12 },
         },
       },
       {
@@ -121,9 +126,14 @@ describe("comparison research probes", () => {
         counts: { hook: 4 },
         area: 1,
         bom: {
-          items: [{ binId: BinSpecIdSchema.parse(hook.id), quantity: 4 }],
-          totalPrice: 8,
-          isApproximatePrice: false,
+          items: [
+            {
+              binId: BinSpecIdSchema.parse(hook.id),
+              quantity: 4,
+              price: { kind: "exact", unitPrice: 2, lineTotal: 8 },
+            },
+          ],
+          total: { kind: "exact", amount: 8 },
         },
       },
       {
@@ -131,16 +141,26 @@ describe("comparison research probes", () => {
         counts: { "unknown-bin": 4 },
         area: 1,
         bom: {
-          items: [{ binId: BinSpecIdSchema.parse(unknownBin.id), quantity: 4 }],
-          totalPrice: 0,
-          isApproximatePrice: true,
+          items: [
+            {
+              binId: BinSpecIdSchema.parse(unknownBin.id),
+              quantity: 4,
+              price: { kind: "unknown" },
+            },
+          ],
+          total: {
+            kind: "incomplete",
+            knownSubtotal: 0,
+            unknownItemCount: 1,
+            hasEstimatedPrices: false,
+          },
         },
       },
       {
         system: "opengrid",
         counts: {},
         area: 0,
-        bom: { items: [], totalPrice: 0, isApproximatePrice: false },
+        bom: { items: [], total: { kind: "exact", amount: 0 } },
       },
     ]);
   });
@@ -151,11 +171,18 @@ describe("comparison research probes", () => {
     expect(result.metrics.areaUtilization).toBe(0.5);
     expect(computeBom(result, lookup)).toEqual({
       items: [
-        { binId: BinSpecIdSchema.parse(pricedBin.id), quantity: 1 },
-        { binId: BinSpecIdSchema.parse(hook.id), quantity: 1 },
+        {
+          binId: BinSpecIdSchema.parse(pricedBin.id),
+          quantity: 1,
+          price: { kind: "exact", unitPrice: 3, lineTotal: 3 },
+        },
+        {
+          binId: BinSpecIdSchema.parse(hook.id),
+          quantity: 1,
+          price: { kind: "exact", unitPrice: 2, lineTotal: 2 },
+        },
       ],
-      totalPrice: 5,
-      isApproximatePrice: false,
+      total: { kind: "exact", amount: 5 },
     });
     const resolutions = selectPackingResultsBySpace(state, catalog);
     expect(
@@ -166,11 +193,18 @@ describe("comparison research probes", () => {
       ),
     ).toEqual({
       items: [
-        { binId: BinSpecIdSchema.parse(pricedBin.id), quantity: 3 },
-        { binId: BinSpecIdSchema.parse(hook.id), quantity: 3 },
+        {
+          binId: BinSpecIdSchema.parse(pricedBin.id),
+          quantity: 3,
+          price: { kind: "exact", unitPrice: 3, lineTotal: 9 },
+        },
+        {
+          binId: BinSpecIdSchema.parse(hook.id),
+          quantity: 3,
+          price: { kind: "exact", unitPrice: 2, lineTotal: 6 },
+        },
       ],
-      totalPrice: 15,
-      isApproximatePrice: false,
+      total: { kind: "exact", amount: 15 },
     });
   });
 
@@ -178,21 +212,36 @@ describe("comparison research probes", () => {
     const zero = { ...pricedBin, price: 0 };
     const approximate = { ...pricedBin, priceApproximate: true };
     expect(computeBom({ "priced-bin": 2 }, () => zero)).toMatchObject({
-      totalPrice: 0,
-      isApproximatePrice: true,
+      total: { kind: "exact", amount: 0 },
     });
     expect(computeBom({ "priced-bin": 2 }, () => approximate)).toMatchObject({
-      totalPrice: 6,
-      isApproximatePrice: true,
+      total: { kind: "estimated", amount: 6 },
     });
     expect(computeBom({ "missing-id": 2 }, lookup)).toEqual({
-      items: [{ binId: BinSpecIdSchema.parse("missing-id"), quantity: 2 }],
-      totalPrice: 0,
-      isApproximatePrice: true,
+      items: [
+        {
+          binId: BinSpecIdSchema.parse("missing-id"),
+          quantity: 2,
+          price: { kind: "unknown" },
+        },
+      ],
+      total: {
+        kind: "incomplete",
+        knownSubtotal: 0,
+        unknownItemCount: 1,
+        hasEstimatedPrices: false,
+      },
     });
     expect(
       computeBom({ "priced-bin": 2, "unknown-bin": 3, hook: 1 }, lookup),
-    ).toMatchObject({ totalPrice: 8, isApproximatePrice: true });
+    ).toMatchObject({
+      total: {
+        kind: "incomplete",
+        knownSubtotal: 8,
+        unknownItemCount: 1,
+        hasEstimatedPrices: false,
+      },
+    });
   });
 
   test("a support plate competes for area and is not added beneath containers", () => {
@@ -202,9 +251,14 @@ describe("comparison research probes", () => {
     expect(result.metrics.placedCounts).toEqual({ "support-plate": 1 });
     expect(result.metrics.areaUtilization).toBe(1);
     expect(computeBom(result, lookup)).toEqual({
-      items: [{ binId: BinSpecIdSchema.parse(support.id), quantity: 1 }],
-      totalPrice: 7,
-      isApproximatePrice: false,
+      items: [
+        {
+          binId: BinSpecIdSchema.parse(support.id),
+          quantity: 1,
+          price: { kind: "exact", unitPrice: 7, lineTotal: 7 },
+        },
+      ],
+      total: { kind: "exact", amount: 7 },
     });
   });
 
@@ -218,9 +272,14 @@ describe("comparison research probes", () => {
     );
     expect(result.metrics.placedCounts).toEqual({ "rail-bin": 4 });
     expect(computeBom(result, lookup)).toEqual({
-      items: [{ binId: BinSpecIdSchema.parse(railBin.id), quantity: 4 }],
-      totalPrice: 20,
-      isApproximatePrice: false,
+      items: [
+        {
+          binId: BinSpecIdSchema.parse(railBin.id),
+          quantity: 4,
+          price: { kind: "exact", unitPrice: 5, lineTotal: 20 },
+        },
+      ],
+      total: { kind: "exact", amount: 20 },
     });
   });
 

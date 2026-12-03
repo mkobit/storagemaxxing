@@ -1,4 +1,5 @@
-import { BOM, BOMItem } from "@storagemaxxing/assembly/BaseTypes";
+import { BOM, BOMItem, BOMItemPrice } from "@storagemaxxing/assembly/BaseTypes";
+import { resolveSpecPrice } from "@storagemaxxing/assembly/bom";
 import { BinSpec, binId } from "@storagemaxxing/catalog/bin";
 
 const getSpecField = <K extends keyof BinSpec>(
@@ -17,27 +18,35 @@ const sanitizeCSVField = (value: string): string => {
   return value;
 };
 
+const formatPriceFields = (
+  price: BOMItemPrice,
+): readonly [unitPrice: string, lineTotal: string] => {
+  switch (price.kind) {
+    case "exact":
+      return [price.unitPrice.toFixed(2), price.lineTotal.toFixed(2)];
+    case "estimated":
+      return [
+        `~${price.unitPrice.toFixed(2)}`,
+        `~${price.lineTotal.toFixed(2)}`,
+      ];
+    case "unknown":
+      return ["Unknown", "Unknown"];
+  }
+};
+
 const formatRow = (item: BOMItem, spec: BinSpec | undefined): string => {
   const sku = sanitizeCSVField(getSpecField(spec, "sku", item.binId));
   const rawName = sanitizeCSVField(getSpecField(spec, "name", "Unknown"));
   const name = `"${rawName.replace(/"/g, '""')}"`;
   const quantity = item.quantity;
-  const price = spec?.price || 0;
-  const total = price * quantity;
+  const price = resolveSpecPrice(spec, quantity);
+  const [unitPrice, total] = formatPriceFields(price);
   const system = sanitizeCSVField(getSpecField(spec, "system", "unknown"));
   const source = sanitizeCSVField(
     getSpecField(spec, "catalogSource", "unknown"),
   );
 
-  return [
-    sku,
-    name,
-    quantity,
-    price.toFixed(2),
-    total.toFixed(2),
-    system,
-    source,
-  ].join(",");
+  return [sku, name, quantity, unitPrice, total, system, source].join(",");
 };
 
 export const exportBOMToCSV = (

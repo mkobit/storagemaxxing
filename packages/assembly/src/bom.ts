@@ -1,4 +1,10 @@
-import { BOM, BOMItem, BinSpecIdSchema } from "./BaseTypes";
+import {
+  BOM,
+  BOMItem,
+  BOMItemPrice,
+  BOMTotal,
+  BinSpecIdSchema,
+} from "./BaseTypes";
 import type { PackingResult } from "./PackingResult";
 import type { BinSpec } from "@storagemaxxing/catalog/bin";
 import type { SpaceInstance } from "./SpaceInstance";
@@ -37,16 +43,18 @@ const hasNumberProperty = (
   );
 };
 
-const getPrice = (spec: unknown): number => {
+const getFinitePrice = (spec: unknown): number | undefined => {
   if (
     typeof spec === "object" &&
     spec !== null &&
     hasNumberProperty(spec, "price")
   ) {
     const value = Object.getOwnPropertyDescriptor(spec, "price")?.value;
-    return typeof value === "number" ? value : 0;
+    if (typeof value === "number" && Number.isFinite(value) && value >= 0) {
+      return value;
+    }
   }
-  return 0;
+  return undefined;
 };
 
 const hasBooleanProperty = (
@@ -76,6 +84,61 @@ const isPriceApproximate = (spec: unknown): boolean => {
   return false;
 };
 
+/**
+ * Resolves a catalog entry's price semantics for a given quantity,
+ * keeping known zero, estimated, and missing/unknown prices distinct.
+ */
+export const resolveSpecPrice = (
+  spec: unknown,
+  quantity: number,
+): BOMItemPrice => {
+  const unitPrice = getFinitePrice(spec);
+  if (unitPrice === undefined) {
+    return { kind: "unknown" };
+  }
+  const lineTotal = unitPrice * quantity;
+  return isPriceApproximate(spec)
+    ? { kind: "estimated", unitPrice, lineTotal }
+    : { kind: "exact", unitPrice, lineTotal };
+};
+
+const computeBomTotal = (items: readonly BOMItem[]): BOMTotal => {
+  const knownSubtotal = items.reduce((acc, item) => {
+    if (item.price.kind === "unknown") {
+      return acc;
+    }
+    return acc + item.price.lineTotal;
+  }, 0);
+
+  const unknownItemCount = items.filter(
+    (item) => item.price.kind === "unknown",
+  ).length;
+  const hasEstimatedPrices = items.some(
+    (item) => item.price.kind === "estimated",
+  );
+
+  if (unknownItemCount > 0) {
+    return {
+      kind: "incomplete",
+      knownSubtotal,
+      unknownItemCount,
+      hasEstimatedPrices,
+    };
+  }
+
+  if (hasEstimatedPrices) {
+    return {
+      kind: "estimated",
+      amount: knownSubtotal,
+    };
+  }
+
+  return {
+    kind: "exact",
+    amount: knownSubtotal,
+  };
+};
+
 export const computeBom = (
   result: PackingResult | Readonly<Record<string, number>>,
   lookupBin: LookupBinFunction,
@@ -89,25 +152,12 @@ export const computeBom = (
   const items: readonly BOMItem[] = entries.map(([binId, quantity]) => ({
     binId: BinSpecIdSchema.parse(binId),
     quantity,
+    price: resolveSpecPrice(lookupBin(binId), quantity),
   }));
-
-  const totalPrice = entries.reduce((acc, [binId, quantity]) => {
-    const spec = lookupBin(binId);
-    const price = spec !== undefined ? getPrice(spec) : 0;
-    return acc + price * quantity;
-  }, 0);
-
-  const isApproximatePrice = entries.some(([binId]) => {
-    const spec = lookupBin(binId);
-    return (
-      spec === undefined || getPrice(spec) === 0 || isPriceApproximate(spec)
-    );
-  });
 
   return {
     items,
-    totalPrice,
-    isApproximatePrice,
+    total: computeBomTotal(items),
   };
 };
 

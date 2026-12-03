@@ -1,5 +1,6 @@
 import React from "react";
-import { BOMItem } from "@storagemaxxing/assembly/BaseTypes";
+import { BOMItem, BOMItemPrice } from "@storagemaxxing/assembly/BaseTypes";
+import { resolveSpecPrice } from "@storagemaxxing/assembly/bom";
 import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
 import { binId } from "@storagemaxxing/catalog/bin";
 import styles from "./BOMRow.module.css";
@@ -11,8 +12,7 @@ interface BOMRowProps {
 interface RowData {
   readonly sku: string;
   readonly name: string;
-  readonly price: number;
-  readonly total: number;
+  readonly price: BOMItemPrice;
   readonly kind: string;
   readonly isAccessory: boolean;
 }
@@ -23,22 +23,41 @@ const resolveRowData = (item: BOMItem): RowData => {
     return {
       sku: item.binId,
       name: "Unknown Item",
-      price: 0,
-      total: 0,
+      price: item.price,
       kind: "unknown",
       isAccessory: false,
     };
   }
 
-  const price = spec.price ?? 0;
   return {
     sku: spec.sku,
     name: spec.name,
-    price,
-    total: price * item.quantity,
+    price: resolveSpecPrice(spec, item.quantity),
     kind: spec.kind,
     isAccessory: spec.kind === "accessory",
   };
+};
+
+const formatUnitPrice = (price: BOMItemPrice): string => {
+  switch (price.kind) {
+    case "exact":
+      return `$${price.unitPrice.toFixed(2)}`;
+    case "estimated":
+      return `~$${price.unitPrice.toFixed(2)}`;
+    case "unknown":
+      return "Unknown";
+  }
+};
+
+const formatLineTotal = (price: BOMItemPrice): string => {
+  switch (price.kind) {
+    case "exact":
+      return `$${price.lineTotal.toFixed(2)}`;
+    case "estimated":
+      return `~$${price.lineTotal.toFixed(2)}`;
+    case "unknown":
+      return "Unknown";
+  }
 };
 
 export const BOMRow: React.FC<BOMRowProps> = ({ item }) => {
@@ -69,10 +88,10 @@ export const BOMRow: React.FC<BOMRowProps> = ({ item }) => {
         {item.quantity}
       </td>
       <td className={`${styles.cell} ${styles.cellNumeric}`}>
-        ${data.price.toFixed(2)}
+        {formatUnitPrice(data.price)}
       </td>
       <td className={`${styles.cell} ${styles.cellNumeric}`}>
-        ${data.total.toFixed(2)}
+        {formatLineTotal(data.price)}
       </td>
     </tr>
   );

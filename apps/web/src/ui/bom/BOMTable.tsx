@@ -47,11 +47,7 @@ export const BOMTable: React.FC<BOMTableProps> = ({ bom }) => {
         </table>
       </div>
 
-      <BOMSummary
-        totalPrice={bom.totalPrice}
-        isApproximatePrice={bom.isApproximatePrice}
-        itemCount={bom.items.length}
-      />
+      <BOMSummary total={bom.total} itemCount={bom.items.length} />
     </div>
   );
 };
