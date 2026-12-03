@@ -18,16 +18,16 @@ Owns UI specific domain concepts: `ViewMode` (enum), `StrategyCard`, `Constraint
   Props are strictly `readonly`.
   Avoid inline business logic in components.
 
-## UI/UX Testing with Playwright
+## UI/UX testing with Bun.WebView
 
-Playwright is our primary tool for developing and testing user stories and application flows.
+`Bun.WebView` is our primary tool for developing and testing user stories and application flows.
 We prefer End-to-End (E2E) testing over isolated component testing because it validates the integration of the UI, Store, and Solver.
 
 - **User Stories**: Every major feature must have a corresponding test in `apps/web/e2e/`.
 - **Testing**:
   - **Behavioral Testing**: Tests should simulate real user actions (click, type, drag) and assert outcomes in the DOM (e.g., BOM updates, Validity Badge changes).
   - **Regression**: E2E tests serve as our primary defense against regressions in the solver and packing logic.
-  - **Performance**: Use Playwright to ensure the UI remains responsive during complex packing operations.
+  - **Performance**: Use `Bun.WebView` to ensure the UI remains responsive during complex packing operations.
 
 ## Build & Infrastructure
 

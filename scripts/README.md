@@ -11,7 +11,7 @@ Each script enforces repository configuration parity or isolated Beads context i
 - `[check-sbx-env.ts:top-level]` — CLI entrypoint; runs `checkKitSpec`, `checkFile`, `checkToolchainParity`, and `checkKitWithSbx`, exiting `1` if any returns `false`.
 - `[check-sbx-env.ts:checkKitSpec]` — Validates `.sbx/kit/spec.yaml` structure (`name`, `schemaVersion`).
 - `[check-sbx-env.ts:checkFile]` — Validates `.sbx/sbxenv.yaml`, `.sbx/sbxenv.agy.yaml`, and `.sbx/sbxenv.claude.yaml`.
-- `[check-sbx-env.ts:checkToolchainParity]` — Validates toolchain and Playwright parity across `mise.toml`, `package.json`, `.sbx/kit/spec.yaml`, and `apps/web/package.json`.
+- `[check-sbx-env.ts:checkToolchainParity]` — Validates Bun and Beads toolchain parity across `mise.toml`, `package.json`, and `.sbx/kit/spec.yaml`.
 - `[check-sbx-env.ts:checkKitWithSbx]` — Runs `sbx kit validate .sbx/kit --offline` when `sbx` is available on `PATH` (warns and returns `true` if `sbx` is absent).
 - `[setup-sbx-context.ts:top-level]` — CLI entrypoint; initializes an isolated `.sbx-task/beads-context-*` directory from `.sbx-task/issues.jsonl` and writes `.sbx-task/beads-context.env`.
 
@@ -20,7 +20,7 @@ Each script enforces repository configuration parity or isolated Beads context i
 - `[check-gitignore-eslint-parity.ts:top-level]` — Every directory-shaped `.gitignore` line (`/^([^#\s][^\n]*)\/$/`) must have its final path segment matched inside a string literal in the first `tseslint.config({ ignores: [...] })` block of `eslint.config.ts`.
 - `[check-sbx-env.ts:checkKitSpec]` — `.sbx/kit/spec.yaml` must exist, parse as a YAML object, have a non-empty string `name`, and have `schemaVersion` equal to `2` or `"2"`.
 - `[check-sbx-env.ts:FORBIDDEN_KEYS]` — `.sbx/sbxenv.yaml`, `.sbx/sbxenv.agy.yaml`, and `.sbx/sbxenv.claude.yaml` must not contain `secrets`, `bindings`, `registries`, `localWorkspaces`, or `ports`, must set `workspace.clone: false`, and must include `"./kit"` in `kits`.
-- `[check-sbx-env.ts:checkToolchainParity]` — `mise.toml` `tools.bun` must equal `package.json` `packageManager` (without `bun@`) and `engines.bun`; `mise.toml` must define `tools["github:gastownhall/beads"]`; `.sbx/kit/spec.yaml` `setup.install` must run `mise install`, must not run `mise use` or `bun@<digit>`/`beads@<digit>`, and must include `bun run --cwd apps/web playwright install chromium`; `apps/web/package.json` must define `devDependencies["@playwright/test"]`; and `.sbx/kit/spec.yaml` `permissions.network.allow` must include `cdn.playwright.dev`, `playwright.download.prss.microsoft.com`, and `storage.googleapis.com`.
+- `[check-sbx-env.ts:checkToolchainParity]` — `mise.toml` `tools.bun` must equal `package.json` `packageManager` (without `bun@`) and `engines.bun`; `mise.toml` must define `tools["github:gastownhall/beads"]`; `.sbx/kit/spec.yaml` `setup.install` must run `mise install` and must not run `mise use` or `bun@<digit>`/`beads@<digit>`.
 - `[setup-sbx-context.ts:snapshot]` — `.sbx-task/issues.jsonl` must exist and be non-empty; ambient `BEADS_*` and `BD_*` environment variables are stripped before invoking `bd --sandbox` without `-C` so `BEADS_DIR` is not overridden.
 
 ## Side effects

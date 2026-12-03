@@ -2,7 +2,7 @@
 
 ## Overview
 
-Provides Vite module-alias fixture modules injected during `@drill-fixture` Playwright end-to-end tests.
+Provides Vite module-alias fixture modules injected during `E2E_DRILL_FIXTURE=true` `Bun.WebView` end-to-end tests.
 
 ## Interface
 
