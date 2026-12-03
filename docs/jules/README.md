@@ -11,7 +11,7 @@ Condensed product, constraint, catalog, technology, and workflow briefs for auto
 
 ## Interface
 
-- `catalog.md` — Summarizes `BinSpec` fields, system taxonomy, and steps to add a storage system catalog.
+- `catalog.md` — Summarizes `BinSpec` fields, system taxonomy, and points to `../../.agents/skills/add-storage-system/SKILL.md` for adding a storage system.
 - `constraints.md` — Documents Gridfinity (`42mm`) and openGrid (`28mm`) dimensions, `84mm` common multiple, access orientation rules, and planned Layer 2 solver constraints.
 - `product.md` — Summarizes core mission, five product principles, three product areas, and early user personas.
 - `tech.md` — Summarizes the two-layer packing split, frontend stack (React 19, Zustand, Tailwind CSS), coding standards, and package layout.
@@ -20,7 +20,6 @@ Condensed product, constraint, catalog, technology, and workflow briefs for auto
 ## Invariants
 
 - These documents are condensed historical briefs whose architecture details diverge in places from the current codebase.
-- `catalog.md` instructs updating `packages/catalog/src/index.ts` (barrel files are now banned by `eslint.config.ts`) and names `catalogSource` values `csv` and `user` instead of `'csv_import'` and `'user_defined'`.
 - `constraints.md` and `tech.md` describe a GLPK.js Layer 2 worker at `packages/solver/src/workers/constraintWorker.ts` and an SVG canvas; the current codebase implements OR-Tools CP-SAT WASM in `packages/packer/src/` and `apps/web/src/workers/solverWorker.ts` and renders on HTML `<canvas>`.
 
 ## Side effects
