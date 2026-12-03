@@ -17,6 +17,9 @@
         ".agents/hooks/bead-close-commit-guard.ts"
       ]
     },
+    "apps/web": {
+      "entry": ["scripts/test-ux.ts"]
+    },
     "packages/*": {
       "entry": ["{src,test}/**/*.test.ts"]
     }
