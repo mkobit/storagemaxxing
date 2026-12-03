@@ -37,3 +37,27 @@ Configures the `@storagemaxxing/web` React and Vite frontend package, including 
 ## Verification
 
 - Run: `bun run --filter @storagemaxxing/web test`
+
+## Local browser UX review
+
+Run the theme persistence check from the repository root.
+
+```sh
+bun run test:ux
+bun run test:ux observe
+bun run test:ux review
+```
+
+Automatic mode runs the check with headless Bun.WebView.
+Observe mode runs the same check, prints progress, and saves screenshots.
+For the full desktop and mobile journey, use `bun run audit:walkthrough`.
+
+Review mode opens a visible Chrome or Chromium window and pauses after changing the workspace theme.
+Enter `approve` in the terminal to check that the theme persists after a reload.
+Enter `reject` to end the run with a failure while keeping the checkpoint screenshot and browser trace.
+The checkpoint waits up to five minutes for a decision.
+
+Use an installed Chrome browser and a graphical desktop for review mode.
+Set `BUN_CHROME_PATH` to the browser executable to choose a different Chrome or Chromium build in any mode.
+Each run serves a new local build on loopback and starts with separate browser data.
+Results are saved under `apps/web/.screenshots/ux/`.
