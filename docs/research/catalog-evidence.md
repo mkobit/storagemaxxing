@@ -216,6 +216,19 @@ It does not certify a universal adhesive installation or a numerical load rating
 The board guide's suggestion to adjust overly tight printed connectors to about 99.5% is troubleshooting advice, not a general dimensional tolerance for bins.
 The catalog has no board variants, snap compatibility, installation metadata, or load evidence for its generated entries.
 
+### Provenance, naming decision, and legacy ID preservation
+
+- **Provenance**: The 36 `opengrid-*` bin entries and 2 accessory entries in [opengrid.ts](../../packages/catalog/src/opengrid.ts) come from internal design documents ([local PRD, section 5.6](../2026-04-13-PRD.md) and [constraints.md, section 1.2](../jules/constraints.md)).
+  They model a 28 mm parametric grid with a 3 mm divider allowance (`28w × 28l × 28h` mm nominal, `3 × 3 × 0` mm tolerance).
+  They are not derived from or verified against upstream openGrid project documentation (S6), which specifies 28×28 mm mounting boards (6.8 mm full, 4 mm light) and snap accessories rather than 28 mm-tall divider bins.
+  They are also distinct from the unimplemented 75 mm wall-panel system described in [local PRD, section 5.7](../2026-04-13-PRD.md).
+- **Naming decision**: Keep `system: "opengrid"` as the `StorageSystem` enum value and `"openGrid"` as the catalog vendor label for the existing 38 entries so current UI strategy selectors, lookups, and tests remain intact.
+  Do not silently re-dimension or reinterpret these entries as S6 mounting boards or as the 75 mm wall-panel system.
+  Any future catalog expansion for verified S6 mounting boards/snaps or a 75 mm wall-panel system must introduce distinct entry IDs (or a new `StorageSystem` member) backed by primary-source dimensions rather than mutating existing `opengrid-*` entries.
+- **Legacy ID preservation**: Preserve all 38 existing `BinId` values (`opengrid-{1..3}x{1..3}x{1..4}`, `opengrid-hook-1x1`, and `opengrid-accessory-bin-2x2x1`) in `OPENGRID_CATALOG`.
+  [SketchSerialization](../../packages/store/src/SketchSerialization.ts) persists `SpaceInstance.constraints` and `SpaceConstraint.binId` as raw `BinId` strings without a schema migration layer.
+  Keeping these 38 IDs stable and resolvable preserves existing user sketches; any future deprecation must retain lookup compatibility or provide an explicit sketch migration.
+
 ## Candidate comparison and next-system decision
 
 Candidate: IKEA NOJIG loose organizer bins, with S7 as the vendor discovery source.
