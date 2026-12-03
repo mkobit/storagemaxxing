@@ -56,7 +56,7 @@ export type LayoutTransform = {
   readonly bounds: Rect2D;
 };
 
-export type InspectedBin = {
+type InspectedBin = {
   readonly binId: string;
   readonly placedIndex: number;
   readonly name: string;
@@ -182,7 +182,7 @@ const compute2DLayoutTransform = (params: {
   return { fit, bounds };
 };
 
-export const hitTestPlacedBin = (
+const hitTestPlacedBin = (
   canvasX: number,
   canvasY: number,
   result: PackingResult,
