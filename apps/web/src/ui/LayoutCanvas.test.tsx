@@ -50,6 +50,7 @@ type MockCanvasContext = {
   readonly lineTo: ReturnType<typeof mock>;
   readonly stroke: ReturnType<typeof mock>;
   readonly fillText: ReturnType<typeof mock>;
+  readonly setTransform: ReturnType<typeof mock>;
   readonly fillStyle: string;
   readonly strokeStyle: string;
   readonly lineWidth: number;
@@ -72,6 +73,7 @@ const createMockContext = (): MockCanvasContext => ({
   lineTo: mock(),
   stroke: mock(),
   fillText: mock(),
+  setTransform: mock(),
   fillStyle: "",
   strokeStyle: "",
   lineWidth: 1,
@@ -97,6 +99,7 @@ describe("LayoutCanvas", () => {
     activeContext.moveTo.mockClear();
     activeContext.lineTo.mockClear();
     activeContext.stroke.mockClear();
+    activeContext.setTransform.mockClear();
 
     // eslint-disable-next-line functional/immutable-data -- mock getContext for Happy DOM canvas testing
     HTMLCanvasElement.prototype.getContext = mock((contextId: string) => {
@@ -676,5 +679,203 @@ describe("LayoutCanvas", () => {
     expect(banner.textContent).toContain(
       "Total weight 12 lbs exceeds max weight 10 lbs",
     );
+  });
+
+  it("resizes canvas via ResizeObserver and scales backing store by devicePixelRatio", async () => {
+    const originalResizeObserver = globalThis.ResizeObserver;
+    const originalDpr = window.devicePixelRatio;
+    type ResizeEntry = {
+      readonly contentRect: {
+        readonly width: number;
+        readonly height: number;
+      };
+    };
+    type ResizeCallback = (entries: readonly ResizeEntry[]) => void;
+    const registerObserver = mock((callback: ResizeCallback) => {
+      void callback;
+    });
+
+    class MockResizeObserver {
+      constructor(callback: ResizeCallback) {
+        registerObserver(callback);
+      }
+      observe() {}
+      disconnect() {}
+    }
+
+    /* eslint-disable functional/immutable-data -- mock ResizeObserver and DPR for Happy DOM test */
+    globalThis.ResizeObserver =
+      MockResizeObserver as unknown as typeof ResizeObserver;
+    Object.defineProperty(window, "devicePixelRatio", {
+      value: 2,
+      configurable: true,
+    });
+    /* eslint-enable functional/immutable-data -- restore ESLint rule after global mock */
+
+    try {
+      setUpSolverSpace();
+      const { container } = renderLayoutCanvas();
+      const canvas = container.querySelector("canvas");
+      expect(canvas).toBeTruthy();
+      if (!canvas) return;
+
+      expect(registerObserver).toHaveBeenCalledTimes(1);
+      const callback = registerObserver.mock.calls[0]?.[0];
+      expect(callback).toBeTruthy();
+      if (!callback) return;
+
+      await act(async () => {
+        callback([{ contentRect: { width: 500, height: 400 } }]);
+      });
+
+      expect(canvas.width).toBe(1000);
+      expect(canvas.height).toBe(800);
+      expect(activeContext.setTransform).toHaveBeenCalledWith(2, 0, 0, 2, 0, 0);
+    } finally {
+      /* eslint-disable functional/immutable-data -- restore mocked globals */
+      globalThis.ResizeObserver = originalResizeObserver;
+      Object.defineProperty(window, "devicePixelRatio", {
+        value: originalDpr,
+        configurable: true,
+      });
+      /* eslint-enable functional/immutable-data -- restore ESLint rule after cleanup */
+    }
+  });
+
+  it("zooms around cursor position on wheel events", async () => {
+    const spaceId = setUpSolverSpace();
+    const templateId = useStore.getState().spaces[0].templateId;
+    useStore
+      .getState()
+      .setConstraintForSpace(
+        templateId,
+        createSpaceConstraint("gridfinity-1x1x1", 1, 0),
+      );
+
+    const { container } = renderLayoutCanvas();
+    const canvas = container.querySelector("canvas");
+    expect(canvas).toBeTruthy();
+    if (!canvas) return;
+
+    /* eslint-disable functional/immutable-data -- mock getBoundingClientRect for wheel coordinate test */
+    canvas.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 600,
+        right: 800,
+        bottom: 600,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      }) as DOMRect;
+    /* eslint-enable functional/immutable-data -- restore ESLint rule after DOMRect mock */
+
+    const initialCall = activeContext.fillRect.mock
+      .calls[0] as readonly number[];
+    expect(initialCall).toBeTruthy();
+    activeContext.fillRect.mockClear();
+
+    const wheelEvent = new WheelEvent("wheel", {
+      deltaY: -100,
+      clientX: 600,
+      clientY: 300,
+      cancelable: true,
+    });
+    if (!Number.isFinite(wheelEvent.clientX)) {
+      /* eslint-disable functional/immutable-data -- Happy DOM WheelEvent omits MouseEvent coordinates */
+      Object.defineProperties(wheelEvent, {
+        clientX: { value: 600 },
+        clientY: { value: 300 },
+      });
+      /* eslint-enable functional/immutable-data -- restore ESLint rule after WheelEvent polyfill */
+    }
+    await act(async () => {
+      canvas.dispatchEvent(wheelEvent);
+    });
+
+    expect(wheelEvent.defaultPrevented).toBe(true);
+    const zoomedCall = activeContext.fillRect.mock
+      .calls[0] as readonly number[];
+    expect(zoomedCall).toBeTruthy();
+    // Zooming in increases rendered bin width and shifts x leftward because cursor is right of center.
+    expect(zoomedCall[2]).toBeGreaterThan(initialCall[2]);
+    expect(zoomedCall[0]).toBeLessThan(initialCall[0]);
+    expect(spaceId).toBeTruthy();
+  });
+
+  it("inspects bin name, SKU, footprint, and count on hover and click in Select mode", async () => {
+    const spaceId = setUpSolverSpace();
+    const templateId = useStore.getState().spaces[0].templateId;
+    useStore
+      .getState()
+      .setConstraintForSpace(
+        templateId,
+        createSpaceConstraint("gridfinity-1x1x1", 2, 2),
+      );
+    const binSpec = findBinById(ALL_BINS, binId("gridfinity-1x1x1"));
+    expect(binSpec).toBeTruthy();
+    if (!binSpec) return;
+
+    const { container } = renderLayoutCanvas();
+    const canvas = container.querySelector("canvas");
+    expect(canvas).toBeTruthy();
+    if (!canvas) return;
+
+    /* eslint-disable functional/immutable-data -- mock getBoundingClientRect for hit-testing */
+    canvas.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 600,
+        right: 800,
+        bottom: 600,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      }) as DOMRect;
+    /* eslint-enable functional/immutable-data -- restore ESLint rule after DOMRect mock */
+
+    const firstBinRect = activeContext.fillRect.mock
+      .calls[0] as readonly number[];
+    const hitX = firstBinRect[0] + firstBinRect[2] / 2;
+    const hitY = firstBinRect[1] + firstBinRect[3] / 2;
+
+    // Hover in Select mode shows details.
+    fireEvent.mouseMove(canvas, { clientX: hitX, clientY: hitY });
+    expect(screen.getByTestId("bin-inspector-name").textContent).toBe(
+      binSpec.name,
+    );
+    expect(screen.getByTestId("bin-inspector-sku").textContent).toBe(
+      binSpec.sku,
+    );
+    expect(screen.getByTestId("bin-inspector-footprint").textContent).toContain(
+      "in",
+    );
+    expect(screen.getByTestId("bin-inspector-count").textContent).toBe("36");
+
+    // Mouse leave clears hover-only details.
+    fireEvent.mouseLeave(canvas);
+    expect(screen.queryByTestId("bin-inspector")).toBeNull();
+
+    // Click pins details even after mouse leave.
+    fireEvent.click(canvas, { clientX: hitX, clientY: hitY });
+    fireEvent.mouseLeave(canvas);
+    expect(screen.getByTestId("bin-inspector")).toBeTruthy();
+
+    // Clicking empty space clears pinned details.
+    fireEvent.click(canvas, { clientX: 5, clientY: 5 });
+    expect(screen.queryByTestId("bin-inspector")).toBeNull();
+
+    // Pan mode does not inspect bins on hover or click.
+    await act(async () => {
+      useStore.getState().setMode("pan");
+    });
+    fireEvent.mouseMove(canvas, { clientX: hitX, clientY: hitY });
+    fireEvent.click(canvas, { clientX: hitX, clientY: hitY });
+    expect(screen.queryByTestId("bin-inspector")).toBeNull();
+    expect(spaceId).toBeTruthy();
   });
 });
