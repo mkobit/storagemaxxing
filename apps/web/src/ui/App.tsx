@@ -1,7 +1,8 @@
-import React, { useId, useRef, useState } from "react";
+import React, { useEffect, useId, useRef, useState } from "react";
 import { AppHeader } from "./AppHeader";
 import { LayoutCanvas } from "./LayoutCanvas";
 import { useStore } from "@storagemaxxing/store/useStore";
+import { parseSketchFromUrl } from "@storagemaxxing/store/SketchSerialization";
 import { BOMPanel } from "./BOMPanel";
 import { ConstraintEditorPanel } from "./ConstraintEditorPanel";
 import { OptionsPanel } from "./options/OptionsPanel";
@@ -36,11 +37,25 @@ const getNextTabIndex = (key: string, index: number): number | null => {
 
 export const App: React.FC = () => {
   const hasHydrated = useStore((state) => state._hasHydrated);
+  const loadSketch = useStore((state) => state.loadSketch);
+  const hasRestoredUrlRef = useRef(false);
   const [activeTab, setActiveTab] = useState<WorkspaceTab>("layout");
   const baseId = useId();
   const tabRefs = useRef<
     Partial<Record<WorkspaceTab, HTMLButtonElement | null>>
   >({});
+
+  useEffect(() => {
+    if (!hasHydrated || hasRestoredUrlRef.current) {
+      return;
+    }
+    // eslint-disable-next-line functional/immutable-data -- ref tracks one-time URL restoration across re-renders
+    hasRestoredUrlRef.current = true;
+    const urlSketch = parseSketchFromUrl(window.location.href);
+    if (urlSketch) {
+      loadSketch(urlSketch);
+    }
+  }, [hasHydrated, loadSketch]);
 
   if (!hasHydrated) {
     return <div>Loading...</div>;
