@@ -12,7 +12,7 @@ describe("bom-panel", () => {
   it("BOMPanel has the glass panel treatment in both themes", async () => {
     const baseUrl = await getDefaultBaseUrl();
     await withWebViewPage(baseUrl, async (page) => {
-      await page.getByRole("button", { name: "BOM" }).click();
+      await page.getByRole("tab", { name: "BOM" }).click();
 
       const panel = page.getByTestId("bom-panel");
       await expectLocator(panel).toHaveCSS("backdrop-filter", /^(?!none$)/);
