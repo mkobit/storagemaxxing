@@ -77,13 +77,13 @@ const base64UrlToBytes = (encoded: string): Uint8Array => {
   return Uint8Array.from(binary, (char) => char.charCodeAt(0));
 };
 
-export const encodeSketchToParam = (sketch: Sketch): string => {
+const encodeSketchToParam = (sketch: Sketch): string => {
   const json = JSON.stringify(sketch);
   const bytes = new TextEncoder().encode(json);
   return bytesToBase64Url(bytes);
 };
 
-export const decodeSketchFromParam = (encoded: string): Sketch => {
+const decodeSketchFromParam = (encoded: string): Sketch => {
   const bytes = base64UrlToBytes(encoded);
   const json = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
   return parseSketch(json);
