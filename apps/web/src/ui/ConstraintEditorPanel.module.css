@@ -1,14 +1,26 @@
 .emptyPanel {
-  inline-size: 20rem;
+  inline-size: 100%;
   color: var(--color-text-secondary);
+
+  @media (min-width: 768px) {
+    inline-size: 20rem;
+    flex-shrink: 0;
+  }
 }
 
 .panel {
   display: flex;
-  inline-size: 20rem;
+  inline-size: 100%;
+  block-size: 100%;
   flex-direction: column;
   gap: 1.5rem;
   overflow-y: auto;
+  overscroll-behavior: contain;
+
+  @media (min-width: 768px) {
+    inline-size: 20rem;
+    flex-shrink: 0;
+  }
 }
 
 .section {
@@ -73,7 +85,9 @@
 }
 
 .catalogItemName {
-  max-inline-size: 10rem;
+  flex: 1;
+  min-inline-size: 0;
+  margin-inline-end: 0.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

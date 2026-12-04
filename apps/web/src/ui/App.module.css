@@ -1,6 +1,7 @@
 .shell {
   display: flex;
-  block-size: 100vh;
+  block-size: 100dvh;
+  inline-size: 100%;
   flex-direction: column;
 }
 
@@ -62,21 +63,75 @@
   }
 }
 
+.mobileLayoutTabBar {
+  @media (min-width: 768px) {
+    display: none;
+  }
+}
+
 .workspace {
   display: flex;
   flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
   overflow: hidden;
 }
 
-.panelFlex {
+.layoutPanel {
   display: flex;
   flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
   overflow: hidden;
+}
+
+.layoutSplit {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+
+  @media (min-width: 768px) {
+    flex-direction: row;
+  }
+}
+
+.constraintsPane {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+
+  @media (min-width: 768px) {
+    flex: 0 0 auto;
+  }
+}
+
+.canvasPane {
+  display: flex;
+  flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
+  overflow: hidden;
+}
+
+.mobilePaneHidden {
+  display: none;
+
+  @media (min-width: 768px) {
+    display: flex;
+  }
 }
 
 .panelBlock {
   display: block;
   flex: 1;
+  min-block-size: 0;
+  min-inline-size: 0;
   overflow: hidden;
 }
 
