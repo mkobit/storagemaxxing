@@ -582,5 +582,40 @@ describe("ConstraintEditorPanel", () => {
       expect(screen.getByText("Schaller 2x3 - 2 inch depth")).toBeTruthy();
       expect(screen.queryByText("Schaller 2x4 - 2 inch depth")).toBeNull();
     });
+
+    it("supports fuzzy abbreviations, out-of-order tokens, and minor typos while respecting active system", () => {
+      render(<ConstraintEditorPanel />);
+      const searchInput = screen.getByTestId("catalog-search");
+
+      // Abbreviation without hyphen matches SKU
+      fireEvent.change(searchInput, { target: { value: "gf113" } });
+      expect(screen.getByText("Gridfinity 1x1x3")).toBeTruthy();
+      expect(screen.queryByText("Gridfinity 1x1x4")).toBeNull();
+
+      // Out-of-order tokens match accessory name
+      fireEvent.change(searchInput, { target: { value: "hook gridfinity" } });
+      expect(screen.getByText("Gridfinity Hook Plate 1x1")).toBeTruthy();
+      expect(screen.getByText("No matching bins found")).toBeTruthy();
+
+      // Minor typo in word matches name
+      fireEvent.change(searchInput, { target: { value: "divder" } });
+      expect(screen.getByText("Gridfinity Divider Insert 1x1")).toBeTruthy();
+
+      // Fuzzy query for another system does not leak into active system
+      fireEvent.change(searchInput, { target: { value: "shaller 2x3" } });
+      expect(screen.queryByText("Schaller 2x3 - 2 inch depth")).toBeNull();
+      expect(screen.getByText("No matching bins found")).toBeTruthy();
+    });
+
+    it("ranks exact and prefix matches ahead of looser fuzzy matches", () => {
+      render(<ConstraintEditorPanel />);
+      const searchInput = screen.getByTestId("catalog-search");
+
+      fireEvent.change(searchInput, { target: { value: "gf-113" } });
+      const addButtons = screen.getAllByTestId(/^add-bin-/);
+      expect(addButtons[0]?.getAttribute("data-testid")).toBe(
+        "add-bin-gridfinity-1x1x3",
+      );
+    });
   });
 });

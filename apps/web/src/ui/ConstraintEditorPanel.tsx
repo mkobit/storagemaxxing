@@ -10,6 +10,7 @@ import {
 } from "@storagemaxxing/assembly/SpaceConstraint";
 import type { SpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
 import { binColorForIndex } from "./binColorPalette";
+import { filterCatalogItems } from "./catalogSearch";
 import { isBinInstallationAllowed } from "@storagemaxxing/store/layoutSelectors";
 import { Button } from "./primitives/Button";
 import { Field } from "./primitives/Field";
@@ -72,13 +73,6 @@ const getTemplateSettings = (activeTemplate: SpaceTemplate | undefined) => {
     obstacles: activeTemplate?.obstacles ?? [],
   };
 };
-
-const matchesCatalogSearch = (
-  item: BinSpec,
-  normalizedQuery: string,
-): boolean =>
-  item.name.toLowerCase().includes(normalizedQuery) ||
-  item.sku.toLowerCase().includes(normalizedQuery);
 
 type CatalogItemRowProps = {
   readonly item: BinSpec;
@@ -176,12 +170,10 @@ export const ConstraintEditorPanel: React.FC = () => {
     (item) => item.kind === "accessory",
   );
 
-  const normalizedQuery = searchQuery.toLowerCase();
-  const filteredBins = compatibleBins.filter((bin) =>
-    matchesCatalogSearch(bin, normalizedQuery),
-  );
-  const filteredAccessories = compatibleAccessories.filter((accessory) =>
-    matchesCatalogSearch(accessory, normalizedQuery),
+  const filteredBins = filterCatalogItems(compatibleBins, searchQuery);
+  const filteredAccessories = filterCatalogItems(
+    compatibleAccessories,
+    searchQuery,
   );
 
   const handleConstraintChange = (newConstraint: SpaceConstraint) => {
