@@ -9,6 +9,8 @@ export type ToolbarProps = {
   readonly onFit?: () => void;
   readonly wireframeEnabled?: boolean;
   readonly onToggleWireframe?: () => void;
+  readonly shortcutsOpen?: boolean;
+  readonly onToggleShortcuts?: () => void;
 };
 
 export const Toolbar: React.FC<ToolbarProps> = ({
@@ -17,6 +19,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onFit,
   wireframeEnabled = false,
   onToggleWireframe,
+  shortcutsOpen = false,
+  onToggleShortcuts,
 }) => {
   const mode = useStore((state) => state.mode);
   const setMode = useStore((state) => state.setMode);
@@ -83,6 +87,20 @@ export const Toolbar: React.FC<ToolbarProps> = ({
         onClick={onToggleWireframe}
       >
         Wireframe preview
+      </Button>
+
+      <div className={styles.divider} />
+
+      <Button
+        size="sm"
+        data-testid="shortcuts-help-trigger"
+        aria-label="Keyboard shortcuts"
+        aria-haspopup="dialog"
+        aria-expanded={shortcutsOpen}
+        title="Keyboard shortcuts (?)"
+        onClick={onToggleShortcuts}
+      >
+        ?
       </Button>
     </div>
   );

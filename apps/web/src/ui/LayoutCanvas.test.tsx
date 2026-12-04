@@ -998,4 +998,125 @@ describe("LayoutCanvas", () => {
     expect(formatRulerDimension(10, "mm")).toBe("254 mm");
     expect(formatRulerDimension(14, "mm")).toBe("355.6 mm");
   });
+
+  it("toggles the keyboard shortcuts popover with '?' and toolbar button, and closes with Escape or close button", () => {
+    setUpSolverSpace();
+    renderLayoutCanvas();
+
+    const trigger = screen.getByTestId("shortcuts-help-trigger");
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("shortcuts-popover")).toBeNull();
+
+    fireEvent.keyDown(window, { key: "?" });
+    expect(screen.getByTestId("shortcuts-popover")).toBeTruthy();
+    expect(trigger.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("shortcuts-popover")).toBeNull();
+    expect(trigger.getAttribute("aria-expanded")).toBe("false");
+
+    fireEvent.click(trigger);
+    expect(screen.getByTestId("shortcuts-popover")).toBeTruthy();
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Close keyboard shortcuts" }),
+    );
+    expect(screen.queryByTestId("shortcuts-popover")).toBeNull();
+  });
+
+  it("switches between 2D and 3D wireframe modes with '2' and '3' shortcuts", () => {
+    setUpSolverSpace();
+    renderLayoutCanvas();
+
+    const toggle = screen.getByTestId("wireframe-toggle");
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.keyDown(window, { key: "3" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.keyDown(window, { key: "2" });
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("resets viewport zoom and pan with 'R' shortcut", () => {
+    setUpSolverSpace();
+    renderLayoutCanvas();
+
+    const initialSpaceRect = activeContext.strokeRect.mock.calls[0];
+    fireEvent.click(screen.getByTestId("viewport-zoom-in"));
+    const zoomedSpaceRect =
+      activeContext.strokeRect.mock.calls[
+        activeContext.strokeRect.mock.calls.length - 1
+      ];
+    expect(zoomedSpaceRect).not.toEqual(initialSpaceRect);
+
+    activeContext.strokeRect.mockClear();
+    fireEvent.keyDown(window, { key: "r" });
+    const resetSpaceRect = activeContext.strokeRect.mock.calls[0];
+    expect(resetSpaceRect).toEqual(initialSpaceRect);
+  });
+
+  it("clears pinned bin selection when Escape is pressed on window", () => {
+    setUpSolverSpace();
+    const templateId = useStore.getState().spaces[0].templateId;
+    useStore
+      .getState()
+      .setConstraintForSpace(
+        templateId,
+        createSpaceConstraint("gridfinity-1x1x1", 2, 2),
+      );
+    const { container } = renderLayoutCanvas();
+    const canvas = container.querySelector("canvas");
+    expect(canvas).toBeTruthy();
+    if (!canvas) return;
+
+    /* eslint-disable functional/immutable-data -- mock getBoundingClientRect for hit-testing */
+    canvas.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 600,
+        right: 800,
+        bottom: 600,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      }) as DOMRect;
+    /* eslint-enable functional/immutable-data -- restore ESLint rule after DOMRect mock */
+
+    const firstBinRect = activeContext.fillRect.mock
+      .calls[0] as readonly number[];
+    const hitX = firstBinRect[0] + firstBinRect[2] / 2;
+    const hitY = firstBinRect[1] + firstBinRect[3] / 2;
+
+    fireEvent.click(canvas, { clientX: hitX, clientY: hitY });
+    expect(screen.getByTestId("bin-inspector")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(screen.queryByTestId("bin-inspector")).toBeNull();
+  });
+
+  it("ignores keyboard shortcuts when focus is inside text inputs or modifier keys are held", () => {
+    setUpSolverSpace();
+    renderLayoutCanvas();
+
+    const input = document.createElement("input");
+    input.setAttribute("type", "text");
+    document.body.appendChild(input);
+    input.focus();
+
+    const toggle = screen.getByTestId("wireframe-toggle");
+    fireEvent.keyDown(input, { key: "?" });
+    fireEvent.keyDown(input, { key: "3" });
+    expect(screen.queryByTestId("shortcuts-popover")).toBeNull();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+
+    input.remove();
+
+    fireEvent.keyDown(window, { key: "?", ctrlKey: true });
+    fireEvent.keyDown(window, { key: "3", metaKey: true });
+    expect(screen.queryByTestId("shortcuts-popover")).toBeNull();
+    expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  });
 });
