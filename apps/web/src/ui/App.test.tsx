@@ -93,6 +93,34 @@ describe("App", () => {
     expect(optionsTab.getAttribute("aria-selected")).toBe("true");
   });
 
+  it("renders mobile layout pane tabs with roving tabIndex and keyboard navigation", () => {
+    renderApp();
+
+    const layoutTablist = screen.getByRole("tablist", { name: "Layout views" });
+    expect(layoutTablist).toBeTruthy();
+
+    const canvasTab = screen.getByRole("tab", { name: "Canvas" });
+    const constraintsTab = screen.getByRole("tab", { name: "Constraints" });
+
+    expect(canvasTab.getAttribute("aria-selected")).toBe("true");
+    expect(canvasTab.getAttribute("tabindex")).toBe("0");
+    expect(constraintsTab.getAttribute("aria-selected")).toBe("false");
+    expect(constraintsTab.getAttribute("tabindex")).toBe("-1");
+
+    canvasTab.focus();
+    fireEvent.keyDown(canvasTab, { key: "ArrowRight" });
+    expect(document.activeElement).toBe(constraintsTab);
+    expect(constraintsTab.getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.keyDown(constraintsTab, { key: "Home" });
+    expect(document.activeElement).toBe(canvasTab);
+    expect(canvasTab.getAttribute("aria-selected")).toBe("true");
+
+    fireEvent.keyDown(canvasTab, { key: "End" });
+    expect(document.activeElement).toBe(constraintsTab);
+    expect(constraintsTab.getAttribute("aria-selected")).toBe("true");
+  });
+
   it("restores a space from a shareable URL hash after hydration", async () => {
     const template = createSpaceTemplate(
       "template-url",
