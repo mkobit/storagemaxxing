@@ -1,6 +1,7 @@
 import React, {
   useRef,
   useEffect,
+  useId,
   useMemo,
   useState,
   useCallback,
@@ -700,9 +701,25 @@ type ResolvedCanvasProps = {
   readonly wireframeEnabled: boolean;
   readonly zoomLevel: number;
   readonly panOffset: PanOffset;
+  readonly isShortcutsOpen: boolean;
   readonly onPanChange: (offset: PanOffset) => void;
   readonly onViewportChange: (zoom: number, pan: PanOffset) => void;
 };
+
+const isEditableEventTarget = (target: EventTarget | null): boolean => {
+  if (!(target instanceof HTMLElement)) {
+    return false;
+  }
+  if (target.isContentEditable) {
+    return true;
+  }
+  const tagName = target.tagName;
+  return tagName === "INPUT" || tagName === "TEXTAREA" || tagName === "SELECT";
+};
+
+const hasOpenModalDialog = (): boolean =>
+  typeof document !== "undefined" &&
+  document.querySelector("dialog[open]") !== null;
 
 const useCanvasViewportMetrics = (
   wrapperRef: React.RefObject<HTMLDivElement | null>,
@@ -797,6 +814,7 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   wireframeEnabled,
   zoomLevel,
   panOffset,
+  isShortcutsOpen,
   onPanChange,
   onViewportChange,
 }) => {
@@ -881,11 +899,23 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
     setHoveredEntry(null);
   };
 
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-    if (e.key === "Escape" && selectedBin) {
-      setSelectedEntry(null);
-    }
-  };
+  useEffect(() => {
+    const handleWindowKeyDown = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.key !== "Escape") return;
+      if (isShortcutsOpen || hasOpenModalDialog()) return;
+      if (
+        isEditableEventTarget(event.target) ||
+        isEditableEventTarget(document.activeElement)
+      ) {
+        return;
+      }
+      if (selectedBin) {
+        setSelectedEntry(null);
+      }
+    };
+    window.addEventListener("keydown", handleWindowKeyDown);
+    return () => window.removeEventListener("keydown", handleWindowKeyDown);
+  }, [isShortcutsOpen, selectedBin]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -926,12 +956,7 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   );
 
   return (
-    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape key dismisses pinned bin inspection details
-    <div
-      ref={wrapperRef}
-      className={styles.canvasWrapper}
-      onKeyDown={handleKeyDown}
-    >
+    <div ref={wrapperRef} className={styles.canvasWrapper}>
       <canvas
         ref={canvasRef}
         width={Math.round(canvasSize.width * devicePixelRatio)}
@@ -987,6 +1012,7 @@ type ResolutionProps = {
   readonly wireframeEnabled: boolean;
   readonly zoomLevel: number;
   readonly panOffset: { readonly x: number; readonly y: number };
+  readonly isShortcutsOpen: boolean;
   readonly onPanChange: (offset: {
     readonly x: number;
     readonly y: number;
@@ -1046,6 +1072,7 @@ const renderResolution = ({
   wireframeEnabled,
   zoomLevel,
   panOffset,
+  isShortcutsOpen,
   onPanChange,
   onViewportChange,
   onCreateSpace,
@@ -1078,6 +1105,7 @@ const renderResolution = ({
       wireframeEnabled={wireframeEnabled}
       zoomLevel={zoomLevel}
       panOffset={panOffset}
+      isShortcutsOpen={isShortcutsOpen}
       onPanChange={onPanChange}
       onViewportChange={onViewportChange}
     />
@@ -1184,6 +1212,148 @@ const SolverStatus: React.FC<{
   );
 };
 
+const SHORTCUT_ITEMS: readonly {
+  readonly keyLabel: string;
+  readonly description: string;
+}[] = [
+  { keyLabel: "?", description: "Toggle keyboard shortcuts" },
+  { keyLabel: "R", description: "Reset viewport" },
+  { keyLabel: "2", description: "Switch to 2D view" },
+  { keyLabel: "3", description: "Switch to 3D wireframe view" },
+  { keyLabel: "Esc", description: "Clear selection or close popover" },
+];
+
+const supportsNativePopover = (): boolean =>
+  typeof HTMLElement !== "undefined" &&
+  typeof HTMLElement.prototype.showPopover === "function";
+
+const ShortcutsPopover: React.FC<{
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}> = ({ open, onOpenChange }) => {
+  const popoverRef = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  const nativePopover = supportsNativePopover();
+
+  useEffect(() => {
+    const el = popoverRef.current;
+    if (!nativePopover || !el || !open) return;
+
+    const handleToggle = () => {
+      onOpenChange(el.matches(":popover-open"));
+    };
+    el.addEventListener("toggle", handleToggle);
+    if (!el.matches(":popover-open")) {
+      el.showPopover();
+    }
+    return () => {
+      el.removeEventListener("toggle", handleToggle);
+      if (el.matches(":popover-open")) {
+        el.hidePopover();
+      }
+    };
+  }, [nativePopover, open, onOpenChange]);
+
+  useEffect(() => {
+    if (nativePopover || !open) return;
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        onOpenChange(false);
+      }
+    };
+    const handleMouseDown = (event: MouseEvent) => {
+      const el = popoverRef.current;
+      if (el && event.target instanceof Node && !el.contains(event.target)) {
+        onOpenChange(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    window.addEventListener("mousedown", handleMouseDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      window.removeEventListener("mousedown", handleMouseDown);
+    };
+  }, [nativePopover, open, onOpenChange]);
+
+  if (!open) {
+    return null;
+  }
+
+  return (
+    <div
+      ref={popoverRef}
+      popover="auto"
+      role="dialog"
+      aria-labelledby={titleId}
+      data-testid="shortcuts-popover"
+      className={styles.shortcutsPopover}
+    >
+      <div className={styles.shortcutsHeader}>
+        <h2 id={titleId} className={styles.shortcutsTitle}>
+          Keyboard shortcuts
+        </h2>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          aria-label="Close keyboard shortcuts"
+          onClick={() => onOpenChange(false)}
+        >
+          ×
+        </Button>
+      </div>
+      <dl className={styles.shortcutsList}>
+        {SHORTCUT_ITEMS.map((item) => (
+          <div key={item.keyLabel} className={styles.shortcutRow}>
+            <dt>
+              <kbd className={styles.shortcutKey}>{item.keyLabel}</kbd>
+            </dt>
+            <dd>{item.description}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  );
+};
+
+const shouldIgnoreCanvasShortcut = (
+  event: KeyboardEvent,
+  isCreateSpaceOpen: boolean,
+): boolean =>
+  event.defaultPrevented ||
+  event.ctrlKey ||
+  event.metaKey ||
+  event.altKey ||
+  isCreateSpaceOpen ||
+  hasOpenModalDialog() ||
+  isEditableEventTarget(event.target) ||
+  isEditableEventTarget(document.activeElement);
+
+const getCanvasShortcutAction = (
+  key: string,
+  actions: {
+    readonly toggleShortcuts: () => void;
+    readonly resetViewport: () => void;
+    readonly show2D: () => void;
+    readonly show3D: () => void;
+  },
+): (() => void) | null => {
+  switch (key) {
+    case "?":
+      return actions.toggleShortcuts;
+    case "r":
+    case "R":
+      return actions.resetViewport;
+    case "2":
+      return actions.show2D;
+    case "3":
+      return actions.show3D;
+    default:
+      return null;
+  }
+};
+
 export const LayoutCanvas: React.FC = () => {
   const activeSpaceId = useStore((state) => state.activeSpaceId);
   const spaces = useStore((state) => state.spaces);
@@ -1198,6 +1368,7 @@ export const LayoutCanvas: React.FC = () => {
   const [zoomLevel, setZoomLevel] = useState(1);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [isCreateSpaceOpen, setIsCreateSpaceOpen] = useState(false);
+  const [isShortcutsOpen, setIsShortcutsOpen] = useState(false);
 
   const resolution = useMemo(
     () =>
@@ -1223,10 +1394,10 @@ export const LayoutCanvas: React.FC = () => {
 
   const handleZoomIn = () => setZoomLevel((z) => clampZoom(z * 1.25));
   const handleZoomOut = () => setZoomLevel((z) => clampZoom(z / 1.25));
-  const handleFit = () => {
+  const handleFit = useCallback(() => {
     setZoomLevel(1);
     setPanOffset({ x: 0, y: 0 });
-  };
+  }, []);
   const handleViewportChange = useCallback(
     (nextZoom: number, nextPan: { readonly x: number; readonly y: number }) => {
       setZoomLevel(nextZoom);
@@ -1236,12 +1407,36 @@ export const LayoutCanvas: React.FC = () => {
   );
   const handleToggleWireframe = () =>
     setWireframeEnabled((enabled) => !enabled);
+  const handleToggleShortcuts = useCallback(
+    () => setIsShortcutsOpen((open) => !open),
+    [],
+  );
   const handleTrySampleDrawer = () => {
     const { template, space } = buildStarterDrawer(DEFAULT_STARTER_DRAWER);
     addTemplate(template);
     addSpace(space);
     setActiveSpace(space.id);
   };
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (shouldIgnoreCanvasShortcut(event, isCreateSpaceOpen)) {
+        return;
+      }
+      const action = getCanvasShortcutAction(event.key, {
+        toggleShortcuts: handleToggleShortcuts,
+        resetViewport: handleFit,
+        show2D: () => setWireframeEnabled(false),
+        show3D: () => setWireframeEnabled(true),
+      });
+      if (!action) return;
+      event.preventDefault();
+      action();
+    };
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [handleFit, handleToggleShortcuts, isCreateSpaceOpen]);
 
   return (
     <div className={styles.container} data-testid="layout-canvas-container">
@@ -1251,6 +1446,8 @@ export const LayoutCanvas: React.FC = () => {
         onFit={handleFit}
         wireframeEnabled={wireframeEnabled}
         onToggleWireframe={handleToggleWireframe}
+        shortcutsOpen={isShortcutsOpen}
+        onToggleShortcuts={handleToggleShortcuts}
       />
       {resolution.kind === "resolved" && <SolverStatus run={solverRun} />}
       <PackingFailuresBanner resolution={resolution} />
@@ -1270,12 +1467,17 @@ export const LayoutCanvas: React.FC = () => {
           wireframeEnabled,
           zoomLevel,
           panOffset,
+          isShortcutsOpen,
           onPanChange: setPanOffset,
           onViewportChange: handleViewportChange,
           onCreateSpace: () => setIsCreateSpaceOpen(true),
           onTrySampleDrawer: handleTrySampleDrawer,
         })}
       </div>
+      <ShortcutsPopover
+        open={isShortcutsOpen}
+        onOpenChange={setIsShortcutsOpen}
+      />
       <CreateSpaceDialog
         isOpen={isCreateSpaceOpen}
         onClose={() => setIsCreateSpaceOpen(false)}
