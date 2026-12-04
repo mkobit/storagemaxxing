@@ -46,7 +46,6 @@
 
 .badge {
   position: absolute;
-  inset-block-start: 0.5rem;
   border-radius: var(--radius-sm);
   border: 1px solid var(--color-border-default);
   background-color: var(--color-surface-raised);
@@ -58,6 +57,7 @@
 }
 
 .validityBadge {
+  inset-block-start: 0.5rem;
   inset-inline-start: 0.5rem;
   display: flex;
   align-items: center;
@@ -66,8 +66,15 @@
 }
 
 .unresolvedBadge {
+  inset-block-start: 0.5rem;
   inset-inline-end: 0.5rem;
   color: var(--color-status-danger);
+}
+
+.unitBadge {
+  inset-block-end: 0.5rem;
+  inset-inline-end: 0.5rem;
+  color: var(--color-text-secondary);
 }
 
 .binInspector {

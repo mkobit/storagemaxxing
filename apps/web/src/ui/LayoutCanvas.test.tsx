@@ -6,7 +6,12 @@ mock.module("idb-keyval", () => ({
 }));
 
 import { act, render, screen, fireEvent } from "@testing-library/react";
-import { LayoutCanvas, drawSpaceBounds, LayoutTransform } from "./LayoutCanvas";
+import {
+  LayoutCanvas,
+  drawSpaceBounds,
+  formatRulerDimension,
+  LayoutTransform,
+} from "./LayoutCanvas";
 import { ThemeProvider } from "./theme/ThemeProvider";
 import { useStore } from "@storagemaxxing/store/useStore";
 import { initialState } from "@storagemaxxing/store/StoreTypes";
@@ -50,11 +55,15 @@ type MockCanvasContext = {
   readonly lineTo: ReturnType<typeof mock>;
   readonly stroke: ReturnType<typeof mock>;
   readonly fillText: ReturnType<typeof mock>;
+  readonly measureText: ReturnType<typeof mock>;
+  readonly translate: ReturnType<typeof mock>;
+  readonly rotate: ReturnType<typeof mock>;
   readonly setTransform: ReturnType<typeof mock>;
   readonly fillStyle: string;
   readonly strokeStyle: string;
   readonly lineWidth: number;
   readonly font: string;
+  readonly textAlign: string;
   readonly textBaseline: string;
 };
 
@@ -73,11 +82,15 @@ const createMockContext = (): MockCanvasContext => ({
   lineTo: mock(),
   stroke: mock(),
   fillText: mock(),
+  measureText: mock((text: string) => ({ width: text.length * 6 })),
+  translate: mock(),
+  rotate: mock(),
   setTransform: mock(),
   fillStyle: "",
   strokeStyle: "",
   lineWidth: 1,
   font: "",
+  textAlign: "",
   textBaseline: "",
 });
 
@@ -99,6 +112,10 @@ describe("LayoutCanvas", () => {
     activeContext.moveTo.mockClear();
     activeContext.lineTo.mockClear();
     activeContext.stroke.mockClear();
+    activeContext.fillText.mockClear();
+    activeContext.measureText.mockClear();
+    activeContext.translate.mockClear();
+    activeContext.rotate.mockClear();
     activeContext.setTransform.mockClear();
 
     // eslint-disable-next-line functional/immutable-data -- mock getContext for Happy DOM canvas testing
@@ -877,5 +894,108 @@ describe("LayoutCanvas", () => {
     fireEvent.click(canvas, { clientX: hitX, clientY: hitY });
     expect(screen.queryByTestId("bin-inspector")).toBeNull();
     expect(spaceId).toBeTruthy();
+  });
+
+  it("renders 2D edge dimension rulers and unit badge in inches by default", () => {
+    const spaceId = SpaceInstanceIdSchema.parse("inch-space");
+    const templateId = SpaceTemplateIdSchema.parse("inch-template");
+    useStore.setState({
+      activeSpaceId: spaceId,
+      spaces: [
+        SpaceInstanceSchema.parse({
+          id: spaceId,
+          templateId,
+          name: "Inch space",
+          count: 1,
+          constraints: {},
+        }),
+      ],
+      templatesById: {
+        [templateId]: createSpaceTemplate(
+          templateId,
+          createDimensions3D(14, 10, 4),
+          "top",
+        ),
+      },
+    });
+
+    const { container } = renderLayoutCanvas();
+    expect(screen.getByTestId("layout-unit-badge").textContent).toBe(
+      "Units: in",
+    );
+    const canvas = container.querySelector("canvas");
+    expect(canvas?.getAttribute("aria-label")).toBe(
+      "2D layout canvas, 14 in by 10 in",
+    );
+
+    const renderedLabels = activeContext.fillText.mock.calls.map(
+      (call: readonly unknown[]) => call[0],
+    );
+    expect(renderedLabels).toContain("14 in");
+    expect(renderedLabels).toContain("10 in");
+    expect(activeContext.rotate).toHaveBeenCalledWith(-Math.PI / 2);
+  });
+
+  it("renders 2D edge dimension rulers and unit badge in millimeters when unitSystem is mm", () => {
+    const spaceId = SpaceInstanceIdSchema.parse("mm-space");
+    const templateId = SpaceTemplateIdSchema.parse("mm-template");
+    useStore.setState({
+      activeSpaceId: spaceId,
+      spaces: [
+        SpaceInstanceSchema.parse({
+          id: spaceId,
+          templateId,
+          name: "Metric space",
+          count: 1,
+          constraints: {},
+        }),
+      ],
+      templatesById: {
+        [templateId]: createSpaceTemplate(
+          templateId,
+          createDimensions3D(14, 10, 4),
+          "top",
+          { unitSystem: "mm" },
+        ),
+      },
+    });
+
+    const { container } = renderLayoutCanvas();
+    expect(screen.getByTestId("layout-unit-badge").textContent).toBe(
+      "Units: mm",
+    );
+    const canvas = container.querySelector("canvas");
+    expect(canvas?.getAttribute("aria-label")).toBe(
+      "2D layout canvas, 355.6 mm by 254 mm",
+    );
+
+    const renderedLabels = activeContext.fillText.mock.calls.map(
+      (call: readonly unknown[]) => call[0],
+    );
+    expect(renderedLabels).toContain("355.6 mm");
+    expect(renderedLabels).toContain("254 mm");
+  });
+
+  it("omits 2D edge dimension rulers when wireframe mode is enabled", () => {
+    setUpSolverSpace();
+    renderLayoutCanvas();
+
+    activeContext.fillText.mockClear();
+    fireEvent.click(screen.getByTestId("wireframe-toggle"));
+
+    const renderedLabels = activeContext.fillText.mock.calls.map(
+      (call: readonly unknown[]) => call[0],
+    );
+    expect(renderedLabels).not.toContain("10 in");
+    expect(screen.getByTestId("layout-unit-badge").textContent).toBe(
+      "Units: in",
+    );
+  });
+
+  it("formats ruler dimensions for inches and millimeters", () => {
+    expect(formatRulerDimension(14, "in")).toBe("14 in");
+    expect(formatRulerDimension(14.5, "in")).toBe("14.5 in");
+    expect(formatRulerDimension(10, "mm")).toBe("254 mm");
+    expect(formatRulerDimension(14, "mm")).toBe("355.6 mm");
   });
 });
