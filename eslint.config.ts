@@ -170,7 +170,7 @@ export default tseslint.config(
     // are inherently expression-statement-driven, same category as apps/web
     // above -- but immutability (no-let, immutable-data, readonly) still
     // applies, unlike scripts/** which stays fully lint-ignored.
-    files: [".agents/hooks/**/*.ts"],
+    files: [".agents/hooks/**/*.ts", ".agents/durable-records/**/*.ts"],
     ignores: ["**/*.test.ts"],
     rules: {
       "functional/no-expression-statements": "off",
@@ -181,7 +181,10 @@ export default tseslint.config(
     // set up once, torn down in afterAll) -- same idiom no other test file in
     // the repo needs, since packages/apps tests don't share a spawned git repo
     // fixture across cases.
-    files: [".agents/hooks/**/*.test.ts"],
+    files: [
+      ".agents/hooks/**/*.test.ts",
+      ".agents/durable-records/**/*.test.ts",
+    ],
     rules: {
       "functional/no-let": "off",
     },

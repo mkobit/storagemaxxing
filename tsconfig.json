@@ -35,6 +35,7 @@
     "apps/*/serve.ts",
     "eslint.config.ts",
     "scripts",
-    ".agents/hooks"
+    ".agents/hooks",
+    ".agents/durable-records"
   ]
 }

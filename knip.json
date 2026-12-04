@@ -14,7 +14,8 @@
         ".agents/hooks/lint-on-edit.ts",
         ".agents/hooks/typecheck-on-edit.ts",
         ".agents/hooks/git-commit-main-guard.ts",
-        ".agents/hooks/bead-close-commit-guard.ts"
+        ".agents/hooks/bead-close-commit-guard.ts",
+        ".agents/durable-records/friction.ts"
       ]
     },
     "packages/*": {
