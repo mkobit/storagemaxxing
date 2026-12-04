@@ -64,7 +64,7 @@ mock.module("@storagemaxxing/catalog/lookup", () => ({
     catalog.filter((bin) => bin.nominal.h <= maxDepth),
 }));
 
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, act } from "@testing-library/react";
 import { ConstraintEditorPanel } from "./ConstraintEditorPanel";
 import { useStore } from "@storagemaxxing/store/useStore";
 import { createSpaceConstraint } from "@storagemaxxing/assembly/SpaceConstraint";
@@ -528,6 +528,59 @@ describe("ConstraintEditorPanel", () => {
       expect(
         screen.queryByRole("button", { name: "Clear obstacles" }),
       ).toBeNull();
+    });
+  });
+
+  describe("catalog search", () => {
+    it("matches catalog bins and accessories by SKU case-insensitively", () => {
+      render(<ConstraintEditorPanel />);
+      const searchInput = screen.getByTestId("catalog-search");
+
+      fireEvent.change(searchInput, { target: { value: "gf-113" } });
+      expect(screen.getByText("Gridfinity 1x1x3")).toBeTruthy();
+      expect(screen.queryByText("Gridfinity 1x1x4")).toBeNull();
+      expect(screen.getByText("No matching accessories found")).toBeTruthy();
+
+      fireEvent.change(searchInput, { target: { value: "gf-acc-hook" } });
+      expect(screen.getByText("Gridfinity Hook Plate 1x1")).toBeTruthy();
+      expect(screen.getByText("No matching bins found")).toBeTruthy();
+    });
+
+    it("respects the active system when searching by SKU", () => {
+      render(<ConstraintEditorPanel />);
+      const searchInput = screen.getByTestId("catalog-search");
+
+      fireEvent.change(searchInput, { target: { value: "sch-223" } });
+      expect(screen.queryByText("Schaller 2x3 - 2 inch depth")).toBeNull();
+      expect(screen.getByText("No matching bins found")).toBeTruthy();
+
+      const schallerSpaceId = SpaceInstanceIdSchema.parse("space-schaller");
+      const schallerTemplateId =
+        SpaceTemplateIdSchema.parse("template-schaller");
+      const schallerSpace = SpaceInstanceSchema.parse({
+        id: schallerSpaceId,
+        templateId: schallerTemplateId,
+        name: "Hardware drawer",
+        count: 1,
+        constraints: {},
+        system: "schaller",
+      });
+      act(() => {
+        useStore.setState({
+          spaces: [schallerSpace],
+          activeSpaceId: schallerSpaceId,
+          templatesById: {
+            [schallerTemplateId]: createSpaceTemplate(
+              schallerTemplateId,
+              createDimensions3D(6, 6, 2),
+              "top",
+            ),
+          },
+        });
+      });
+
+      expect(screen.getByText("Schaller 2x3 - 2 inch depth")).toBeTruthy();
+      expect(screen.queryByText("Schaller 2x4 - 2 inch depth")).toBeNull();
     });
   });
 });

@@ -73,6 +73,13 @@ const getTemplateSettings = (activeTemplate: SpaceTemplate | undefined) => {
   };
 };
 
+const matchesCatalogSearch = (
+  item: BinSpec,
+  normalizedQuery: string,
+): boolean =>
+  item.name.toLowerCase().includes(normalizedQuery) ||
+  item.sku.toLowerCase().includes(normalizedQuery);
+
 type CatalogItemRowProps = {
   readonly item: BinSpec;
   readonly testIdPrefix: string;
@@ -169,11 +176,12 @@ export const ConstraintEditorPanel: React.FC = () => {
     (item) => item.kind === "accessory",
   );
 
+  const normalizedQuery = searchQuery.toLowerCase();
   const filteredBins = compatibleBins.filter((bin) =>
-    bin.name.toLowerCase().includes(searchQuery.toLowerCase()),
+    matchesCatalogSearch(bin, normalizedQuery),
   );
   const filteredAccessories = compatibleAccessories.filter((accessory) =>
-    accessory.name.toLowerCase().includes(searchQuery.toLowerCase()),
+    matchesCatalogSearch(accessory, normalizedQuery),
   );
 
   const handleConstraintChange = (newConstraint: SpaceConstraint) => {
