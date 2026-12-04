@@ -1,5 +1,9 @@
 import React from "react";
-import { BOMItem, BOMItemPrice } from "@storagemaxxing/assembly/BaseTypes";
+import {
+  BinSpecId,
+  BOMItem,
+  BOMItemPrice,
+} from "@storagemaxxing/assembly/BaseTypes";
 import { resolveSpecPrice } from "@storagemaxxing/assembly/bom";
 import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
 import { binId } from "@storagemaxxing/catalog/bin";
@@ -7,6 +11,10 @@ import styles from "./BOMRow.module.css";
 
 interface BOMRowProps {
   readonly item: BOMItem;
+  readonly isHovered?: boolean;
+  readonly isSelected?: boolean;
+  readonly onHoverChange?: (binId: BinSpecId | null) => void;
+  readonly onSelect?: (binId: BinSpecId) => void;
 }
 
 interface RowData {
@@ -60,20 +68,53 @@ const formatLineTotal = (price: BOMItemPrice): string => {
   }
 };
 
-export const BOMRow: React.FC<BOMRowProps> = ({ item }) => {
+const getRowClassName = (isHovered: boolean, isSelected: boolean): string =>
+  [
+    styles.row,
+    isHovered ? styles.rowHovered : "",
+    isSelected ? styles.rowSelected : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
+
+export const BOMRow: React.FC<BOMRowProps> = ({
+  item,
+  isHovered = false,
+  isSelected = false,
+  onHoverChange,
+  onSelect,
+}) => {
   const data = resolveRowData(item);
+  const isHighlighted = isHovered || isSelected;
 
   return (
     <tr
       key={item.binId}
-      className={styles.row}
+      className={getRowClassName(isHovered, isSelected)}
       data-testid={`bom-row-${item.binId}`}
       data-item-kind={data.kind}
+      data-highlighted={isHighlighted ? "true" : undefined}
+      data-selected={isSelected ? "true" : undefined}
+      onMouseEnter={() => onHoverChange?.(item.binId)}
+      onMouseLeave={() => onHoverChange?.(null)}
+      onClick={() => onSelect?.(item.binId)}
     >
       <td className={styles.cell}>{data.sku}</td>
       <td className={styles.cell}>
         <div className={styles.nameCell}>
-          <span>{data.name}</span>
+          <button
+            type="button"
+            className={styles.nameButton}
+            aria-pressed={isSelected}
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelect?.(item.binId);
+            }}
+            onFocus={() => onHoverChange?.(item.binId)}
+            onBlur={() => onHoverChange?.(null)}
+          >
+            {data.name}
+          </button>
           {data.isAccessory && (
             <span
               data-testid="accessory-badge"

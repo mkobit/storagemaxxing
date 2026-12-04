@@ -13,6 +13,7 @@ import {
   LayoutTransform,
 } from "./LayoutCanvas";
 import { ThemeProvider } from "./theme/ThemeProvider";
+import { BOMPanel } from "./BOMPanel";
 import { useStore } from "@storagemaxxing/store/useStore";
 import { initialState } from "@storagemaxxing/store/StoreTypes";
 import {
@@ -1118,5 +1119,83 @@ describe("LayoutCanvas", () => {
     fireEvent.keyDown(window, { key: "3", metaKey: true });
     expect(screen.queryByTestId("shortcuts-popover")).toBeNull();
     expect(toggle.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("syncs hover and click highlights between BOMPanel rows and LayoutCanvas", () => {
+    setUpSolverSpace();
+    const templateId = useStore.getState().spaces[0].templateId;
+    useStore
+      .getState()
+      .setConstraintForSpace(
+        templateId,
+        createSpaceConstraint("gridfinity-1x1x1", 2, 2),
+      );
+
+    const { container } = render(
+      <ThemeProvider>
+        <BOMPanel />
+        <LayoutCanvas />
+      </ThemeProvider>,
+    );
+    const canvas = container.querySelector("canvas");
+    expect(canvas).toBeTruthy();
+    if (!canvas) return;
+
+    /* eslint-disable functional/immutable-data -- mock getBoundingClientRect for hit-testing */
+    canvas.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 800,
+        height: 600,
+        right: 800,
+        bottom: 600,
+        x: 0,
+        y: 0,
+        toJSON: () => {},
+      }) as DOMRect;
+    /* eslint-enable functional/immutable-data -- restore ESLint rule after DOMRect mock */
+
+    const baseStrokeCount = activeContext.strokeRect.mock.calls.length;
+    const bomRow = screen.getByTestId("bom-row-gridfinity-1x1x1");
+
+    // Hovering a BOM row highlights all matching bins on LayoutCanvas.
+    activeContext.strokeRect.mockClear();
+    fireEvent.mouseEnter(bomRow);
+    expect(canvas.getAttribute("data-highlighted-bin-id")).toBe(
+      "gridfinity-1x1x1",
+    );
+    expect(activeContext.strokeRect.mock.calls.length).toBeGreaterThan(
+      baseStrokeCount,
+    );
+
+    // Leaving the BOM row clears the highlight.
+    fireEvent.mouseLeave(bomRow);
+    expect(canvas.getAttribute("data-highlighted-bin-id")).toBeNull();
+
+    // Clicking a BOM row pins the highlight on LayoutCanvas.
+    fireEvent.click(bomRow);
+    expect(canvas.getAttribute("data-highlighted-bin-id")).toBe(
+      "gridfinity-1x1x1",
+    );
+
+    // Clicking again clears the pinned highlight.
+    fireEvent.click(bomRow);
+    expect(canvas.getAttribute("data-highlighted-bin-id")).toBeNull();
+
+    // Hovering a bin on LayoutCanvas highlights the matching BOM row.
+    const firstBinRect = activeContext.fillRect.mock
+      .calls[0] as readonly number[];
+    const hitX = firstBinRect[0] + firstBinRect[2] / 2;
+    const hitY = firstBinRect[1] + firstBinRect[3] / 2;
+    fireEvent.mouseMove(canvas, { clientX: hitX, clientY: hitY });
+    expect(bomRow.getAttribute("data-highlighted")).toBe("true");
+
+    fireEvent.mouseLeave(canvas);
+    expect(bomRow.getAttribute("data-highlighted")).toBeNull();
+
+    // Clicking a bin on LayoutCanvas selects the matching BOM row.
+    fireEvent.click(canvas, { clientX: hitX, clientY: hitY });
+    expect(bomRow.getAttribute("data-selected")).toBe("true");
   });
 });

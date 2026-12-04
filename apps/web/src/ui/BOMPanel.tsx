@@ -15,6 +15,10 @@ export const BOMPanel: React.FC = () => {
   const spaces = useStore((state) => state.spaces);
   const templatesById = useStore((state) => state.templatesById);
   const solverResultsBySpace = useStore((state) => state.solverResultsBySpace);
+  const hoveredBinId = useStore((state) => state.hoveredBinId);
+  const selectedBinId = useStore((state) => state.selectedBinId);
+  const setHoveredBinId = useStore((state) => state.setHoveredBinId);
+  const setSelectedBinId = useStore((state) => state.setSelectedBinId);
 
   const aggregateBom = useMemo(() => {
     const resolutionsBySpace = selectPackingResultsBySpace({
@@ -41,7 +45,13 @@ export const BOMPanel: React.FC = () => {
       data-testid="bom-panel"
       className={styles.panel}
     >
-      <BOMTable bom={aggregateBom} />
+      <BOMTable
+        bom={aggregateBom}
+        hoveredBinId={hoveredBinId}
+        selectedBinId={selectedBinId}
+        onHoverBin={setHoveredBinId}
+        onSelectBin={(id) => setSelectedBinId(selectedBinId === id ? null : id)}
+      />
     </Panel>
   );
 };

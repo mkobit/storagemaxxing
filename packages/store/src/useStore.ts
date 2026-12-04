@@ -52,6 +52,8 @@ export const useStore = create<StoreState>()(
       ...initialState,
       setHasHydrated: (state) => set({ _hasHydrated: state }),
       setMode: (mode) => set({ mode }),
+      setHoveredBinId: (hoveredBinId) => set({ hoveredBinId }),
+      setSelectedBinId: (selectedBinId) => set({ selectedBinId }),
       addSpace: (space) =>
         set((state) => {
           const globalConstraints =
@@ -92,7 +94,8 @@ export const useStore = create<StoreState>()(
         }),
       updateSpace: (id, updates) =>
         set((state) => updateSpaceInState(state, id, updates)),
-      setActiveSpace: (activeSpaceId) => set({ activeSpaceId }),
+      setActiveSpace: (activeSpaceId) =>
+        set({ activeSpaceId, hoveredBinId: null, selectedBinId: null }),
       setConstraintForSpace: (templateId, constraint) =>
         set((state) => ({
           ...updateConstraintInState(state, templateId, constraint),
@@ -212,6 +215,8 @@ export const useStore = create<StoreState>()(
           solverRunsBySpace: {},
           solverResultsBySpace: {},
           activeSolverRequests: {},
+          hoveredBinId: null,
+          selectedBinId: null,
         }),
     }),
     {
