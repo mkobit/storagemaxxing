@@ -3,8 +3,12 @@ import type {
   LayoutResolution,
   ComparableStorageSystem,
 } from "@storagemaxxing/store/layoutSelectors";
+import type { PlacedBin } from "@storagemaxxing/assembly/PlacedBin";
+import { binId, type BinSpec } from "@storagemaxxing/catalog/bin";
+import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
 import { Button } from "../primitives/Button";
 import { Panel } from "../primitives/Panel";
+import { computeLayoutBounds } from "../viewportFit";
 import { toCardMetrics, ZERO_CARD_METRICS } from "./toCardMetrics";
 import styles from "./StrategyCard.module.css";
 
@@ -24,6 +28,129 @@ const SYSTEM_LABELS: Readonly<Record<ComparableStorageSystem, string>> = {
   opengrid: "OpenGrid",
 };
 
+const lookupBin = (id: string): BinSpec | undefined =>
+  findBinById(ALL_BINS, binId(id));
+
+type PlacedRect = {
+  readonly key: string;
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly l: number;
+  readonly isAccessory: boolean;
+};
+
+type LayoutPreviewData = {
+  readonly viewBox: string;
+  readonly rects: readonly PlacedRect[];
+};
+
+const toPlacedRect = (
+  placed: PlacedBin,
+  index: number,
+): readonly PlacedRect[] => {
+  const spec = lookupBin(placed.binId);
+  if (
+    !spec ||
+    !Number.isFinite(placed.origin[0]) ||
+    !Number.isFinite(placed.origin[2]) ||
+    spec.nominal.w <= 0 ||
+    spec.nominal.l <= 0
+  ) {
+    return [];
+  }
+  return [
+    {
+      key: `${placed.binId}-${index}`,
+      x: placed.origin[0],
+      y: placed.origin[2],
+      w: spec.nominal.w,
+      l: spec.nominal.l,
+      isAccessory: spec.kind === "accessory",
+    },
+  ];
+};
+
+const buildLayoutPreview = (
+  placedBins: readonly PlacedBin[],
+): LayoutPreviewData | null => {
+  const rects = placedBins.flatMap(toPlacedRect);
+  if (rects.length === 0) return null;
+
+  const bounds = computeLayoutBounds(null, placedBins, lookupBin);
+  if (bounds.dimensions.w <= 0 || bounds.dimensions.l <= 0) return null;
+
+  const padding = Math.max(bounds.dimensions.w, bounds.dimensions.l) * 0.04;
+  return {
+    viewBox: `${bounds.origin[0] - padding} ${bounds.origin[1] - padding} ${bounds.dimensions.w + padding * 2} ${bounds.dimensions.l + padding * 2}`,
+    rects,
+  };
+};
+
+const StrategyLayoutPreview: React.FC<{
+  readonly system: ComparableStorageSystem;
+  readonly preview: LayoutPreviewData;
+}> = ({ system, preview }) => (
+  <svg
+    role="img"
+    aria-label={`${SYSTEM_LABELS[system]} layout preview`}
+    data-testid="strategy-layout-preview"
+    className={styles.preview}
+    viewBox={preview.viewBox}
+    preserveAspectRatio="xMidYMid meet"
+  >
+    {preview.rects.map((rect) => (
+      <rect
+        key={rect.key}
+        x={rect.x}
+        y={rect.y}
+        width={rect.w}
+        height={rect.l}
+        className={
+          rect.isAccessory ? styles.previewAccessory : styles.previewBin
+        }
+        vectorEffect="non-scaling-stroke"
+        strokeDasharray={rect.isAccessory ? "3 2" : undefined}
+      />
+    ))}
+  </svg>
+);
+
+const StrategyBinList: React.FC<{
+  readonly placedCounts: Readonly<Record<string, number>>;
+}> = ({ placedCounts }) => (
+  <ul className={styles.binList}>
+    {Object.entries(placedCounts)
+      .filter(([, count]) => count > 0)
+      .map(([id, count]) => (
+        <li key={id}>
+          {lookupBin(id)?.name ?? id} × {count}
+        </li>
+      ))}
+  </ul>
+);
+
+type CardData = {
+  readonly metrics: ReturnType<typeof toCardMetrics>;
+  readonly placedCounts: Readonly<Record<string, number>>;
+  readonly preview: LayoutPreviewData | null;
+};
+
+const resolveCardData = (resolution: LayoutResolution): CardData => {
+  if (resolution.kind !== "resolved") {
+    return {
+      metrics: ZERO_CARD_METRICS,
+      placedCounts: {},
+      preview: null,
+    };
+  }
+  return {
+    metrics: toCardMetrics(resolution.result),
+    placedCounts: resolution.result.metrics.placedCounts,
+    preview: buildLayoutPreview(resolution.result.placedBins),
+  };
+};
+
 export const StrategyCard: React.FC<StrategyCardProps> = ({
   system,
   resolution,
@@ -33,16 +160,7 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
   onSelectAndCustomize,
 }) => {
   const [expanded, setExpanded] = useState(false);
-
-  const metrics =
-    resolution.kind === "resolved"
-      ? toCardMetrics(resolution.result)
-      : ZERO_CARD_METRICS;
-
-  const placedCounts =
-    resolution.kind === "resolved"
-      ? resolution.result.metrics.placedCounts
-      : {};
+  const { metrics, placedCounts, preview } = resolveCardData(resolution);
 
   return (
     <Panel
@@ -85,6 +203,8 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
         </div>
       </dl>
 
+      {preview && <StrategyLayoutPreview system={system} preview={preview} />}
+
       <div className={styles.actions}>
         <Button
           variant="secondary"
@@ -104,17 +224,7 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
         </Button>
       </div>
 
-      {expanded && (
-        <ul className={styles.binList}>
-          {Object.entries(placedCounts)
-            .filter(([, count]) => count > 0)
-            .map(([binId, count]) => (
-              <li key={binId}>
-                {binId} × {count}
-              </li>
-            ))}
-        </ul>
-      )}
+      {expanded && <StrategyBinList placedCounts={placedCounts} />}
     </Panel>
   );
 };

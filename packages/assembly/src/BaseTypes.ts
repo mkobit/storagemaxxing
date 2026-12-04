@@ -83,13 +83,44 @@ export const ObstacleSchema = z
 
 export const PackingStrategyIdSchema = z.string().brand<"PackingStrategyId">();
 
+export type BOMItemPrice =
+  | {
+      readonly kind: "exact";
+      readonly unitPrice: number;
+      readonly lineTotal: number;
+    }
+  | {
+      readonly kind: "estimated";
+      readonly unitPrice: number;
+      readonly lineTotal: number;
+    }
+  | {
+      readonly kind: "unknown";
+    };
+
 export type BOMItem = {
   readonly binId: BinSpecId;
   readonly quantity: number;
+  readonly price: BOMItemPrice;
 };
+
+export type BOMTotal =
+  | {
+      readonly kind: "exact";
+      readonly amount: number;
+    }
+  | {
+      readonly kind: "estimated";
+      readonly amount: number;
+    }
+  | {
+      readonly kind: "incomplete";
+      readonly knownSubtotal: number;
+      readonly unknownItemCount: number;
+      readonly hasEstimatedPrices: boolean;
+    };
 
 export type BOM = {
   readonly items: readonly BOMItem[];
-  readonly totalPrice: number;
-  readonly isApproximatePrice: boolean;
+  readonly total: BOMTotal;
 };

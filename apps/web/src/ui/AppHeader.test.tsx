@@ -10,7 +10,10 @@ import { AppHeader } from "./AppHeader";
 import { ThemeProvider } from "./theme/ThemeProvider";
 import { useStore } from "@storagemaxxing/store/useStore";
 import { initialState } from "@storagemaxxing/store/StoreTypes";
-import { serializeSketch } from "@storagemaxxing/store/SketchSerialization";
+import {
+  parseSketchFromUrl,
+  serializeSketch,
+} from "@storagemaxxing/store/SketchSerialization";
 import { createSpaceConstraint } from "@storagemaxxing/assembly/SpaceConstraint";
 import { SpaceInstanceSchema } from "@storagemaxxing/assembly/SpaceInstance";
 import { createSpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
@@ -137,6 +140,180 @@ describe("AppHeader", () => {
     );
   });
 
+  it("prompts before replacing an existing project and preserves it after reload when cancelled", async () => {
+    const previousStorage = useStore.persist.getOptions().storage;
+    type PersistStorage = NonNullable<typeof previousStorage>;
+    const memoryMap = new Map<string, unknown>();
+    const memoryStorage: PersistStorage = {
+      getItem: (name) =>
+        (memoryMap.get(name) as Awaited<
+          ReturnType<PersistStorage["getItem"]>
+        >) ?? null,
+      setItem: (name, value) => {
+        // eslint-disable-next-line functional/immutable-data -- in-memory persist storage test double
+        memoryMap.set(name, value);
+      },
+      removeItem: (name) => {
+        // eslint-disable-next-line functional/immutable-data -- in-memory persist storage test double
+        memoryMap.delete(name);
+      },
+    };
+    useStore.persist.setOptions({ storage: memoryStorage });
+
+    try {
+      const existingTemplate = createSpaceTemplate(
+        "existing-template",
+        createDimensions3D(8, 8, 3),
+        "top",
+      );
+      const existingSpace = SpaceInstanceSchema.parse({
+        id: "existing-space",
+        templateId: existingTemplate.id,
+        name: "Existing drawer",
+        count: 1,
+        constraints: {},
+      });
+      useStore.getState().addTemplate(existingTemplate);
+      useStore.getState().addSpace(existingSpace);
+      useStore.getState().setActiveSpace(existingSpace.id);
+
+      const importedTemplate = createSpaceTemplate(
+        "imported-template",
+        createDimensions3D(6, 6, 2),
+        "top",
+      );
+      const importedSpace = SpaceInstanceSchema.parse({
+        id: "imported-space",
+        templateId: importedTemplate.id,
+        name: "Imported drawer",
+        count: 1,
+        constraints: {},
+      });
+      const sketchJson = serializeSketch({
+        spaces: [importedSpace],
+        activeSpaceId: importedSpace.id,
+        templatesById: { [importedTemplate.id]: importedTemplate },
+        constraintsBySpace: {},
+      });
+
+      const { unmount } = renderAppHeader();
+      uploadFile(screen.getByTestId("import-sketch-input"), sketchJson);
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole("dialog", { name: "Replace current project?" }),
+        ).toBeTruthy(),
+      );
+      expect(useStore.getState().activeSpaceId).toBe(existingSpace.id);
+
+      fireEvent.click(screen.getByTestId("cancel-import-sketch"));
+      expect(screen.queryByTestId("import-confirm-dialog")).toBeNull();
+      expect(useStore.getState().spaces.map((s) => s.id)).toEqual([
+        existingSpace.id,
+      ]);
+
+      unmount();
+      useStore.persist.setOptions({ storage: previousStorage });
+      useStore.setState(initialState);
+      useStore.persist.setOptions({ storage: memoryStorage });
+      await useStore.persist.rehydrate();
+
+      expect(useStore.getState().spaces.map((s) => s.id)).toEqual([
+        existingSpace.id,
+      ]);
+      expect(useStore.getState().activeSpaceId).toBe(existingSpace.id);
+    } finally {
+      useStore.persist.setOptions({ storage: previousStorage });
+    }
+  });
+
+  it("replaces and persists the imported project when confirmed", async () => {
+    const previousStorage = useStore.persist.getOptions().storage;
+    type PersistStorage = NonNullable<typeof previousStorage>;
+    const memoryMap = new Map<string, unknown>();
+    const memoryStorage: PersistStorage = {
+      getItem: (name) =>
+        (memoryMap.get(name) as Awaited<
+          ReturnType<PersistStorage["getItem"]>
+        >) ?? null,
+      setItem: (name, value) => {
+        // eslint-disable-next-line functional/immutable-data -- in-memory persist storage test double
+        memoryMap.set(name, value);
+      },
+      removeItem: (name) => {
+        // eslint-disable-next-line functional/immutable-data -- in-memory persist storage test double
+        memoryMap.delete(name);
+      },
+    };
+    useStore.persist.setOptions({ storage: memoryStorage });
+
+    try {
+      const existingTemplate = createSpaceTemplate(
+        "existing-template",
+        createDimensions3D(8, 8, 3),
+        "top",
+      );
+      const existingSpace = SpaceInstanceSchema.parse({
+        id: "existing-space",
+        templateId: existingTemplate.id,
+        name: "Existing drawer",
+        count: 1,
+        constraints: {},
+      });
+      useStore.getState().addTemplate(existingTemplate);
+      useStore.getState().addSpace(existingSpace);
+      useStore.getState().setActiveSpace(existingSpace.id);
+
+      const importedTemplate = createSpaceTemplate(
+        "imported-template",
+        createDimensions3D(6, 6, 2),
+        "top",
+      );
+      const importedSpace = SpaceInstanceSchema.parse({
+        id: "imported-space",
+        templateId: importedTemplate.id,
+        name: "Imported drawer",
+        count: 1,
+        constraints: {},
+      });
+      const sketchJson = serializeSketch({
+        spaces: [importedSpace],
+        activeSpaceId: importedSpace.id,
+        templatesById: { [importedTemplate.id]: importedTemplate },
+        constraintsBySpace: {},
+      });
+
+      const { unmount } = renderAppHeader();
+      uploadFile(screen.getByTestId("import-sketch-input"), sketchJson);
+
+      await waitFor(() =>
+        expect(
+          screen.getByRole("dialog", { name: "Replace current project?" }),
+        ).toBeTruthy(),
+      );
+
+      fireEvent.click(screen.getByTestId("confirm-import-sketch"));
+      expect(screen.queryByTestId("import-confirm-dialog")).toBeNull();
+      expect(useStore.getState().spaces.map((s) => s.id)).toEqual([
+        importedSpace.id,
+      ]);
+      expect(useStore.getState().activeSpaceId).toBe(importedSpace.id);
+
+      unmount();
+      useStore.persist.setOptions({ storage: previousStorage });
+      useStore.setState(initialState);
+      useStore.persist.setOptions({ storage: memoryStorage });
+      await useStore.persist.rehydrate();
+
+      expect(useStore.getState().spaces.map((s) => s.id)).toEqual([
+        importedSpace.id,
+      ]);
+      expect(useStore.getState().activeSpaceId).toBe(importedSpace.id);
+    } finally {
+      useStore.persist.setOptions({ storage: previousStorage });
+    }
+  });
+
   it("opens Feedback popover, copies repro JSON, links to GitHub issues, and closes on Escape or outside click", async () => {
     const template = createSpaceTemplate(
       "template-1",
@@ -213,5 +390,102 @@ describe("AppHeader", () => {
 
     fireEvent.mouseDown(document.body);
     expect(screen.queryByTestId("feedback-popover")).toBeNull();
+  });
+
+  it("disables Copy link when there is no active space", () => {
+    renderAppHeader();
+    const copyButton = screen.getByTestId(
+      "copy-share-link",
+    ) as HTMLButtonElement;
+    expect(copyButton.disabled).toBe(true);
+  });
+
+  it("copies a shareable URL encoding the active space and reports status", async () => {
+    const template = createSpaceTemplate(
+      "template-share",
+      createDimensions3D(6, 6, 2),
+      "top",
+    );
+    const constraint = createSpaceConstraint("gridfinity-1x1x2", 2, 3, 5);
+    const space = SpaceInstanceSchema.parse({
+      id: "space-share",
+      templateId: template.id,
+      name: "Shareable drawer",
+      count: 1,
+      constraints: { "gridfinity-1x1x2": constraint },
+    });
+    useStore.setState({
+      spaces: [space],
+      activeSpaceId: space.id,
+      templatesById: { [template.id]: template },
+      constraintsBySpace: { [template.id]: [constraint] },
+    });
+
+    const writeText = mock(async () => {});
+    // eslint-disable-next-line functional/immutable-data -- happy-dom does not provide navigator.clipboard by default
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    renderAppHeader();
+    const copyButton = screen.getByTestId(
+      "copy-share-link",
+    ) as HTMLButtonElement;
+    expect(copyButton.disabled).toBe(false);
+
+    fireEvent.click(copyButton);
+
+    await waitFor(() => {
+      expect(screen.getByTestId("copy-share-status").textContent).toBe(
+        "Copied",
+      );
+    });
+    expect(writeText).toHaveBeenCalledTimes(1);
+    const copiedUrl = (
+      writeText.mock.calls[0] as unknown as readonly [string]
+    )[0];
+    const parsed = parseSketchFromUrl(copiedUrl);
+    expect(parsed?.activeSpaceId).toBe(space.id);
+    expect(parsed?.spaces.map((s) => s.name)).toEqual(["Shareable drawer"]);
+  });
+
+  it("reports Copy failed when clipboard write rejects", async () => {
+    const template = createSpaceTemplate(
+      "template-fail",
+      createDimensions3D(6, 6, 2),
+      "top",
+    );
+    const space = SpaceInstanceSchema.parse({
+      id: "space-fail",
+      templateId: template.id,
+      name: "Fail drawer",
+      count: 1,
+      constraints: {},
+    });
+    useStore.setState({
+      spaces: [space],
+      activeSpaceId: space.id,
+      templatesById: { [template.id]: template },
+      constraintsBySpace: {},
+    });
+
+    const writeText = mock(async () => {
+      throw new Error("Clipboard denied");
+    });
+    // eslint-disable-next-line functional/immutable-data -- happy-dom does not provide navigator.clipboard by default
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    });
+
+    renderAppHeader();
+    fireEvent.click(screen.getByTestId("copy-share-link"));
+
+    await waitFor(() => {
+      expect(screen.getByTestId("copy-share-status").textContent).toBe(
+        "Copy failed",
+      );
+    });
   });
 });

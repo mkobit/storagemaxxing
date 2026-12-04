@@ -1,5 +1,8 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
-import { BinSpecIdSchema } from "@storagemaxxing/assembly/BaseTypes";
+import {
+  BinSpecIdSchema,
+  ObstacleSchema,
+} from "@storagemaxxing/assembly/BaseTypes";
 import { createSpaceConstraint } from "@storagemaxxing/assembly/SpaceConstraint";
 import {
   SpaceInstanceSchema,
@@ -120,6 +123,35 @@ export const WithMaxWeight: Story = {
           [templateId]: {
             ...baseTemplate,
             installationConstraints: [{ type: "maxWeightLbs", value: 50 }],
+          },
+        },
+      });
+      return <Story />;
+    },
+  ],
+};
+
+export const WithObstacles: Story = {
+  decorators: [
+    (Story) => {
+      useStore.setState({
+        spaces: [emptyConstraintsSpace],
+        activeSpaceId: spaceId,
+        templatesById: {
+          [templateId]: {
+            ...baseTemplate,
+            obstacles: [
+              ObstacleSchema.parse({
+                x: 1,
+                y: 0,
+                z: 1,
+                w: 2,
+                l: 2,
+                h: 1,
+                label: "Pipe",
+                permanent: false,
+              }),
+            ],
           },
         },
       });

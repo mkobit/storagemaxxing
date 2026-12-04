@@ -4,8 +4,7 @@ import { BOMTable } from "./BOMTable";
 
 const emptyBOM: BOM = {
   items: [],
-  totalPrice: 0,
-  isApproximatePrice: false,
+  total: { kind: "exact", amount: 0 },
 };
 
 const mixedBinsAndAccessoriesBOM: BOM = {
@@ -13,14 +12,15 @@ const mixedBinsAndAccessoriesBOM: BOM = {
     {
       binId: BinSpecIdSchema.parse("gridfinity-1x1x2"),
       quantity: 4,
+      price: { kind: "exact", unitPrice: 1.5, lineTotal: 6.0 },
     },
     {
       binId: BinSpecIdSchema.parse("gridfinity-hook-1x1"),
       quantity: 2,
+      price: { kind: "exact", unitPrice: 0, lineTotal: 0 },
     },
   ],
-  totalPrice: 6.0,
-  isApproximatePrice: false,
+  total: { kind: "exact", amount: 6.0 },
 };
 
 const multiSpaceAggregateBOM: BOM = {
@@ -28,18 +28,20 @@ const multiSpaceAggregateBOM: BOM = {
     {
       binId: BinSpecIdSchema.parse("gridfinity-1x1x2"),
       quantity: 8,
+      price: { kind: "exact", unitPrice: 1.5, lineTotal: 12.0 },
     },
     {
       binId: BinSpecIdSchema.parse("gridfinity-1x2x2"),
       quantity: 4,
+      price: { kind: "exact", unitPrice: 1.625, lineTotal: 6.5 },
     },
     {
       binId: BinSpecIdSchema.parse("gridfinity-hook-1x1"),
       quantity: 3,
+      price: { kind: "exact", unitPrice: 0, lineTotal: 0 },
     },
   ],
-  totalPrice: 18.5,
-  isApproximatePrice: false,
+  total: { kind: "exact", amount: 18.5 },
 };
 
 const approximatePriceBOM: BOM = {
@@ -47,14 +49,20 @@ const approximatePriceBOM: BOM = {
     {
       binId: BinSpecIdSchema.parse("gridfinity-1x1x2"),
       quantity: 2,
+      price: { kind: "exact", unitPrice: 1.5, lineTotal: 3.0 },
     },
     {
       binId: BinSpecIdSchema.parse("custom-unknown-spec"),
       quantity: 1,
+      price: { kind: "unknown" },
     },
   ],
-  totalPrice: 3.0,
-  isApproximatePrice: true,
+  total: {
+    kind: "incomplete",
+    knownSubtotal: 3.0,
+    unknownItemCount: 1,
+    hasEstimatedPrices: false,
+  },
 };
 
 const meta: Meta<typeof BOMTable> = {

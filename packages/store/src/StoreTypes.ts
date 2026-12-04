@@ -37,6 +37,10 @@ type AppActions = {
   readonly addSpace: (space: SpaceInstance) => void;
   readonly addTemplate: (template: SpaceTemplate) => void;
   readonly removeSpace: (id: SpaceInstanceId) => void;
+  readonly updateSpace: (
+    id: SpaceInstanceId,
+    updates: { readonly name?: string; readonly count?: number },
+  ) => void;
   readonly setActiveSpace: (id: SpaceInstanceId | null) => void;
   readonly setConstraintForSpace: (
     templateId: SpaceTemplateId,
@@ -63,6 +67,11 @@ type AppActions = {
     templateId: SpaceTemplateId,
     maxWeightLbs: number | undefined,
   ) => void;
+  readonly setSpaceBackClearance: (
+    templateId: SpaceTemplateId,
+    backClearance: number | undefined,
+  ) => void;
+  readonly clearObstaclesForSpace: (templateId: SpaceTemplateId) => void;
   readonly applySpaceStrategy: (
     spaceId: SpaceInstanceId,
     system: ComparableStorageSystem,

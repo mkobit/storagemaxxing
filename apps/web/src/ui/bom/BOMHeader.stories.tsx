@@ -1,20 +1,34 @@
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { BinSpecIdSchema, type BOM } from "@storagemaxxing/assembly/BaseTypes";
+import { resolveSpecPrice } from "@storagemaxxing/assembly/bom";
 import { ALL_BINS } from "@storagemaxxing/catalog/lookup";
 import { BOMHeader } from "./BOMHeader";
 
 const [firstBin] = ALL_BINS;
+const firstBinPrice = resolveSpecPrice(firstBin, 2);
 
 const withItems: BOM = {
-  items: [{ binId: BinSpecIdSchema.parse(firstBin.id), quantity: 2 }],
-  totalPrice: (firstBin.price ?? 0) * 2,
-  isApproximatePrice: false,
+  items: [
+    {
+      binId: BinSpecIdSchema.parse(firstBin.id),
+      quantity: 2,
+      price: firstBinPrice,
+    },
+  ],
+  total:
+    firstBinPrice.kind === "unknown"
+      ? {
+          kind: "incomplete",
+          knownSubtotal: 0,
+          unknownItemCount: 1,
+          hasEstimatedPrices: false,
+        }
+      : { kind: firstBinPrice.kind, amount: firstBinPrice.lineTotal },
 };
 
 const empty: BOM = {
   items: [],
-  totalPrice: 0,
-  isApproximatePrice: false,
+  total: { kind: "exact", amount: 0 },
 };
 
 const meta: Meta<typeof BOMHeader> = {

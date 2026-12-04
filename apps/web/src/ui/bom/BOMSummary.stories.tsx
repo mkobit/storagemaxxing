@@ -4,8 +4,7 @@ import { BOMSummary } from "./BOMSummary";
 const meta: Meta<typeof BOMSummary> = {
   component: BOMSummary,
   args: {
-    totalPrice: 42.5,
-    isApproximatePrice: false,
+    total: { kind: "exact", amount: 42.5 },
     itemCount: 3,
   },
 };
@@ -17,7 +16,18 @@ export const Default: Story = {};
 
 export const ApproximatePrice: Story = {
   args: {
-    isApproximatePrice: true,
+    total: { kind: "estimated", amount: 42.5 },
+  },
+};
+
+export const IncompleteSubtotal: Story = {
+  args: {
+    total: {
+      kind: "incomplete",
+      knownSubtotal: 24.0,
+      unknownItemCount: 1,
+      hasEstimatedPrices: false,
+    },
   },
 };
 

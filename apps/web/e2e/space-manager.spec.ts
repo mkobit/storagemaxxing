@@ -220,4 +220,71 @@ describe("space-manager", () => {
       );
     });
   });
+
+  it("edits space name and back clearance, adjusts drawer count multiplying BOM quantities, and deletes a space", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await createSpace(page, {
+        name: "Drawer A",
+        columns: 10,
+        rows: 6,
+        depth: 2,
+      });
+
+      const binId = "gridfinity-1x1x2";
+      await page.getByTestId(`add-bin-${binId}`).click();
+      const row = page.getByTestId(`constraint-row-${binId}`);
+      await row.getByLabel("Min:").fill("2");
+      await row.getByLabel("Max:").fill("2");
+
+      const bomQtyCell = page
+        .getByTestId(`bom-row-${binId}`)
+        .locator("td")
+        .nth(2);
+      await expectLocator(bomQtyCell).toHaveText("2");
+
+      await page.getByTestId("space-count-increment").click();
+      await expectLocator(bomQtyCell).toHaveText("4");
+
+      await page.getByTestId("space-count-input").fill("3");
+      await expectLocator(bomQtyCell).toHaveText("6");
+
+      await page.getByTestId("edit-space-open").click();
+      await expectLocator(page.getByTestId("edit-space-dialog")).toBeVisible();
+      await page.getByTestId("edit-space-name").fill("Drawer A renamed");
+      await page.getByTestId("edit-space-back-clearance").fill("1 1/2");
+      await page.getByTestId("edit-space-submit").click();
+
+      await expectLocator(
+        page.getByTestId("space-switcher-trigger"),
+      ).toContainText("Drawer A renamed");
+
+      await createSpace(page, {
+        name: "Drawer B",
+        columns: 8,
+        rows: 8,
+        depth: 2,
+      });
+      await expectLocator(
+        page.getByTestId("space-switcher-trigger"),
+      ).toContainText("Drawer B");
+
+      await page.getByTestId("delete-space-open").click();
+      await expectLocator(
+        page.getByTestId("delete-space-dialog"),
+      ).toBeVisible();
+      await page.getByTestId("delete-space-confirm").click();
+
+      await expectLocator(
+        page.getByTestId("space-switcher-trigger"),
+      ).toContainText("Drawer A renamed");
+
+      await page.getByTestId("delete-space-open").click();
+      await page.getByTestId("delete-space-confirm").click();
+
+      await expectLocator(page.getByTestId("space-switcher")).toHaveText(
+        "No spaces yet",
+      );
+    });
+  });
 });

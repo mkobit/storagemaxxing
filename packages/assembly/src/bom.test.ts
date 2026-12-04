@@ -70,6 +70,17 @@ const mockCatalog: Readonly<
     tolerance: mockDimensions,
     price: 8,
   },
+  "bin-no-price": {
+    id: binId("bin-no-price"),
+    name: "Bin Without Price",
+    sku: "SKU-NOPRICE",
+    vendor: "Vendor C",
+    catalogSource: "builtin",
+    kind: "bin",
+    nominal: mockDimensions,
+    actual: mockDimensions,
+    tolerance: mockDimensions,
+  },
 };
 
 const lookupBin = (id: string): BinSpec | undefined => mockCatalog[id];
@@ -84,15 +95,21 @@ describe("computeBom", () => {
     const bom = computeBom(counts, lookupBin);
 
     expect(bom.items).toHaveLength(2);
-    expect(bom.items.find((i) => i.binId === parseId("bin-1"))?.quantity).toBe(
-      2,
-    );
-    expect(bom.items.find((i) => i.binId === parseId("bin-2"))?.quantity).toBe(
-      1,
-    );
+    expect(bom.items.find((i) => i.binId === parseId("bin-1"))).toEqual({
+      binId: parseId("bin-1"),
+      quantity: 2,
+      price: { kind: "exact", unitPrice: 10, lineTotal: 20 },
+    });
+    expect(bom.items.find((i) => i.binId === parseId("bin-2"))).toEqual({
+      binId: parseId("bin-2"),
+      quantity: 1,
+      price: { kind: "estimated", unitPrice: 15, lineTotal: 15 },
+    });
 
-    expect(bom.totalPrice).toBe(2 * 10 + 1 * 15);
-    expect(bom.isApproximatePrice).toBe(true); // bin-2 has priceApproximate
+    expect(bom.total).toEqual({
+      kind: "estimated",
+      amount: 2 * 10 + 1 * 15,
+    });
   });
 
   test("calculates happy path with PackingResult", () => {
@@ -111,14 +128,16 @@ describe("computeBom", () => {
     const bom = computeBom(result, lookupBin);
 
     expect(bom.items).toHaveLength(1);
-    expect(bom.items[0].binId === parseId("bin-1")).toBe(true);
-    expect(bom.items[0].quantity).toBe(3);
+    expect(bom.items[0]).toEqual({
+      binId: parseId("bin-1"),
+      quantity: 3,
+      price: { kind: "exact", unitPrice: 10, lineTotal: 30 },
+    });
 
-    expect(bom.totalPrice).toBe(30);
-    expect(bom.isApproximatePrice).toBe(false);
+    expect(bom.total).toEqual({ kind: "exact", amount: 30 });
   });
 
-  test("handles missing catalog entries", () => {
+  test("marks missing catalog entries as unknown price and incomplete subtotal", () => {
     const counts = {
       "bin-unknown": 1,
     };
@@ -126,12 +145,41 @@ describe("computeBom", () => {
     const bom = computeBom(counts, lookupBin);
 
     expect(bom.items).toHaveLength(1);
-    expect(bom.items[0].binId === parseId("bin-unknown")).toBe(true);
-    expect(bom.totalPrice).toBe(0);
-    expect(bom.isApproximatePrice).toBe(true);
+    expect(bom.items[0]).toEqual({
+      binId: parseId("bin-unknown"),
+      quantity: 1,
+      price: { kind: "unknown" },
+    });
+    expect(bom.total).toEqual({
+      kind: "incomplete",
+      knownSubtotal: 0,
+      unknownItemCount: 1,
+      hasEstimatedPrices: false,
+    });
   });
 
-  test("handles zero-price bins (e.g. 3D printed)", () => {
+  test("marks catalog entries without a price as unknown and incomplete", () => {
+    const counts = {
+      "bin-1": 2,
+      "bin-no-price": 3,
+    };
+
+    const bom = computeBom(counts, lookupBin);
+
+    expect(bom.items.find((i) => i.binId === parseId("bin-no-price"))).toEqual({
+      binId: parseId("bin-no-price"),
+      quantity: 3,
+      price: { kind: "unknown" },
+    });
+    expect(bom.total).toEqual({
+      kind: "incomplete",
+      knownSubtotal: 20,
+      unknownItemCount: 1,
+      hasEstimatedPrices: false,
+    });
+  });
+
+  test("keeps known zero-price bins distinct from unknown and estimated prices", () => {
     const counts = {
       "gridfinity-1": 5,
     };
@@ -139,8 +187,40 @@ describe("computeBom", () => {
     const bom = computeBom(counts, lookupBin);
 
     expect(bom.items).toHaveLength(1);
-    expect(bom.totalPrice).toBe(0);
-    expect(bom.isApproximatePrice).toBe(true);
+    expect(bom.items[0]).toEqual({
+      binId: parseId("gridfinity-1"),
+      quantity: 5,
+      price: { kind: "exact", unitPrice: 0, lineTotal: 0 },
+    });
+    expect(bom.total).toEqual({ kind: "exact", amount: 0 });
+  });
+
+  test("treats mixed exact and known-zero items as exact total", () => {
+    const counts = {
+      "bin-1": 2,
+      "gridfinity-1": 4,
+    };
+
+    const bom = computeBom(counts, lookupBin);
+
+    expect(bom.total).toEqual({ kind: "exact", amount: 20 });
+  });
+
+  test("records hasEstimatedPrices on incomplete subtotal when estimated and unknown items coexist", () => {
+    const counts = {
+      "bin-1": 1,
+      "bin-2": 2,
+      "bin-no-price": 1,
+    };
+
+    const bom = computeBom(counts, lookupBin);
+
+    expect(bom.total).toEqual({
+      kind: "incomplete",
+      knownSubtotal: 40,
+      unknownItemCount: 1,
+      hasEstimatedPrices: true,
+    });
   });
 
   test("ignores zero quantities", () => {
@@ -153,16 +233,15 @@ describe("computeBom", () => {
 
     expect(bom.items).toHaveLength(1);
     expect(bom.items[0].binId === parseId("bin-2")).toBe(true);
-    expect(bom.totalPrice).toBe(30);
+    expect(bom.total).toEqual({ kind: "estimated", amount: 30 });
   });
 
-  test("returns empty BOM for empty result", () => {
+  test("returns empty exact BOM for empty result", () => {
     const counts = {};
     const bom = computeBom(counts, lookupBin);
 
     expect(bom.items).toHaveLength(0);
-    expect(bom.totalPrice).toBe(0);
-    expect(bom.isApproximatePrice).toBe(false);
+    expect(bom.total).toEqual({ kind: "exact", amount: 0 });
   });
 
   test("BOM includes accessory line items priced like bins", () => {
@@ -181,8 +260,7 @@ describe("computeBom", () => {
 
     // Same price * quantity derivation as any bin line item -- computeBom
     // never branches on kind.
-    expect(bom.totalPrice).toBe(1 * 10 + 4 * 8);
-    expect(bom.isApproximatePrice).toBe(false);
+    expect(bom.total).toEqual({ kind: "exact", amount: 1 * 10 + 4 * 8 });
   });
 });
 
@@ -241,8 +319,10 @@ describe("computeAggregateBom", () => {
       1,
     );
 
-    expect(bom.totalPrice).toBe(5 * 10 + 1 * 15);
-    expect(bom.isApproximatePrice).toBe(true);
+    expect(bom.total).toEqual({
+      kind: "estimated",
+      amount: 5 * 10 + 1 * 15,
+    });
   });
 
   test("falls back to space.placedBins when packing result is missing", () => {
@@ -263,7 +343,10 @@ describe("computeAggregateBom", () => {
       1,
     );
 
-    expect(bom.totalPrice).toBe(2 * 10 + 1 * 15);
+    expect(bom.total).toEqual({
+      kind: "estimated",
+      amount: 2 * 10 + 1 * 15,
+    });
   });
 
   test("multiplies quantities by space.count", () => {
@@ -294,7 +377,10 @@ describe("computeAggregateBom", () => {
       3,
     );
 
-    expect(bom.totalPrice).toBe(6 * 10 + 3 * 15);
+    expect(bom.total).toEqual({
+      kind: "estimated",
+      amount: 6 * 10 + 3 * 15,
+    });
   });
 
   test("multiplies fallback placedBins by space.count", () => {
@@ -309,6 +395,6 @@ describe("computeAggregateBom", () => {
     expect(bom.items.find((i) => i.binId === parseId("bin-1"))?.quantity).toBe(
       4,
     );
-    expect(bom.totalPrice).toBe(4 * 10);
+    expect(bom.total).toEqual({ kind: "exact", amount: 4 * 10 });
   });
 });

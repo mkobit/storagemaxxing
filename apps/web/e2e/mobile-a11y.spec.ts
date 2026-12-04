@@ -25,7 +25,7 @@ describe("mobile-a11y", () => {
         await expectLocator(page.locator("canvas")).toBeVisible();
 
         for (const tab of ["Layout", "BOM", "Options"] as const) {
-          await page.getByRole("button", { name: tab, exact: true }).click();
+          await page.getByRole("tab", { name: tab, exact: true }).click();
           const results = await page.runAxe(WCAG_TAGS);
           expect(results.violations).toEqual([]);
         }

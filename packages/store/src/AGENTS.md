@@ -20,10 +20,14 @@ ToolMode
 applySolverEventInState
 applyStrategyInState
 buildAutoFillConstraints
+buildShareableUrl
+clearObstaclesInState
 clearSolverStateInState
+extractActiveSpaceSketch
 initialState
 isBinInstallationAllowed
 parseSketch
+parseSketchFromUrl
 removeConstraintFromState
 selectActiveSolverRun
 selectOptionsModeStrategies
@@ -31,11 +35,13 @@ selectPackedLayout
 selectPackingResultsBySpace
 selectSolverRun
 serializeSketch
+setTemplateBackClearanceInState
 setTemplateDrillableInState
 setTemplateMaxWeightLbsInState
 setTemplateRailPresentInState
 startSolverRunInState
 updateConstraintInState
+updateSpaceInState
 useStore
 ```
 

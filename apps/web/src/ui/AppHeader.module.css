@@ -53,3 +53,23 @@
   font-size: 0.875rem;
   color: var(--color-status-danger);
 }
+
+.copyStatus {
+  align-self: center;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.confirmMessage {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+  color: var(--color-text-secondary);
+}
+
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+  padding-block-start: 1rem;
+}

@@ -10,14 +10,20 @@ describe("BOMTable", () => {
         {
           binId: BinSpecIdSchema.parse("gridfinity-1x1x2"),
           quantity: 3,
+          price: { kind: "exact", unitPrice: 0, lineTotal: 0 },
         },
         {
           binId: BinSpecIdSchema.parse("gridfinity-hook-1x1"),
           quantity: 2,
+          price: { kind: "unknown" },
         },
       ],
-      totalPrice: 0,
-      isApproximatePrice: true,
+      total: {
+        kind: "incomplete",
+        knownSubtotal: 0,
+        unknownItemCount: 1,
+        hasEstimatedPrices: false,
+      },
     };
 
     render(<BOMTable bom={bom} />);
@@ -45,8 +51,7 @@ describe("BOMTable", () => {
   it("renders empty state message when BOM has no items", () => {
     const emptyBom: BOM = {
       items: [],
-      totalPrice: 0,
-      isApproximatePrice: false,
+      total: { kind: "exact", amount: 0 },
     };
 
     render(<BOMTable bom={emptyBom} />);
@@ -64,10 +69,15 @@ describe("BOMTable", () => {
         {
           binId: BinSpecIdSchema.parse("nonexistent-item-id"),
           quantity: 1,
+          price: { kind: "unknown" },
         },
       ],
-      totalPrice: 0,
-      isApproximatePrice: true,
+      total: {
+        kind: "incomplete",
+        knownSubtotal: 0,
+        unknownItemCount: 1,
+        hasEstimatedPrices: false,
+      },
     };
 
     render(<BOMTable bom={unknownBom} />);
@@ -77,13 +87,14 @@ describe("BOMTable", () => {
     expect(row.getAttribute("data-item-kind")).toBe("unknown");
     expect(screen.queryByTestId("accessory-badge")).toBeNull();
     expect(row.textContent).toContain("Unknown Item");
+    expect(row.textContent).toContain("Unknown");
+    expect(screen.getByText("Known Subtotal:")).toBeTruthy();
   });
 
   it("exposes the scrollable BOM table container as a keyboard-focusable region", () => {
     const emptyBom: BOM = {
       items: [],
-      totalPrice: 0,
-      isApproximatePrice: false,
+      total: { kind: "exact", amount: 0 },
     };
 
     render(<BOMTable bom={emptyBom} />);

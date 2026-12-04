@@ -10,6 +10,8 @@ This package defines the planning domain models: space geometry, packing constra
 AccessFace
 BOM
 BOMItem
+BOMItemPrice
+BOMTotal
 BinSpecId
 BinSpecIdSchema
 ConstraintFailure
@@ -47,6 +49,7 @@ createPlacedBin
 createSpaceConstraint
 createSpaceTemplate
 createWeightOverflowFailure
+resolveSpecPrice
 ```
 
 ## Import Rules

@@ -9,8 +9,7 @@ Add new agent-only tooling the same way: `bun add -d <package>` at the repo root
 
 ## High-Velocity Bun Patterns
 
-- **Runtime caveat:** Do NOT set `[run] bun = true` in `bunfig.toml`.
-  It shims `node` to Bun inside `bun run` scripts, and Playwright's runner spawns `node` workers that are not supported under the Bun runtime.
+- **E2E tests run on `bun test` with `Bun.WebView`:** Run with `bun run --cwd apps/web test:e2e`, which uses `apps/web/bunfig.e2e.toml` (`preload = []`, `timeout = 30000`).
 - **Unit tests run on `bun test` everywhere:** packages directly, and `apps/web` with a happy-dom preload (`apps/web/bunfig.toml`).
 - **Package tests:** Run package tests with `bun test packages/<pkg>` from the repo root.
   Packages have no `test` script, so `bun --cwd packages/<pkg> test` fails with "Script not found".

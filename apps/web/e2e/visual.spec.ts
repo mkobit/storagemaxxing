@@ -114,7 +114,7 @@ describe("visual", () => {
         "valid",
       );
 
-      await page.getByRole("button", { name: "BOM" }).click();
+      await page.getByRole("tab", { name: "BOM" }).click();
       await expectLocator(page.getByTestId("bom-panel")).toBeVisible();
       await waitForStableRender(page);
       await expectVisualBaseline(page, "bom-panel.png");
