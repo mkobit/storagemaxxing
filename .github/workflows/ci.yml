@@ -225,7 +225,13 @@ jobs:
           base_sha="${{ github.event.pull_request.base.sha }}"
           head_sha="${{ github.event.pull_request.head.sha }}"
           changed_files="$(git diff --name-only "$base_sha...$head_sha")"
-          if echo "$changed_files" | grep -qE '^(apps/web/|packages/|package\.json$|bun\.lock$|tsconfig\.json$|mise\.toml$|mise\.lock$|\.github/workflows/ci\.yml$)'; then
+          site_files="$(
+            echo "$changed_files" \
+              | grep -E '^(apps/web/|packages/|package\.json$|bun\.lock$|tsconfig\.json$|mise\.toml$|mise\.lock$|\.github/workflows/ci\.yml$)' \
+              | grep -vE '(\.md$|\.test\.|\.spec\.|\.stories\.|^apps/web/(e2e|scripts|\.storybook)/|^apps/web/src/test-setup\.ts$|^apps/web/bunfig(\.e2e)?\.toml$|^packages/[^/]+/test/)' \
+              || true
+          )"
+          if [ -n "$site_files" ]; then
             echo "changed=true" >> "$GITHUB_OUTPUT"
           else
             echo "changed=false" >> "$GITHUB_OUTPUT"
