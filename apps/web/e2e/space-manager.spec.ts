@@ -179,6 +179,48 @@ describe("space-manager", () => {
     });
   });
 
+  it("selecting a Quick Start preset populates dimensions and standard and renders a packed layout", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await page.waitForSelector('[data-testid="toolbar"]');
+      const openButton = page.getByTestId("create-space-open");
+      if (await openButton.isVisible()) {
+        await openButton.click();
+      }
+
+      await page.getByTestId("create-space-preset-ikea-alex").click();
+
+      await expectLocator(page.getByTestId("create-space-name")).toHaveValue(
+        "IKEA Alex",
+      );
+      await expectLocator(page.getByTestId("create-space-system")).toHaveValue(
+        "gridfinity",
+      );
+      await expectLocator(page.getByTestId("create-space-columns")).toHaveValue(
+        "11 1/2",
+      );
+      await expectLocator(page.getByTestId("create-space-rows")).toHaveValue(
+        "20 1/2",
+      );
+      await expectLocator(page.getByTestId("create-space-depth")).toHaveValue(
+        "2 3/4",
+      );
+
+      await page.getByTestId("create-space-submit").click();
+
+      await expectLocator(page.locator("canvas")).toBeVisible();
+      await expectLocator(page.getByTestId("layout-validity-badge")).toHaveText(
+        "valid",
+      );
+
+      await pollPass(
+        () => canvasStrokeAspectRatio(page),
+        (ratio) => expect(ratio).toBeCloseTo(11.5 / 20.5, 1),
+        10_000,
+      );
+    });
+  });
+
   it("edits space name and back clearance, adjusts drawer count multiplying BOM quantities, and deletes a space", async () => {
     const baseUrl = await getDefaultBaseUrl();
     await withWebViewPage(baseUrl, async (page) => {
