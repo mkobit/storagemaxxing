@@ -12,6 +12,12 @@ import {
   CreateSpaceInputSchema,
   SUPPORTED_STORAGE_SYSTEMS,
 } from "./CreateSpaceForm";
+import { buildStarterConstraints } from "../starterDrawer";
+import {
+  findSpacePreset,
+  SPACE_PRESETS,
+  type SpacePresetId,
+} from "./spacePresets";
 import styles from "./CreateSpaceDialog.module.css";
 
 export interface CreateSpaceDialogProps {
@@ -27,6 +33,7 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
   const addSpace = useStore((state) => state.addSpace);
   const setActiveSpace = useStore((state) => state.setActiveSpace);
 
+  const [presetId, setPresetId] = useState<SpacePresetId>("custom");
   const [name, setName] = useState("");
   const [system, setSystem] = useState("gridfinity");
   const [width, setWidth] = useState("");
@@ -36,6 +43,19 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
   const [error, setError] = useState<string | null>(null);
 
   if (!isOpen) return null;
+
+  const handleSelectPreset = (nextPresetId: SpacePresetId) => {
+    setPresetId(nextPresetId);
+    const preset = findSpacePreset(nextPresetId);
+    if (!preset) return;
+    setName(preset.name);
+    setSystem(preset.system);
+    setWidth(preset.width);
+    setDepth(preset.depth);
+    setHeight(preset.height);
+    setBackClearance(preset.backClearance);
+    setError(null);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,6 +71,12 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
       setError(parsed.error.issues[0]?.message ?? "Invalid input");
       return;
     }
+
+    const activePreset = findSpacePreset(presetId);
+    const constraints =
+      activePreset?.hasStarterBins && parsed.data.system === activePreset.system
+        ? buildStarterConstraints()
+        : {};
 
     const template = createSpaceTemplate(
       crypto.randomUUID(),
@@ -69,7 +95,7 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
       templateId: template.id,
       name: parsed.data.name,
       count: 1,
-      constraints: {},
+      constraints,
       system: parsed.data.system,
     });
     addTemplate(template);
@@ -77,6 +103,8 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
     setActiveSpace(space.id);
 
     setError(null);
+    setPresetId("custom");
+    setSystem("gridfinity");
     setName("");
     setWidth("");
     setDepth("");
@@ -98,6 +126,38 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
         onSubmit={handleSubmit}
         className={styles.form}
       >
+        <fieldset
+          className={styles.presetFieldset}
+          data-testid="create-space-presets"
+        >
+          <legend className={styles.presetLegend}>Quick start preset</legend>
+          <div className={styles.presetGrid}>
+            {SPACE_PRESETS.map((preset) => {
+              const inputId = `create-space-preset-${preset.id}`;
+              return (
+                <div key={preset.id} className={styles.presetOption}>
+                  <input
+                    id={inputId}
+                    type="radio"
+                    name="create-space-preset"
+                    value={preset.id}
+                    checked={presetId === preset.id}
+                    onChange={() => handleSelectPreset(preset.id)}
+                    className={styles.presetRadio}
+                    data-testid={inputId}
+                  />
+                  <label htmlFor={inputId} className={styles.presetLabel}>
+                    <span className={styles.presetName}>{preset.label}</span>
+                    <span className={styles.presetSummary}>
+                      {preset.summary}
+                    </span>
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+        </fieldset>
+
         <Field label="Space name" htmlFor="create-space-name">
           <Input
             id="create-space-name"

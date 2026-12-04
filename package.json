@@ -24,7 +24,7 @@
     "sbx:test:e2e": "sbx env exec .sbx/sbxenv.yaml -- bun run --filter @storagemaxxing/web test:e2e",
     "sbx:validate-kit": "sbx kit validate .sbx/kit",
     "screenshot": "bun --cwd apps/web scripts/screenshot.ts",
-    "test": "bun test packages ./.agents/hooks && bun run --filter @storagemaxxing/web test",
+    "test": "bun test packages ./.agents/hooks ./.agents/durable-records && bun run --filter @storagemaxxing/web test",
     "test:e2e": "bun run --filter @storagemaxxing/web test:e2e",
     "typecheck": "tsc --noEmit && bun run --filter @storagemaxxing/web typecheck"
   },
