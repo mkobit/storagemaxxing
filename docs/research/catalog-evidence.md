@@ -267,6 +267,55 @@ A source-backed physical measurement can supplement the vendor drawing, but this
 For the current catalogs, later work must also resolve openGrid identity, the Schaller external dimensions, the Akro-Mils SKU mappings, and the illustrative accessory envelopes before claiming vendor-verified fit.
 Those concerns are reported here for root triage; they are not implemented in this Bead.
 
+## Measured custom bin contract
+
+This section defines the contract for one freestanding measured custom rectangular bin before implementation.
+
+### Scope and package boundaries
+
+- Model each entry as one freestanding rectangular bin with `kind: "bin"`, `system: "custom"`, `catalogSource: "user_defined"`, and `installation: { type: "freestanding", description: "Freestanding measured custom bin" }`.
+- Do not infer wall mounting, rail mounting, stacking, adhesive support, load ratings, or accessory attachment interfaces.
+- Keep `packages/catalog` pure and limited to `geometry/` imports; do not add file, IndexedDB, or CSV I/O to `packages/catalog`.
+- Keep the existing `openspec/specs/options-mode/spec.md` four-system comparison and worker boundary unchanged.
+
+### Stable identity
+
+- Key every custom bin by `BinId` (`z.string().brand("BinId")` in [bin.ts](../../packages/catalog/src/bin.ts)), which maps to `BinSpecId` (`PartIdSchema` in [BaseTypes.ts](../../packages/assembly/src/BaseTypes.ts)).
+- Use a reserved prefix such as `custom-` followed by a unique identifier (for example `custom-<uuid>`) so custom IDs cannot collide with built-in `schaller-*`, `gridfinity-*`, `akromils-*`, or `opengrid-*` IDs.
+- Preserve the `BinId` across in-place edits to dimensions, allowances, or label so existing `SpaceConstraint.binId` ([SpaceConstraint.ts](../../packages/assembly/src/SpaceConstraint.ts)) and `SpaceInstance.constraints` references stay valid; invalidate solver results when a referenced custom bin changes.
+- Resolve custom bins through a merged lookup (built-in `ALL_BINS` plus user-defined custom bins) passed to `createPackInputFromBin` ([PackInput.ts](../../packages/packer/src/PackInput.ts)), `binsForDepth` ([lookup.ts](../../packages/catalog/src/lookup.ts)), and BOM generation ([bom.ts](../../packages/assembly/src/bom.ts)), without mutating `ALL_BINS`.
+
+### Units
+
+- Require an explicit source unit on input: `"in"` (`Inches`) or `"mm"` (`Millimeters`).
+- Convert `"mm"` inputs to canonical `Inches` using the exact `25.4` mm/in factor (`mmToIn` in [Millimeters.ts](../../packages/geometry/src/Millimeters.ts)) when constructing `BinSpec` (`Dimensions3D<Inches>`).
+- Store the original source unit and input values alongside the derived `Inches` dimensions so UI editing and display do not introduce binary floating-point round-trip drift.
+
+### Dimensions
+
+- Require three finite, strictly positive external maximum dimensions (`w > 0`, `l > 0`, `h > 0`) representing the full outer envelope, including any rim, lip, or protrusion.
+- Map the converted measured dimensions to `BinSpec.actual`.
+- Set `BinSpec.nominal` to `actual + tolerance` on each axis so `nominal.h` matches the effective height checked by `binsForDepth` ([lookup.ts](../../packages/catalog/src/lookup.ts)) and matches `effectiveDimensions` (`actual + tolerance` in [geometryUtils.ts](../../packages/packer/src/geometryUtils.ts)).
+
+### Allowances
+
+- Require explicit finite, non-negative per-axis packing allowances (`toleranceW >= 0`, `toleranceL >= 0`, `toleranceH >= 0`) in the same unit system, converted to `Inches` in `BinSpec.tolerance`.
+- Default omitted allowances to `0` on each axis and record them as explicit zero planning allowance rather than a vendor manufacturing tolerance claim.
+- Keep `actual` and `tolerance` separate in persisted state and `BinSpec` so measured size and packing clearance remain distinct.
+
+### Persistence and serialization
+
+- Persist custom bin records in `useStore` ([useStore.ts](../../packages/store/src/useStore.ts)) via `partialize` in IndexedDB (`"storagemaxxing-db"`), separate from `ALL_BINS`.
+- Add an optional `customBinsById` (or `customBins`) field to `SketchSchema` in [SketchSerialization.ts](../../packages/store/src/SketchSerialization.ts) so exported JSON and shareable URLs remain self-contained when a sketch references custom `BinId` values.
+- Do not assume or require CSV import in this contract.
+
+### Migration implications
+
+- Existing persisted IndexedDB store payloads and existing `Sketch` JSON/URL payloads lack a custom-bin collection and have no schema version wrapper.
+- Treat the custom-bin field as optional with an empty default (`{}` or `[]`) during Zustand rehydration and `parseSketch` / `parseSketchFromUrl` so all legacy sketches and persisted stores load without a breaking migration.
+- Existing `StorageSystemSchema` (`"custom"` in [StorageSystem.ts](../../packages/catalog/src/StorageSystem.ts)) and `CatalogSource` (`"user_defined"` in [catalogSource.ts](../../packages/catalog/src/catalogSource.ts)) already support the contract without enum changes.
+- Handle unresolved custom `BinId` references (for example, from a deleted custom bin or an older partial export) gracefully in lookup, packing input assembly, and BOM generation instead of throwing during deserialization.
+
 ## Validation and evidence limits
 
 The baseline catalog tests passed before the report was written.
