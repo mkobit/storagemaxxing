@@ -14,6 +14,9 @@ export type SpaceTemplateId = z.infer<typeof SpaceTemplateIdSchema>;
 const AccessFaceSchema = z.enum(["top", "front", "top+front", "all-sides"]);
 export type AccessFace = z.infer<typeof AccessFaceSchema>;
 
+const UnitSystemSchema = z.enum(["in", "mm"]);
+export type UnitSystem = z.infer<typeof UnitSystemSchema>;
+
 const Point2DSchema = z.custom<Point2D>((val) => {
   return val instanceof Float32Array && val.length === 2;
 });
@@ -30,6 +33,7 @@ export const SpaceTemplateSchema = z
     h: z.number().optional(),
 
     backClearance: z.number().nonnegative().optional(),
+    unitSystem: UnitSystemSchema.optional(),
 
     footprint: z.array(Point2DSchema).readonly().optional(),
 
@@ -57,7 +61,10 @@ export const createSpaceTemplate = (
   id: string,
   dimensions: Dimensions3D,
   accessFace: AccessFace,
-  options?: { readonly backClearance?: number },
+  options?: {
+    readonly backClearance?: number;
+    readonly unitSystem?: UnitSystem;
+  },
 ): SpaceTemplate => ({
   // eslint-disable-next-line @typescript-eslint/consistent-type-assertions -- id is a branded Zod type; this factory takes a plain string param and constructs the branded value without re-running SpaceTemplateIdSchema.parse()
   id: id as SpaceTemplateId,
@@ -69,6 +76,9 @@ export const createSpaceTemplate = (
   l: dimensions.l,
   ...(options?.backClearance !== undefined
     ? { backClearance: options.backClearance }
+    : {}),
+  ...(options?.unitSystem !== undefined
+    ? { unitSystem: options.unitSystem }
     : {}),
   packingModel: "2d",
   installationConstraints: [],

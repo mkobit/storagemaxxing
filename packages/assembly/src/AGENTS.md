@@ -37,6 +37,7 @@ SpaceTemplateId
 SpaceTemplateIdSchema
 SpaceTemplateSchema
 SpaceTypeIdSchema
+UnitSystem
 ValidityState
 WeightOverflowFailure
 computeAggregateBom

@@ -17,7 +17,10 @@ import {
 } from "@storagemaxxing/store/layoutSelectors";
 import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
 import { BinSpec, binId } from "@storagemaxxing/catalog/bin";
-import { SpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
+import {
+  SpaceTemplate,
+  UnitSystem,
+} from "@storagemaxxing/assembly/SpaceTemplate";
 import { SpaceConstraint } from "@storagemaxxing/assembly/SpaceConstraint";
 import {
   ConstraintFailure,
@@ -35,6 +38,8 @@ import {
   Dimensions2D,
   createDimensions2D,
 } from "@storagemaxxing/geometry/Dimensions2D";
+import { inches } from "@storagemaxxing/geometry/Inches";
+import { inToMm } from "@storagemaxxing/geometry/Millimeters";
 import { Toolbar } from "./Toolbar";
 import { CreateSpaceDialog } from "./spaceManager/CreateSpaceDialog";
 import { buildStarterDrawer, DEFAULT_STARTER_DRAWER } from "./starterDrawer";
@@ -67,6 +72,16 @@ type InspectedBin = {
 
 const formatInches = (value: number): string =>
   String(Number(value.toFixed(2)));
+
+export const formatRulerDimension = (
+  valueInInches: number,
+  unitSystem: UnitSystem,
+): string => {
+  if (unitSystem === "mm") {
+    return `${Number(inToMm(inches(valueInInches)).toFixed(1))} mm`;
+  }
+  return `${formatInches(valueInInches)} in`;
+};
 
 const lookupBin = (id: string): BinSpec | undefined =>
   findBinById(ALL_BINS, binId(id));
@@ -123,6 +138,166 @@ export const drawSpaceBounds = (
     ctx.fillText(label, spaceX + 8, clearanceY + clearanceH / 2);
     /* eslint-enable functional/immutable-data -- re-enable after the imperative Canvas 2D block above */
   }
+};
+
+const RULER_OFFSET_PX = 10;
+const RULER_TICK_HALF_PX = 4;
+const RULER_LABEL_PAD_X = 4;
+const RULER_LABEL_HEIGHT_PX = 14;
+
+const drawRulerLabelPill = (
+  ctx: CanvasRenderingContext2D,
+  params: {
+    readonly label: string;
+    readonly x: number;
+    readonly y: number;
+    readonly textColor: string;
+    readonly bgColor: string;
+  },
+) => {
+  const { label, x, y, textColor, bgColor } = params;
+  const measuredWidth =
+    typeof ctx.measureText === "function"
+      ? ctx.measureText(label).width
+      : label.length * 6;
+  const pillWidth = measuredWidth + RULER_LABEL_PAD_X * 2;
+  /* eslint-disable functional/immutable-data -- Canvas 2D API requires imperative property assignment */
+  if (bgColor) {
+    ctx.fillStyle = bgColor;
+    ctx.fillRect(
+      x - pillWidth / 2,
+      y - RULER_LABEL_HEIGHT_PX / 2,
+      pillWidth,
+      RULER_LABEL_HEIGHT_PX,
+    );
+  }
+  ctx.fillStyle = textColor;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  /* eslint-enable functional/immutable-data -- re-enable after the imperative Canvas 2D block above */
+  ctx.fillText(label, x, y);
+};
+
+const drawHorizontalRuler = (
+  ctx: CanvasRenderingContext2D,
+  params: {
+    readonly x: number;
+    readonly width: number;
+    readonly rulerY: number;
+    readonly label: string;
+    readonly textColor: string;
+    readonly bgColor: string;
+  },
+) => {
+  const { x, width, rulerY, label, textColor, bgColor } = params;
+  ctx.beginPath();
+  ctx.moveTo(x, rulerY);
+  ctx.lineTo(x + width, rulerY);
+  ctx.moveTo(x, rulerY - RULER_TICK_HALF_PX);
+  ctx.lineTo(x, rulerY + RULER_TICK_HALF_PX);
+  ctx.moveTo(x + width, rulerY - RULER_TICK_HALF_PX);
+  ctx.lineTo(x + width, rulerY + RULER_TICK_HALF_PX);
+  ctx.stroke();
+  drawRulerLabelPill(ctx, {
+    label,
+    x: x + width / 2,
+    y: rulerY,
+    textColor,
+    bgColor,
+  });
+};
+
+const drawVerticalRuler = (
+  ctx: CanvasRenderingContext2D,
+  params: {
+    readonly rulerX: number;
+    readonly y: number;
+    readonly length: number;
+    readonly label: string;
+    readonly textColor: string;
+    readonly bgColor: string;
+  },
+) => {
+  const { rulerX, y, length, label, textColor, bgColor } = params;
+  ctx.beginPath();
+  ctx.moveTo(rulerX, y);
+  ctx.lineTo(rulerX, y + length);
+  ctx.moveTo(rulerX - RULER_TICK_HALF_PX, y);
+  ctx.lineTo(rulerX + RULER_TICK_HALF_PX, y);
+  ctx.moveTo(rulerX - RULER_TICK_HALF_PX, y + length);
+  ctx.lineTo(rulerX + RULER_TICK_HALF_PX, y + length);
+  ctx.stroke();
+
+  const centerY = y + length / 2;
+  if (typeof ctx.translate === "function" && typeof ctx.rotate === "function") {
+    ctx.save();
+    ctx.translate(rulerX, centerY);
+    ctx.rotate(-Math.PI / 2);
+    drawRulerLabelPill(ctx, { label, x: 0, y: 0, textColor, bgColor });
+    ctx.restore();
+    return;
+  }
+  drawRulerLabelPill(ctx, { label, x: rulerX, y: centerY, textColor, bgColor });
+};
+
+const drawDimensionRulers = (
+  ctx: CanvasRenderingContext2D,
+  options: {
+    readonly template: SpaceTemplate;
+    readonly transform: LayoutTransform;
+    readonly canvasSize: CanvasSize;
+    readonly unitSystem?: UnitSystem;
+  },
+) => {
+  const { template, transform, canvasSize } = options;
+  const unitSystem = options.unitSystem ?? template.unitSystem ?? "in";
+  if (template.w === undefined || template.l === undefined) return;
+  const { fit, bounds } = transform;
+  const spaceX = (0 - bounds.origin[0]) * fit.scale + fit.offsetX;
+  const spaceY = (0 - bounds.origin[1]) * fit.scale + fit.offsetY;
+  const spaceW = template.w * fit.scale;
+  const spaceL = template.l * fit.scale;
+  if (spaceW <= 0 || spaceL <= 0) return;
+
+  const textColor =
+    resolveCanvasToken("--color-text-secondary") ||
+    resolveCanvasToken("--color-canvas-grid");
+  const bgColor = resolveCanvasToken("--color-surface-sunken");
+  const topRulerY = Math.max(
+    RULER_OFFSET_PX,
+    Math.min(canvasSize.height - RULER_OFFSET_PX, spaceY - RULER_OFFSET_PX),
+  );
+  const leftRulerX = Math.max(
+    RULER_OFFSET_PX,
+    Math.min(canvasSize.width - RULER_OFFSET_PX, spaceX - RULER_OFFSET_PX),
+  );
+
+  ctx.save();
+  /* eslint-disable functional/immutable-data -- Canvas 2D API requires imperative property assignment */
+  ctx.strokeStyle = textColor;
+  ctx.lineWidth = 1;
+  ctx.font = "11px sans-serif";
+  /* eslint-enable functional/immutable-data -- re-enable after the imperative Canvas 2D block above */
+  ctx.setLineDash([]);
+
+  drawHorizontalRuler(ctx, {
+    x: spaceX,
+    width: spaceW,
+    rulerY: topRulerY,
+    label: formatRulerDimension(template.w, unitSystem),
+    textColor,
+    bgColor,
+  });
+  drawVerticalRuler(ctx, {
+    rulerX: leftRulerX,
+    y: spaceY,
+    length: spaceL,
+    label: formatRulerDimension(template.l, unitSystem),
+    textColor,
+    bgColor,
+  });
+
+  ctx.restore();
 };
 
 const ACCESSORY_BORDER_DASH = [4, 2] as const;
@@ -461,6 +636,14 @@ const paintResolvedCanvas = (params: {
     transform: layoutTransform,
     highlightedIndex,
   });
+  if (template) {
+    drawDimensionRulers(ctx, {
+      template,
+      transform: layoutTransform,
+      canvasSize,
+      unitSystem: template.unitSystem ?? "in",
+    });
+  }
 };
 
 const BinInspectorCard: React.FC<{
@@ -587,6 +770,24 @@ const resolveEntryForResult = (
   canInspect: boolean,
 ): InspectedBin | null =>
   canInspect && entry?.result === result ? entry.bin : null;
+
+const resolveUnitSystem = (template: SpaceTemplate | null): UnitSystem =>
+  template?.unitSystem ?? "in";
+
+const resolveCanvasAriaLabel = (
+  wireframeEnabled: boolean,
+  template: SpaceTemplate | null,
+  unitSystem: UnitSystem,
+): string | undefined => {
+  if (
+    wireframeEnabled ||
+    template?.w === undefined ||
+    template.l === undefined
+  ) {
+    return undefined;
+  }
+  return `2D layout canvas, ${formatRulerDimension(template.w, unitSystem)} by ${formatRulerDimension(template.l, unitSystem)}`;
+};
 
 const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   result,
@@ -717,6 +918,12 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   ]);
 
   const cursorClass = getCursorClass(mode, isDragging, hoveredBin !== null);
+  const activeUnitSystem = resolveUnitSystem(template);
+  const canvasAriaLabel = resolveCanvasAriaLabel(
+    wireframeEnabled,
+    template,
+    activeUnitSystem,
+  );
 
   return (
     // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- Escape key dismisses pinned bin inspection details
@@ -729,6 +936,7 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
         ref={canvasRef}
         width={Math.round(canvasSize.width * devicePixelRatio)}
         height={Math.round(canvasSize.height * devicePixelRatio)}
+        aria-label={canvasAriaLabel}
         className={`${styles.canvas} ${cursorClass}`}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -745,6 +953,13 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
           className={`${styles.validityDot} ${validityDotClassName[result.validity]}`}
         />
         {result.validity}
+      </span>
+      <span
+        data-testid="layout-unit-badge"
+        className={`${styles.badge} ${styles.unitBadge}`}
+        aria-label={`Space units: ${activeUnitSystem}`}
+      >
+        Units: {activeUnitSystem}
       </span>
       {unresolvedBinIds.length > 0 && (
         <span
