@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { diffPngBuffers, type PngDiffOptions } from "../scripts/png-diff";
 import type { WebViewPage } from "../scripts/webview-page";
 import {
   expectLocator,
@@ -12,10 +13,19 @@ import {
 registerWebViewCleanup();
 
 const SNAPSHOT_DIR = resolve(import.meta.dirname, "visual.spec.ts-snapshots");
+const DEFAULT_CHANNEL_TOLERANCE = Number(
+  process.env.VISUAL_DIFF_CHANNEL_TOLERANCE ?? "2",
+);
+const DEFAULT_MAX_DIFF_RATIO = Number(
+  process.env.VISUAL_DIFF_MAX_RATIO ?? "0.03",
+);
 
 async function waitForStableRender(page: WebViewPage): Promise<void> {
   await page.evaluate(async () => {
     await document.fonts.ready;
+    await Promise.all(
+      document.getAnimations().map((animation) => animation.finished),
+    );
     await new Promise<void>((resolveRaf) =>
       requestAnimationFrame(() => requestAnimationFrame(() => resolveRaf())),
     );
@@ -35,6 +45,7 @@ async function createGridfinityDrawer(page: WebViewPage): Promise<void> {
 async function expectVisualBaseline(
   page: WebViewPage,
   name: string,
+  options: PngDiffOptions = {},
 ): Promise<void> {
   const actual = await page.screenshot({ fullPage: false });
   expect(actual.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
@@ -54,6 +65,18 @@ async function expectVisualBaseline(
   expect(actual.subarray(16, 24).toString("hex")).toBe(
     expected.subarray(16, 24).toString("hex"),
   );
+
+  const channelTolerance =
+    options.channelTolerance ?? DEFAULT_CHANNEL_TOLERANCE;
+  const maxDiffRatio = options.maxDiffRatio ?? DEFAULT_MAX_DIFF_RATIO;
+  const diff = diffPngBuffers(actual, expected, {
+    channelTolerance,
+    maxDiffRatio,
+  });
+  expect(
+    diff.passed,
+    `Visual regression in ${name}: ${diff.diffPixels}/${diff.totalPixels} pixels differ (${(diff.diffRatio * 100).toFixed(3)}% > ${(maxDiffRatio * 100).toFixed(3)}%, maxChannelDelta=${diff.maxChannelDelta}, channelTolerance=${channelTolerance})`,
+  ).toBe(true);
 }
 
 describe("visual", () => {
