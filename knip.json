@@ -18,6 +18,9 @@
         ".agents/durable-records/friction.ts"
       ]
     },
+    "apps/web": {
+      "entry": ["scripts/test-ux.ts"]
+    },
     "packages/*": {
       "entry": ["{src,test}/**/*.test.ts"]
     }
