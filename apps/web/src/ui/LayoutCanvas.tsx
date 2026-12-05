@@ -18,6 +18,7 @@ import {
 } from "@storagemaxxing/store/layoutSelectors";
 import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
 import { BinSpec, binId } from "@storagemaxxing/catalog/bin";
+import { BinSpecId, BinSpecIdSchema } from "@storagemaxxing/assembly/BaseTypes";
 import {
   SpaceTemplate,
   UnitSystem,
@@ -63,7 +64,7 @@ export type LayoutTransform = {
 };
 
 type InspectedBin = {
-  readonly binId: string;
+  readonly binId: BinSpecId;
   readonly placedIndex: number;
   readonly name: string;
   readonly sku: string;
@@ -386,7 +387,7 @@ const hitTestPlacedBin = (
     result.metrics.placedCounts[placed.binId] ??
     result.placedBins.filter((b) => b.binId === placed.binId).length;
   return {
-    binId: placed.binId,
+    binId: BinSpecIdSchema.parse(placed.binId),
     placedIndex,
     name: spec.name,
     sku: spec.sku,
@@ -395,6 +396,15 @@ const hitTestPlacedBin = (
   };
 };
 
+const isPlacedBinHighlighted = (
+  index: number,
+  placedBinId: string,
+  highlightedIndex: number | null,
+  highlightedBinId: BinSpecId | null,
+): boolean =>
+  index === highlightedIndex ||
+  (highlightedBinId !== null && placedBinId === highlightedBinId);
+
 const drawPackedLayout = (
   ctx: CanvasRenderingContext2D,
   packingResult: PackingResult,
@@ -402,9 +412,14 @@ const drawPackedLayout = (
   options: {
     readonly transform: LayoutTransform;
     readonly highlightedIndex?: number | null;
+    readonly highlightedBinId?: BinSpecId | null;
   },
 ) => {
-  const { transform, highlightedIndex = null } = options;
+  const {
+    transform,
+    highlightedIndex = null,
+    highlightedBinId = null,
+  } = options;
   const { fit, bounds } = transform;
   const fallbackFill = resolveCanvasToken("--color-canvas-fallback-fill");
   const outline = resolveCanvasToken("--color-canvas-outline");
@@ -434,7 +449,14 @@ const drawPackedLayout = (
     if (isAccessory) {
       ctx.setLineDash([]);
     }
-    if (index === highlightedIndex) {
+    if (
+      isPlacedBinHighlighted(
+        index,
+        placed.binId,
+        highlightedIndex,
+        highlightedBinId,
+      )
+    ) {
       ctx.save();
       /* eslint-disable functional/immutable-data -- Canvas 2D API requires imperative property assignment */
       ctx.strokeStyle = highlightStroke;
@@ -583,6 +605,7 @@ const paintResolvedCanvas = (params: {
   readonly panOffset: PanOffset;
   readonly layoutTransform: LayoutTransform;
   readonly highlightedIndex: number | null;
+  readonly highlightedBinId: BinSpecId | null;
 }) => {
   const {
     canvas,
@@ -596,6 +619,7 @@ const paintResolvedCanvas = (params: {
     panOffset,
     layoutTransform,
     highlightedIndex,
+    highlightedBinId,
   } = params;
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
@@ -636,6 +660,7 @@ const paintResolvedCanvas = (params: {
   drawPackedLayout(ctx, result, constraints, {
     transform: layoutTransform,
     highlightedIndex,
+    highlightedBinId,
   });
   if (template) {
     drawDimensionRulers(ctx, {
@@ -806,6 +831,43 @@ const resolveCanvasAriaLabel = (
   return `2D layout canvas, ${formatRulerDimension(template.w, unitSystem)} by ${formatRulerDimension(template.l, unitSystem)}`;
 };
 
+const resolveCanvasHighlight = (params: {
+  readonly hoveredBin: InspectedBin | null;
+  readonly selectedBin: InspectedBin | null;
+  readonly hoveredBinId: BinSpecId | null;
+  readonly selectedBinId: BinSpecId | null;
+}): {
+  readonly activeHighlightedBinId: BinSpecId | null;
+  readonly highlightedIndex: number | null;
+  readonly highlightedBinId: BinSpecId | null;
+} => {
+  const { hoveredBin, selectedBin, hoveredBinId, selectedBinId } = params;
+  const activeHighlightedBinId = hoveredBinId ?? selectedBinId;
+  if (hoveredBin) {
+    return {
+      activeHighlightedBinId,
+      highlightedIndex: hoveredBin.placedIndex,
+      highlightedBinId: null,
+    };
+  }
+  if (hoveredBinId !== null) {
+    return {
+      activeHighlightedBinId,
+      highlightedIndex: null,
+      highlightedBinId: hoveredBinId,
+    };
+  }
+  const highlightedIndex =
+    selectedBin && selectedBin.binId === selectedBinId
+      ? selectedBin.placedIndex
+      : null;
+  return {
+    activeHighlightedBinId,
+    highlightedIndex,
+    highlightedBinId: highlightedIndex === null ? activeHighlightedBinId : null,
+  };
+};
+
 const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   result,
   unresolvedBinIds,
@@ -822,6 +884,10 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const { resolvedTheme } = useTheme();
   const mode = useStore((state) => state.mode);
+  const hoveredBinId = useStore((state) => state.hoveredBinId);
+  const selectedBinId = useStore((state) => state.selectedBinId);
+  const setHoveredBinId = useStore((state) => state.setHoveredBinId);
+  const setSelectedBinId = useStore((state) => state.setSelectedBinId);
   const { canvasSize, devicePixelRatio } = useCanvasViewportMetrics(wrapperRef);
   const [isDragging, setIsDragging] = useState(false);
   const [dragStart, setDragStart] = useState<PanOffset | null>(null);
@@ -832,6 +898,13 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   const hoveredBin = resolveEntryForResult(hoveredEntry, result, canInspect);
   const selectedBin = resolveEntryForResult(selectedEntry, result, canInspect);
   const activeInspectedBin = hoveredBin ?? selectedBin;
+  const { activeHighlightedBinId, highlightedIndex, highlightedBinId } =
+    resolveCanvasHighlight({
+      hoveredBin,
+      selectedBin,
+      hoveredBinId,
+      selectedBinId,
+    });
 
   const layoutTransform = useMemo(
     () =>
@@ -880,6 +953,7 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
     const { x, y } = getCanvasLocalCoords(e, canvasSize);
     const hit = hitTestPlacedBin(x, y, result, layoutTransform);
     setHoveredEntry(hit ? { result, bin: hit } : null);
+    setHoveredBinId(hit ? hit.binId : null);
   };
 
   const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -887,6 +961,7 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
     const { x, y } = getCanvasLocalCoords(e, canvasSize);
     const hit = hitTestPlacedBin(x, y, result, layoutTransform);
     setSelectedEntry(hit ? { result, bin: hit } : null);
+    setSelectedBinId(hit ? hit.binId : null);
   };
 
   const handleMouseUp = () => {
@@ -897,9 +972,11 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   const handleMouseLeave = () => {
     handleMouseUp();
     setHoveredEntry(null);
+    setHoveredBinId(null);
   };
 
   useEffect(() => {
+    if (!selectedBin && !selectedBinId) return;
     const handleWindowKeyDown = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.key !== "Escape") return;
       if (isShortcutsOpen || hasOpenModalDialog()) return;
@@ -909,13 +986,12 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
       ) {
         return;
       }
-      if (selectedBin) {
-        setSelectedEntry(null);
-      }
+      setSelectedEntry(null);
+      setSelectedBinId(null);
     };
     window.addEventListener("keydown", handleWindowKeyDown);
     return () => window.removeEventListener("keydown", handleWindowKeyDown);
-  }, [isShortcutsOpen, selectedBin]);
+  }, [isShortcutsOpen, selectedBin, selectedBinId, setSelectedBinId]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -931,7 +1007,8 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
       zoomLevel,
       panOffset,
       layoutTransform,
-      highlightedIndex: activeInspectedBin?.placedIndex ?? null,
+      highlightedIndex,
+      highlightedBinId,
     });
   }, [
     result,
@@ -944,7 +1021,8 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
     canvasSize,
     devicePixelRatio,
     layoutTransform,
-    activeInspectedBin?.placedIndex,
+    highlightedIndex,
+    highlightedBinId,
   ]);
 
   const cursorClass = getCursorClass(mode, isDragging, hoveredBin !== null);
@@ -962,6 +1040,7 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
         width={Math.round(canvasSize.width * devicePixelRatio)}
         height={Math.round(canvasSize.height * devicePixelRatio)}
         aria-label={canvasAriaLabel}
+        data-highlighted-bin-id={activeHighlightedBinId ?? undefined}
         className={`${styles.canvas} ${cursorClass}`}
         onMouseDown={handleMouseDown}
         onMouseMove={handleMouseMove}
@@ -998,7 +1077,10 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
         <BinInspectorCard
           bin={activeInspectedBin}
           isPinned={Boolean(selectedBin && !hoveredBin)}
-          onClose={() => setSelectedEntry(null)}
+          onClose={() => {
+            setSelectedEntry(null);
+            setSelectedBinId(null);
+          }}
         />
       )}
     </div>

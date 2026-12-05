@@ -1,5 +1,5 @@
 import React from "react";
-import { BOM } from "@storagemaxxing/assembly/BaseTypes";
+import { BinSpecId, BOM } from "@storagemaxxing/assembly/BaseTypes";
 import { BOMHeader } from "./BOMHeader";
 import { BOMRow } from "./BOMRow";
 import { BOMSummary } from "./BOMSummary";
@@ -7,9 +7,19 @@ import styles from "./BOMTable.module.css";
 
 interface BOMTableProps {
   readonly bom: BOM;
+  readonly hoveredBinId?: BinSpecId | null;
+  readonly selectedBinId?: BinSpecId | null;
+  readonly onHoverBin?: (binId: BinSpecId | null) => void;
+  readonly onSelectBin?: (binId: BinSpecId) => void;
 }
 
-export const BOMTable: React.FC<BOMTableProps> = ({ bom }) => {
+export const BOMTable: React.FC<BOMTableProps> = ({
+  bom,
+  hoveredBinId = null,
+  selectedBinId = null,
+  onHoverBin,
+  onSelectBin,
+}) => {
   return (
     <div className={styles.container}>
       <BOMHeader bom={bom} />
@@ -34,7 +44,14 @@ export const BOMTable: React.FC<BOMTableProps> = ({ bom }) => {
           </thead>
           <tbody>
             {bom.items.map((item) => (
-              <BOMRow key={item.binId} item={item} />
+              <BOMRow
+                key={item.binId}
+                item={item}
+                isHovered={hoveredBinId === item.binId}
+                isSelected={selectedBinId === item.binId}
+                onHoverChange={onHoverBin}
+                onSelect={onSelectBin}
+              />
             ))}
             {bom.items.length === 0 && (
               <tr>

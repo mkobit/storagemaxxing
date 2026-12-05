@@ -34,6 +34,7 @@ import {
   createPackingResult,
 } from "@storagemaxxing/assembly/PackingResult";
 import { binId } from "@storagemaxxing/catalog/bin";
+import { BinSpecIdSchema } from "@storagemaxxing/assembly/BaseTypes";
 
 const setupSpaceWithHeuristic = () => {
   const templateId = SpaceTemplateIdSchema.parse("bom-solver-template");
@@ -161,5 +162,41 @@ describe("BOMPanel", () => {
     const revertedCsv = await capturedBlobs[1].text();
     expect(revertedCsv).toContain('GF-111,"Gridfinity 1x1x1",36,');
     expect(revertedCsv).not.toContain("GF-112");
+  });
+
+  it("syncs hover and click highlight state between BOM rows and the store", async () => {
+    setupSpaceWithHeuristic();
+    render(<BOMPanel />);
+
+    const targetId = BinSpecIdSchema.parse("gridfinity-1x1x1");
+    const row = screen.getByTestId("bom-row-gridfinity-1x1x1");
+    const button = screen.getByRole("button", { name: "Gridfinity 1x1x1" });
+
+    expect(row.getAttribute("data-highlighted")).toBeNull();
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.mouseEnter(row);
+    expect(useStore.getState().hoveredBinId).toBe(targetId);
+    expect(row.getAttribute("data-highlighted")).toBe("true");
+
+    fireEvent.mouseLeave(row);
+    expect(useStore.getState().hoveredBinId).toBeNull();
+    expect(row.getAttribute("data-highlighted")).toBeNull();
+
+    fireEvent.click(row);
+    expect(useStore.getState().selectedBinId).toBe(targetId);
+    expect(row.getAttribute("data-selected")).toBe("true");
+    expect(row.getAttribute("data-highlighted")).toBe("true");
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.click(button);
+    expect(useStore.getState().selectedBinId).toBeNull();
+    expect(row.getAttribute("data-selected")).toBeNull();
+    expect(button.getAttribute("aria-pressed")).toBe("false");
+
+    await act(() => {
+      useStore.getState().setHoveredBinId(targetId);
+    });
+    expect(row.getAttribute("data-highlighted")).toBe("true");
   });
 });

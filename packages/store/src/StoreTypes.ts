@@ -16,6 +16,8 @@ import type { SolverRunState, SolverWorkerEvent } from "./solverActions";
 export type AppState = {
   readonly _hasHydrated: boolean;
   readonly mode: ToolMode;
+  readonly hoveredBinId: BinSpecId | null;
+  readonly selectedBinId: BinSpecId | null;
 
   readonly spaces: readonly SpaceInstance[];
   readonly activeSpaceId: SpaceInstanceId | null;
@@ -33,6 +35,8 @@ export type AppState = {
 type AppActions = {
   readonly setHasHydrated: (state: boolean) => void;
   readonly setMode: (mode: ToolMode) => void;
+  readonly setHoveredBinId: (binId: BinSpecId | null) => void;
+  readonly setSelectedBinId: (binId: BinSpecId | null) => void;
 
   readonly addSpace: (space: SpaceInstance) => void;
   readonly addTemplate: (template: SpaceTemplate) => void;
@@ -98,6 +102,8 @@ export type StoreState = AppState & AppActions;
 export const initialState: AppState = {
   _hasHydrated: false,
   mode: "select",
+  hoveredBinId: null,
+  selectedBinId: null,
   spaces: [],
   activeSpaceId: null,
   templatesById: {},
