@@ -24,7 +24,7 @@ export interface OrToolsSatWasmExports {
   readonly FreeBuffer: FreeBufferFn;
   readonly malloc: WasmMallocFn;
   readonly free: WasmFreeFn;
-  readonly memory: WebAssembly.Memory;
+  readonly memory: Pick<WebAssembly.Memory, "buffer">;
 }
 
 export type WasmSolveError =
@@ -214,7 +214,7 @@ const freeIfNonZero = (free: WasmFreeFn, ptr: number): void =>
   ptr !== 0 ? free(ptr) : undefined;
 
 const writeInputBuffer = (
-  memory: WebAssembly.Memory,
+  memory: Pick<WebAssembly.Memory, "buffer">,
   input: AllocatedBuffer,
 ): void =>
   input.ptr !== 0
@@ -223,8 +223,10 @@ const writeInputBuffer = (
       )
     : undefined;
 
-const resetInt32At = (memory: WebAssembly.Memory, ptr: number): void =>
-  new DataView(memory.buffer).setInt32(ptr, 0, true);
+const resetInt32At = (
+  memory: Pick<WebAssembly.Memory, "buffer">,
+  ptr: number,
+): void => new DataView(memory.buffer).setInt32(ptr, 0, true);
 
 const executeRawSolve = (
   exports: OrToolsSatWasmExports,

@@ -3,6 +3,7 @@
   "ignore": [
     ".worktrees/**",
     "apps/web/e2e/fixtures/catalogWithDrillFixture.ts",
+    "apps/web/public/ortools-sat.js",
     "packages/packer/src/gen/**"
   ],
   "ignoreBinaries": ["sbx"],

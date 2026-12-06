@@ -20,6 +20,12 @@ RUN git clone --depth 1 --branch ${ORTOOLS_TAG} https://github.com/google/or-too
 
 WORKDIR /workspace/or-tools
 
+# Fix Ninja duplicate target error for host_tools when cross-compiling (google/or-tools v9.11).
+RUN sed -i \
+    -e 's|OUTPUT \${CMAKE_CURRENT_BINARY_DIR}/host_tools|OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/host_tools/bin/protoc|g' \
+    -e 's|DEPENDS \${CMAKE_CURRENT_BINARY_DIR}/host_tools|DEPENDS ${CMAKE_CURRENT_BINARY_DIR}/host_tools/bin/protoc|g' \
+    cmake/host.cmake
+
 # Configure single-threaded CP-SAT build with external linear/routing subsystems disabled.
 # BUILD_SHARED_LIBS=OFF is essential for Emscripten static link.
 RUN emcmake cmake -S . -B build -G Ninja \
@@ -36,15 +42,21 @@ RUN emcmake cmake -S . -B build -G Ninja \
     -DBUILD_MATH_OPT=OFF \
     -DUSE_COINOR=OFF \
     -DUSE_GLPK=OFF \
+    -DUSE_GUROBI=OFF \
     -DUSE_HIGHS=OFF \
     -DUSE_PDLP=OFF \
     -DUSE_SCIP=OFF \
+    -DUSE_XPRESS=OFF \
     -DORTOOLS_TARGET_OS_SUPPORTS_THREADS=OFF \
     -DCMAKE_CXX_FLAGS="-O3 -flto -sUSE_PTHREADS=0"
 
-# Build core ortools library
-RUN cmake --build build --target ortools -j $(nproc)
-RUN cmake --install build --prefix /workspace/ortools-install
+# Build core ortools library and all static archives needed by cmake --install
+RUN CMAKE_BUILD_PARALLEL_LEVEL=$(nproc) cmake --build build --target ortools -j $(nproc)
+RUN grep -o 'lib/lib[^ ]*\.a' build/build.ninja | sort -u | xargs ninja -C build -j $(nproc)
+RUN cmake --build build --target protoc -j $(nproc)
+RUN mkdir -p build/bin && \
+    find build -name cmake_install.cmake -exec grep -ho '/workspace/or-tools/build/bin/[^"]*' {} + | xargs -r touch && \
+    cmake --install build --prefix /workspace/ortools-install
 
 # Stage 2: Compile the minimal C WASM wrapper exporting SolveProto and FreeBuffer
 FROM emscripten/emsdk:3.1.73 AS build-wasm
@@ -55,9 +67,10 @@ COPY --from=build-ortools /workspace/ortools-install /workspace/ortools-install
 COPY docker/wasm-solver/solve_proto.cc .
 COPY docker/wasm-solver/CMakeLists.txt .
 
-RUN emcmake cmake -S . -B build -G Ninja \
+RUN emcmake cmake -S . -B build \
     -DCMAKE_BUILD_TYPE=Release \
-    -DCMAKE_PREFIX_PATH=/workspace/ortools-install
+    -DCMAKE_PREFIX_PATH=/workspace/ortools-install \
+    -DCMAKE_FIND_ROOT_PATH=/workspace/ortools-install
 
 RUN cmake --build build -j $(nproc)
 
