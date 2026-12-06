@@ -9,6 +9,9 @@ export type ToolbarProps = {
   readonly onFit?: () => void;
   readonly wireframeEnabled?: boolean;
   readonly onToggleWireframe?: () => void;
+  readonly onSolve?: () => void;
+  readonly solveDisabled?: boolean;
+  readonly isSolving?: boolean;
   readonly shortcutsOpen?: boolean;
   readonly onToggleShortcuts?: () => void;
 };
@@ -19,6 +22,9 @@ export const Toolbar: React.FC<ToolbarProps> = ({
   onFit,
   wireframeEnabled = false,
   onToggleWireframe,
+  onSolve,
+  solveDisabled = false,
+  isSolving = false,
   shortcutsOpen = false,
   onToggleShortcuts,
 }) => {
@@ -88,6 +94,20 @@ export const Toolbar: React.FC<ToolbarProps> = ({
       >
         Wireframe preview
       </Button>
+
+      {onSolve && (
+        <>
+          <div className={styles.divider} />
+          <Button
+            size="sm"
+            data-testid="solve-layout-button"
+            disabled={solveDisabled}
+            onClick={onSolve}
+          >
+            {isSolving ? "Solving…" : "Optimize"}
+          </Button>
+        </>
+      )}
 
       <div className={styles.divider} />
 
