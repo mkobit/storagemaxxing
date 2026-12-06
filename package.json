@@ -26,6 +26,7 @@
     "screenshot": "bun --cwd apps/web scripts/screenshot.ts",
     "test": "bun test packages ./.agents/hooks ./.agents/durable-records && bun run --filter @storagemaxxing/web test",
     "test:e2e": "bun run --filter @storagemaxxing/web test:e2e",
+    "test:ux": "bun --cwd apps/web scripts/test-ux.ts",
     "typecheck": "tsc --noEmit && bun run --filter @storagemaxxing/web typecheck"
   },
   "devDependencies": {
@@ -49,6 +50,7 @@
     "jsonc-eslint-parser": "3.3.0",
     "knip": "6.43.0",
     "modern-web-guidance": "1.0.1",
+    "playwright-core": "1.65.1",
     "typescript": "6.0.3",
     "typescript-eslint": "8.71.2",
     "zod": "^4.6.7"
