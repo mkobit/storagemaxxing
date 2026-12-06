@@ -84,11 +84,116 @@ type PostResult = (
 const message = (reason: unknown): string =>
   reason instanceof Error ? reason.message : String(reason);
 
+export type EmscriptenOrToolsSatModule = {
+  readonly _SolveProto?: OrToolsSatWasmExports["SolveProto"];
+  readonly _FreeBuffer?: OrToolsSatWasmExports["FreeBuffer"];
+  readonly _malloc?: OrToolsSatWasmExports["malloc"];
+  readonly _free?: OrToolsSatWasmExports["free"];
+  readonly HEAPU8?: Uint8Array;
+};
+
+export type EmscriptenModuleFactory = (options: {
+  readonly wasmBinary: ArrayBuffer;
+  readonly locateFile?: (path: string) => string;
+}) => Promise<EmscriptenOrToolsSatModule>;
+
+const isEmscriptenFactory = (
+  value: unknown,
+): value is EmscriptenModuleFactory => typeof value === "function";
+
+const loadEmscriptenFactory = async (): Promise<EmscriptenModuleFactory> => {
+  const ortoolsJsUrl: string = "/ortools-sat.js";
+  const mod: unknown = await import(/* @vite-ignore */ ortoolsJsUrl);
+  if (
+    typeof mod === "object" &&
+    mod !== null &&
+    "default" in mod &&
+    isEmscriptenFactory(mod.default)
+  ) {
+    return mod.default;
+  }
+  throw new Error("Invalid ortools-sat.js module: missing default factory");
+};
+
+const adaptEmscriptenModule = (
+  wasmModule: WebAssembly.Module,
+  emModule: EmscriptenOrToolsSatModule,
+): WasmLoadResult => {
+  const { _SolveProto, _FreeBuffer, _malloc, _free, HEAPU8 } = emModule;
+  if (
+    typeof _SolveProto !== "function" ||
+    typeof _FreeBuffer !== "function" ||
+    typeof _malloc !== "function" ||
+    typeof _free !== "function" ||
+    !(HEAPU8 instanceof Uint8Array)
+  ) {
+    return {
+      ok: false,
+      error: {
+        code: "MISSING_EXPORTS",
+        missingExports: [
+          "SolveProto",
+          "FreeBuffer",
+          "malloc",
+          "free",
+          "memory",
+        ],
+        message: "Emscripten module missing required OR-Tools SAT exports",
+      },
+    };
+  }
+  const exports: OrToolsSatWasmExports = {
+    SolveProto: _SolveProto,
+    FreeBuffer: _FreeBuffer,
+    malloc: _malloc,
+    free: _free,
+    memory: {
+      get buffer(): ArrayBuffer {
+        const buf = (emModule.HEAPU8 ?? HEAPU8).buffer;
+        if (buf instanceof ArrayBuffer) return buf;
+        throw new Error(
+          "Expected non-shared ArrayBuffer from Emscripten HEAPU8",
+        );
+      },
+    },
+  };
+  const stubModule = new WebAssembly.Module(
+    new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0]),
+  );
+  return {
+    ok: true,
+    module: {
+      wasmModule,
+      instance: new WebAssembly.Instance(stubModule),
+      exports,
+      ...exports,
+      solveProto: (modelBytes, paramsBytes) =>
+        invokeSolveProto(exports, modelBytes, paramsBytes),
+    },
+  };
+};
+
+export const instantiateSolverBinary = async (
+  wasmBinary: ArrayBuffer,
+  createFactory: () => Promise<EmscriptenModuleFactory> = loadEmscriptenFactory,
+): Promise<WasmLoadResult> => {
+  const wasmModule = await WebAssembly.compile(wasmBinary);
+  if (WebAssembly.Module.imports(wasmModule).length === 0) {
+    return instantiateOrToolsSatModule(wasmModule);
+  }
+  const factory = await createFactory();
+  const emModule = await factory({
+    wasmBinary,
+    locateFile: (path) => `/${path}`,
+  });
+  return adaptEmscriptenModule(wasmModule, emModule);
+};
+
 const loadBrowserSolver = async (): Promise<WasmLoadResult> => {
   const response = await fetch("/ortools-sat.wasm");
   if (!response.ok)
     throw new Error(`Solver fetch failed with HTTP ${response.status}`);
-  return instantiateOrToolsSatModule(await response.arrayBuffer());
+  return instantiateSolverBinary(await response.arrayBuffer());
 };
 
 // The packer bridge releases normal results; this scope also releases buffers after traps.
