@@ -27,7 +27,7 @@ export interface SolverWorkerLike {
   terminate(): void;
 }
 
-export type SolverStoreActions = {
+type SolverStoreActions = {
   readonly startSolverRun: (
     spaceId: SpaceInstanceId,
     requestId: string,
