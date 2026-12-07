@@ -16,6 +16,7 @@ import {
   selectPackedLayout,
   LayoutResolution,
 } from "@storagemaxxing/store/layoutSelectors";
+import { defaultSolverClient } from "../workers/solverClient";
 import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
 import { BinSpec, binId } from "@storagemaxxing/catalog/bin";
 import { BinSpecId, BinSpecIdSchema } from "@storagemaxxing/assembly/BaseTypes";
@@ -1276,7 +1277,7 @@ const SolverStatus: React.FC<{
   const finished = run.status === "solved" || run.status === "error";
 
   return (
-    <div className={styles.solverStatus}>
+    <div className={styles.solverStatus} data-testid="solver-status">
       <span role={run.status === "error" ? "alert" : "status"}>
         {solverStatusMessage(run)}
         {finished && solverElapsedTime(run)}
@@ -1436,6 +1437,34 @@ const getCanvasShortcutAction = (
   }
 };
 
+const resolveActiveSpaceAndTemplate = (
+  spaces: AppState["spaces"],
+  activeSpaceId: AppState["activeSpaceId"],
+  templatesById: AppState["templatesById"],
+): {
+  readonly activeSpace: AppState["spaces"][number] | null;
+  readonly activeTemplate: SpaceTemplate | null;
+} => {
+  const activeSpace = activeSpaceId
+    ? (spaces.find((s) => s.id === activeSpaceId) ?? null)
+    : null;
+  const activeTemplate = activeSpace
+    ? (templatesById[activeSpace.templateId] ?? null)
+    : null;
+  return { activeSpace, activeTemplate };
+};
+
+const isSpaceSolvable = (
+  space: AppState["spaces"][number] | null,
+  template: SpaceTemplate | null,
+  constraintCount: number,
+  resolutionKind: LayoutResolution["kind"],
+): boolean =>
+  space !== null &&
+  template !== null &&
+  constraintCount > 0 &&
+  resolutionKind === "resolved";
+
 export const LayoutCanvas: React.FC = () => {
   const activeSpaceId = useStore((state) => state.activeSpaceId);
   const spaces = useStore((state) => state.spaces);
@@ -1445,6 +1474,8 @@ export const LayoutCanvas: React.FC = () => {
   const addTemplate = useStore((state) => state.addTemplate);
   const addSpace = useStore((state) => state.addSpace);
   const setActiveSpace = useStore((state) => state.setActiveSpace);
+  const startSolverRun = useStore((state) => state.startSolverRun);
+  const handleSolverEvent = useStore((state) => state.handleSolverEvent);
 
   const [wireframeEnabled, setWireframeEnabled] = useState(false);
   const [zoomLevel, setZoomLevel] = useState(1);
@@ -1463,12 +1494,11 @@ export const LayoutCanvas: React.FC = () => {
     [spaces, activeSpaceId, templatesById, solverResultsBySpace],
   );
 
-  const activeSpace = activeSpaceId
-    ? (spaces.find((s) => s.id === activeSpaceId) ?? null)
-    : null;
-  const activeTemplate = activeSpace
-    ? (templatesById[activeSpace.templateId] ?? null)
-    : null;
+  const { activeSpace, activeTemplate } = resolveActiveSpaceAndTemplate(
+    spaces,
+    activeSpaceId,
+    templatesById,
+  );
   const constraints = useMemo(
     () => (activeSpace ? Object.values(activeSpace.constraints) : []),
     [activeSpace],
@@ -1499,6 +1529,20 @@ export const LayoutCanvas: React.FC = () => {
     addSpace(space);
     setActiveSpace(space.id);
   };
+  const handleSolveLayout = useCallback(() => {
+    if (!activeSpace || !activeTemplate) return;
+    defaultSolverClient.solveSpace(activeSpace, activeTemplate, {
+      startSolverRun,
+      handleSolverEvent,
+    });
+  }, [activeSpace, activeTemplate, startSolverRun, handleSolverEvent]);
+  const isSolving = solverRun?.status === "running";
+  const canSolve = isSpaceSolvable(
+    activeSpace,
+    activeTemplate,
+    constraints.length,
+    resolution.kind,
+  );
 
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -1528,6 +1572,9 @@ export const LayoutCanvas: React.FC = () => {
         onFit={handleFit}
         wireframeEnabled={wireframeEnabled}
         onToggleWireframe={handleToggleWireframe}
+        onSolve={handleSolveLayout}
+        solveDisabled={!canSolve || isSolving}
+        isSolving={isSolving}
         shortcutsOpen={isShortcutsOpen}
         onToggleShortcuts={handleToggleShortcuts}
       />
