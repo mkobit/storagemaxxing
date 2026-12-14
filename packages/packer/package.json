@@ -16,7 +16,7 @@
     "maxrects-packer": "^3.0.0"
   },
   "devDependencies": {
-    "@bufbuild/buf": "^1.75.0",
+    "@bufbuild/buf": "^1.76.0",
     "@bufbuild/protoc-gen-es": "^2.17.0"
   }
 }
