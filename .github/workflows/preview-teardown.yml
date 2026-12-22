@@ -10,8 +10,8 @@ on:
       - "package.json"
       - "bun.lock"
       - "tsconfig.json"
-      - "mise.toml"
-      - "mise.lock"
+      - ".mise/config.toml"
+      - ".mise/mise.lock"
       - ".github/workflows/ci.yml"
       - ".github/workflows/preview-teardown.yml"
 

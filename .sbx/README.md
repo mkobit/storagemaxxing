@@ -1,7 +1,7 @@
 # Guest toolchain and Beads context
 
 The kit installs mise and runs `mise install` in the mounted task worktree.
-The committed `mise.toml` and `mise.lock` select Bun and Beads versions.
+The committed `.mise/config.toml` and `.mise/mise.lock` select Bun and Beads versions.
 The installer download, installer execution, and installed mise executable must all succeed before setup continues.
 A failed curl pipeline could previously return success because `sh` accepted empty input and later profile commands returned zero.
 The kit now downloads the installer to a file and stops on each failure.
@@ -44,7 +44,10 @@ Do not export the guest database back to the host tracker.
 
 Run `bun run check:sbx-env` for the focused tooling tests and static checks.
 When the SBX CLI is available, this command also runs `sbx kit validate .sbx/kit --offline` to validate the kit structure without authentication or a daemon.
-CI installs the CLI and checks its version before validation, so native structural validation is required there.
+CI installs the CLI with mise and checks its version before validation, so native structural validation is required there.
+The CLI version is pinned in `.mise/config.sbx.toml` and locked in `.mise/mise.sbx.lock`.
+Only `MISE_ENV=sbx` loads this pin, so the default environment does not replace the host CLI.
+To update the pin, change the version, then run `MISE_ENV=sbx mise lock "github:docker/sbx-releases" --platform linux-x64,linux-arm64,macos-arm64`.
 Environment files receive static checks for YAML, workspace mounting, local kit references, and forbidden tracked settings.
 CI does not sign in to Docker, start a daemon, or provision or execute a sandbox.
 Local worker execution remains available through `bun run sbx:plan` and `bun run sbx:test:e2e`, with the normal host authentication and runtime prerequisites.
