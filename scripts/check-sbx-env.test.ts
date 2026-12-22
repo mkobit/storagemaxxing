@@ -23,6 +23,7 @@ function fixture() {
   const dir = mkdtempSync(join(scratch, "sbx-check-test-"));
   dirs.push(dir);
   mkdirSync(join(dir, ".sbx/kit"), { recursive: true });
+  mkdirSync(join(dir, ".mise"), { recursive: true });
   writeFileSync(join(dir, "sbx"), "#!/bin/sh\nexit 0\n");
   chmodSync(join(dir, "sbx"), 0o755);
   for (const file of ["sbxenv.yaml", "sbxenv.agy.yaml", "sbxenv.claude.yaml"]) {
@@ -32,7 +33,7 @@ function fixture() {
     );
   }
   writeFileSync(
-    join(dir, "mise.toml"),
+    join(dir, ".mise/config.toml"),
     '[tools]\nbun = "9.8.7"\n"github:gastownhall/beads" = "7.8.9"\n',
   );
   writeFileSync(
@@ -103,7 +104,7 @@ test("repository tool pins can change without a second pin in the kit", () => {
   expect(
     check(
       fixture(),
-      'set -eu\ncd "$workdir"\nmise trust mise.toml\nmise install\nmise reshim',
+      'set -eu\ncd "$workdir"\nmise trust .mise/config.toml\nmise install\nmise reshim',
     ).exitCode,
   ).toBe(0);
 });
@@ -183,7 +184,7 @@ test("the tool install step runs mise install in the assigned repository", () =>
   expect(readFileSync(join(dir, "mise-calls"), "utf8")).toContain(
     `${dir} install\n`,
   );
-  rmSync(join(dir, "mise.toml"));
+  rmSync(join(dir, ".mise/config.toml"));
   expect(
     Bun.spawnSync(["sh", "-c", kit.setup.install[2]!.command], {
       env: {

@@ -132,7 +132,7 @@ function checkFile(file: string): boolean {
 }
 
 function checkToolchainParity(): boolean {
-  const miseFile = "mise.toml";
+  const miseFile = ".mise/config.toml";
   const pkgFile = "package.json";
 
   if (
@@ -214,7 +214,7 @@ function checkToolchainParity(): boolean {
 
   if (!/\bmise install\b/.test(installCommands)) {
     console.error(
-      `${kitSpecFile} must run mise install against the repository mise.toml`,
+      `${kitSpecFile} must run mise install against the repository .mise/config.toml`,
     );
     return false;
   }

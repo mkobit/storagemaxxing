@@ -103,18 +103,18 @@ setup:
         set -eu
         workdir="${WORKSPACE_DIR:-$(tr '\0' '\n' < /proc/1/environ 2>/dev/null | sed -n 's/^WORKSPACE_DIR=//p' | head -n 1)}"
         workdir="${workdir:-$PWD}"
-        if [ ! -f "$workdir/mise.toml" ]; then
-          echo "Cannot install repository tools: $workdir/mise.toml is missing" >&2
+        if [ ! -f "$workdir/.mise/config.toml" ]; then
+          echo "Cannot install repository tools: $workdir/.mise/config.toml is missing" >&2
           exit 1
         fi
         cd "$workdir"
-        mise trust mise.toml
+        mise trust .mise/config.toml
         mise install
         mise reshim
         mise exec -- bun --version
         mise exec -- bd version
       user: "1000"
-      description: "Install repository tools from mise.toml and mise.lock for agent"
+      description: "Install repository tools from .mise/config.toml and .mise/mise.lock for agent"
     - command: |
         set -eu
         version="158.0.8127.107"
