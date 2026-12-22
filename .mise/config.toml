@@ -6,6 +6,7 @@ bun = "1.4.5"
 
 [settings]
 lockfile = true
+locked = true
 http_retries = 10
 
 [tasks.lint]
