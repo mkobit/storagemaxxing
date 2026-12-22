@@ -1,10 +1,13 @@
 # Guest toolchain and Beads context
 
-The kit installs mise and runs `mise install` in the mounted task worktree.
+The SBX environments compose three v3 mixin layers:
+
+1. `personal-base` (`~/.local/share/sbx-kits/personal-base`): pre-stages `mise`, `chezmoi`, and base OS tools at image build time.
+2. `chromium-headless` (`~/.local/share/sbx-kits/chromium-headless`): pre-stages `chrome-headless-shell` at image build time, sets `BUN_CHROME_PATH`, and installs Chromium shared libraries, fonts, and Xvfb.
+3. `./kit` (`.sbx/kit/`): thin project mixin that runs `mise trust .mise/config.toml` and `mise install` in the mounted task worktree.
+
 The committed `.mise/config.toml` and `.mise/mise.lock` select Bun and Beads versions.
-The installer download, installer execution, and installed mise executable must all succeed before setup continues.
-A failed curl pipeline could previously return success because `sh` accepted empty input and later profile commands returned zero.
-The kit now downloads the installer to a file and stops on each failure.
+Because `chromium-headless` stages `chrome-headless-shell` at build time, `Bun.WebView` runs without downloading a browser at runtime.
 
 The host coordinator owns claims, tracker updates, Git operations, review, and publication.
 A guest reads task context with `bd --sandbox --readonly show <id>`.
@@ -43,12 +46,12 @@ Report the snapshot digest and time in the handoff, and ask the host coordinator
 Do not export the guest database back to the host tracker.
 
 Run `bun run check:sbx-env` for the focused tooling tests and static checks.
-When the SBX CLI is available, this command also runs `sbx kit validate .sbx/kit --offline` to validate the kit structure without authentication or a daemon.
-CI installs the CLI with mise and checks its version before validation, so native structural validation is required there.
+When the SBX CLI and kit builder are available, this command also runs `sbx kit validate .sbx/kit` to validate the v3 source mixin.
+In CI without a running `sandboxd` daemon, static checks verify the v3 kit spec, `FROM scratch` Dockerfile, shell syntax, layered environment composition, and toolchain parity.
 The CLI version is pinned in `.mise/config.sbx.toml` and locked in `.mise/mise.sbx.lock`.
 Only `MISE_ENV=sbx` loads this pin, so the default environment does not replace the host CLI.
 To update the pin, change the version, then run `MISE_ENV=sbx mise lock "github:docker/sbx-releases" --platform linux-x64,linux-arm64,macos-arm64`.
-Environment files receive static checks for YAML, workspace mounting, local kit references, and forbidden tracked settings.
+Environment files receive static checks for YAML, workspace mounting, layered kit references, and forbidden tracked settings.
 CI does not sign in to Docker, start a daemon, or provision or execute a sandbox.
 Local worker execution remains available through `bun run sbx:plan` and `bun run sbx:test:e2e`, with the normal host authentication and runtime prerequisites.
 Run `mise run check` directly inside an existing guest.

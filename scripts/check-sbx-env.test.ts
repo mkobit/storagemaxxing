@@ -33,6 +33,14 @@ function fixture() {
     );
   }
   writeFileSync(
+    join(dir, ".sbx/kit/spec.yaml"),
+    readFileSync(join(root, ".sbx/kit/spec.yaml")),
+  );
+  writeFileSync(
+    join(dir, ".sbx/kit/Dockerfile"),
+    readFileSync(join(root, ".sbx/kit/Dockerfile")),
+  );
+  writeFileSync(
     join(dir, ".mise/config.toml"),
     '[tools]\nbun = "9.8.7"\n"github:gastownhall/beads" = "7.8.9"\n',
   );
@@ -43,33 +51,39 @@ function fixture() {
   return dir;
 }
 
-function check(dir: string, command: string) {
-  writeFileSync(
-    join(dir, ".sbx/kit/spec.yaml"),
-    `schemaVersion: "2"\nname: test\nsetup:\n  install:\n    - command: ${JSON.stringify(command)}\n`,
-  );
+function check(dir: string, installScript: string) {
+  writeFileSync(join(dir, ".sbx/kit/install.sh"), installScript);
   return Bun.spawnSync(
     [process.execPath, join(root, "scripts/check-sbx-env.ts")],
     { cwd: dir, env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } },
   );
 }
 
-test("native kit validation is offline and does not plan environments", () => {
+test("native v3 kit validation runs when the kit builder is available", () => {
   const dir = fixture();
   writeFileSync(
     join(dir, "sbx"),
-    '#!/bin/sh\n[ "$*" = "kit validate .sbx/kit --offline" ] || exit 91\n',
+    '#!/bin/sh\nif [ "$*" = "kit builder status" ]; then exit 0; fi\n[ "$*" = "kit validate .sbx/kit" ] || exit 91\n',
   );
-  expect(check(dir, "mise install").exitCode).toBe(0);
+  expect(check(dir, "#!/bin/sh\nmise install\n").exitCode).toBe(0);
+});
+
+test("native v3 kit validation skips gracefully when the kit builder is unavailable", () => {
+  const dir = fixture();
+  writeFileSync(
+    join(dir, "sbx"),
+    '#!/bin/sh\nif [ "$*" = "kit builder status" ]; then exit 1; fi\nexit 91\n',
+  );
+  expect(check(dir, "#!/bin/sh\nmise install\n").exitCode).toBe(0);
 });
 
 test("native structural validation failures fail the check", () => {
   const dir = fixture();
   writeFileSync(
     join(dir, "sbx"),
-    '#!/bin/sh\nif [ "$*" = "kit validate .sbx/kit --offline" ]; then exit 7; fi\nexit 0\n',
+    '#!/bin/sh\nif [ "$*" = "kit builder status" ]; then exit 0; fi\nif [ "$*" = "kit validate .sbx/kit" ]; then exit 7; fi\nexit 0\n',
   );
-  expect(check(dir, "mise install").exitCode).toBe(1);
+  expect(check(dir, "#!/bin/sh\nmise install\n").exitCode).toBe(1);
 });
 
 test("static environment checks reject an invalid workspace in each environment", () => {
@@ -80,7 +94,39 @@ test("static environment checks reject an invalid workspace in each environment"
       path,
       readFileSync(path, "utf8").replace("clone: false", "clone: true"),
     );
-    expect(check(dir, "mise install").exitCode).toBe(1);
+    expect(check(dir, "#!/bin/sh\nmise install\n").exitCode).toBe(1);
+  }
+});
+
+test("static environment checks require layered personal-base and chromium-headless composition", () => {
+  const dir = fixture();
+  const path = join(dir, ".sbx/sbxenv.yaml");
+  writeFileSync(
+    path,
+    readFileSync(path, "utf8").replace(
+      "  - ${{ env.args.kitsDir }}/chromium-headless\n",
+      "",
+    ),
+  );
+  expect(check(dir, "#!/bin/sh\nmise install\n").exitCode).toBe(1);
+});
+
+test("static environment checks reject docker.io image references", () => {
+  for (const ref of [
+    "docker.io/mkobit/personal-base",
+    "registry-1.docker.io/mkobit/personal-base",
+    "https://docker.io/mkobit/personal-base",
+  ]) {
+    const dir = fixture();
+    const path = join(dir, ".sbx/sbxenv.yaml");
+    writeFileSync(
+      path,
+      readFileSync(path, "utf8").replace(
+        "${{ env.args.kitsDir }}/personal-base",
+        ref,
+      ),
+    );
+    expect(check(dir, "#!/bin/sh\nmise install\n").exitCode).toBe(1);
   }
 });
 
@@ -104,7 +150,7 @@ test("repository tool pins can change without a second pin in the kit", () => {
   expect(
     check(
       fixture(),
-      'set -eu\ncd "$workdir"\nmise trust .mise/config.toml\nmise install\nmise reshim',
+      '#!/bin/sh\nset -eu\ncd "$WORKSPACE_DIR"\nmise trust .mise/config.toml\nmise install\nmise reshim\n',
     ).exitCode,
   ).toBe(0);
 });
@@ -113,67 +159,32 @@ test("the kit must install repository tools and reject separate global pins", ()
   expect(
     check(
       fixture(),
-      "mise use -g bun@9.8.7 && mise use -g github:gastownhall/beads@7.8.9",
+      "#!/bin/sh\nmise use -g bun@9.8.7 && mise use -g github:gastownhall/beads@7.8.9\n",
     ).exitCode,
   ).toBe(1);
-  expect(check(fixture(), "mise install\nmise use -g bun@9.8.7").exitCode).toBe(
-    1,
-  );
+  expect(
+    check(fixture(), "#!/bin/sh\nmise install\nmise use -g bun@9.8.7\n")
+      .exitCode,
+  ).toBe(1);
 });
 
-test("mise download failures stop bootstrap before the installer runs", () => {
-  const kit = Bun.YAML.parse(readFileSync(".sbx/kit/spec.yaml", "utf8")) as {
-    setup: { install: { command: string }[] };
-  };
-  const dir = fixture();
-  writeFileSync(join(dir, "curl"), "#!/bin/sh\nexit 22\n");
-  chmodSync(join(dir, "curl"), 0o755);
-  const command = kit.setup.install[0]!.command.replaceAll(
-    "/usr/local/bin/mise",
-    join(dir, "mise"),
-  )
-    .replaceAll("/etc/profile.d/mise.sh", join(dir, "profile.sh"))
-    .replaceAll("/etc/sandbox-persistent.sh", join(dir, "persistent.sh"));
-  const result = Bun.spawnSync(["sh", "-c", command], {
-    env: { ...process.env, TMPDIR: dir, PATH: `${dir}:${process.env.PATH}` },
-  });
-  expect(result.exitCode).not.toBe(0);
+test("the project install script must not download chrome-headless-shell at runtime", () => {
+  expect(
+    check(
+      fixture(),
+      "#!/bin/sh\nmise install\ncurl -fsSL https://storage.googleapis.com/chrome-headless-shell-linux64.zip\n",
+    ).exitCode,
+  ).toBe(1);
 });
 
-test("bootstrap rejects an installer that succeeds without installing mise", () => {
-  const kit = Bun.YAML.parse(readFileSync(".sbx/kit/spec.yaml", "utf8")) as {
-    setup: { install: { command: string }[] };
-  };
-  const dir = fixture();
-  writeFileSync(
-    join(dir, "curl"),
-    '#!/bin/sh\nfor arg do output="$arg"; done\nprintf "exit 0\\n" > "$output"\n',
-  );
-  chmodSync(join(dir, "curl"), 0o755);
-  const command = kit.setup.install[0]!.command.replaceAll(
-    "/usr/local/bin/mise",
-    join(dir, "missing-mise"),
-  )
-    .replaceAll("/etc/profile.d/mise.sh", join(dir, "profile.sh"))
-    .replaceAll("/etc/sandbox-persistent.sh", join(dir, "persistent.sh"));
-  const result = Bun.spawnSync(["sh", "-c", command], {
-    env: { ...process.env, TMPDIR: dir, PATH: `${dir}:${process.env.PATH}` },
-  });
-  expect(result.exitCode).not.toBe(0);
-  expect(result.stderr.toString()).toContain("mise installer did not create");
-});
-
-test("the tool install step runs mise install in the assigned repository", () => {
-  const kit = Bun.YAML.parse(readFileSync(".sbx/kit/spec.yaml", "utf8")) as {
-    setup: { install: { command: string }[] };
-  };
+test("the tool install script runs mise install in the assigned repository", () => {
   const dir = fixture();
   writeFileSync(
     join(dir, "mise"),
     '#!/bin/sh\nprintf "%s %s\\n" "$PWD" "$*" >> "$WORKSPACE_DIR/mise-calls"\n',
   );
   chmodSync(join(dir, "mise"), 0o755);
-  const result = Bun.spawnSync(["sh", "-c", kit.setup.install[2]!.command], {
+  const result = Bun.spawnSync(["sh", join(root, ".sbx/kit/install.sh")], {
     env: {
       ...process.env,
       WORKSPACE_DIR: dir,
@@ -186,7 +197,7 @@ test("the tool install step runs mise install in the assigned repository", () =>
   );
   rmSync(join(dir, ".mise/config.toml"));
   expect(
-    Bun.spawnSync(["sh", "-c", kit.setup.install[2]!.command], {
+    Bun.spawnSync(["sh", join(root, ".sbx/kit/install.sh")], {
       env: {
         ...process.env,
         WORKSPACE_DIR: dir,
