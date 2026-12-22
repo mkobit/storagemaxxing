@@ -111,6 +111,25 @@ test("static environment checks require layered personal-base and chromium-headl
   expect(check(dir, "#!/bin/sh\nmise install\n").exitCode).toBe(1);
 });
 
+test("static environment checks reject docker.io image references", () => {
+  for (const ref of [
+    "docker.io/mkobit/personal-base",
+    "registry-1.docker.io/mkobit/personal-base",
+    "https://docker.io/mkobit/personal-base",
+  ]) {
+    const dir = fixture();
+    const path = join(dir, ".sbx/sbxenv.yaml");
+    writeFileSync(
+      path,
+      readFileSync(path, "utf8").replace(
+        "${{ env.args.kitsDir }}/personal-base",
+        ref,
+      ),
+    );
+    expect(check(dir, "#!/bin/sh\nmise install\n").exitCode).toBe(1);
+  }
+});
+
 test("SBX CI only installs tools and validates tracked configuration", () => {
   const workflow = Bun.YAML.parse(
     readFileSync(".github/workflows/sbx-validation.yml", "utf8"),

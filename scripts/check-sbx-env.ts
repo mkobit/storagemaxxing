@@ -216,6 +216,55 @@ function checkKitSpec(file: string): boolean {
   return true;
 }
 
+function isDockerIoHost(host: string): boolean {
+  const labels = host.toLowerCase().split(".");
+  return (
+    labels.length >= 2 &&
+    labels[labels.length - 2] === "docker" &&
+    labels[labels.length - 1] === "io"
+  );
+}
+
+function tokenReferencesDockerIo(token: string): boolean {
+  const trimmed = token.replace(/^['"`(]+|['"`),;]+$/g, "");
+  if (trimmed.length === 0) {
+    return false;
+  }
+
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.hostname && isDockerIoHost(parsed.hostname)) {
+      return true;
+    }
+  } catch {
+    // Not a full URL with scheme; check OCI/image reference prefix below.
+  }
+
+  const slashIdx = trimmed.indexOf("/");
+  if (slashIdx <= 0) {
+    return false;
+  }
+  const authority = trimmed.slice(0, slashIdx);
+  const host = authority.split(":")[0] ?? "";
+  return isDockerIoHost(host);
+}
+
+function hasDockerIoReference(value: unknown): boolean {
+  if (typeof value === "string") {
+    return value.split(/\s+/).some(tokenReferencesDockerIo);
+  }
+  if (Array.isArray(value)) {
+    return value.some(hasDockerIoReference);
+  }
+  if (typeof value === "object" && value !== null) {
+    return Object.entries(value).some(
+      ([key, entry]) =>
+        hasDockerIoReference(key) || hasDockerIoReference(entry),
+    );
+  }
+  return false;
+}
+
 function checkFile(file: string): boolean {
   if (!existsSync(file)) {
     console.error(`Missing expected environment file: ${file}`);
@@ -223,10 +272,8 @@ function checkFile(file: string): boolean {
   }
 
   const raw = readFileSync(file, "utf8");
-  if (raw.includes("docker.io/") || raw.includes(".pem")) {
-    console.error(
-      `File ${file} must not reference docker.io/ images or .pem keys`,
-    );
+  if (raw.includes(".pem")) {
+    console.error(`File ${file} must not reference .pem keys`);
     return false;
   }
 
@@ -240,6 +287,11 @@ function checkFile(file: string): boolean {
 
   if (typeof parsed !== "object" || parsed === null) {
     console.error(`File ${file} does not contain a YAML object`);
+    return false;
+  }
+
+  if (hasDockerIoReference(parsed)) {
+    console.error(`File ${file} must not reference docker.io/ images`);
     return false;
   }
 
