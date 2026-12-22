@@ -12,6 +12,7 @@ Technical evaluation memos assessing solver architecture migrations and implemen
 
 - `001-or-tools-migration.md` was written as a pre-implementation three-phase plan; Phases 1–3 are now implemented across `docker/wasm-solver/`, `packages/packer/`, and `apps/web/src/workers/`.
 - Lines 61–63 in `001-or-tools-migration.md` contain machine-specific `file:///home/mkobit/workspace/mkobit/storagemaxxing/...` links preserved from the original memo.
+- The `docs/jules/tech.md` link in that memo points to a removed file.
 
 ## Side effects
 

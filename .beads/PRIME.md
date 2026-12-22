@@ -23,14 +23,6 @@ Automated agents MUST follow the **Beads Execution** model:
 4. **EXECUTE:** Implement focused changes following "Engineering Rails".
 5. **CLOSE:** Run `bd close <id> --reason "..."`.
 
-## 🧪 WORK FORMULAS (`bd mol`)
-
-Use these templates to bootstrap workflows:
-
-- `bd mol pour autonomous-patrol --var agent_id=<jules|opencode> --var duty_name=<name>` - Recurring duty for autonomous agents.
-
-Run `bd formula list` for the current, authoritative set -- this list drifts as formulas are added/removed.
-
 ## 🛠 ESSENTIAL COMMANDS
 
 - `bd ready` - Show work ready for execution.
