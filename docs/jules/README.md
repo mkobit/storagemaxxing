@@ -1,8 +1,9 @@
-# Jules reference docs (`docs/jules`)
+# Historical records (`docs/jules`)
 
 ## Overview
 
-Condensed product, constraint, catalog, technology, and workflow briefs for autonomous Jules agents alongside historical architecture decisions and follow-up evaluations.
+Grid constraints, architecture decisions, and follow-up evaluations from the early design of the packing engine.
+The directory keeps its old name so that existing links stay valid.
 
 ## Subdirectories & boundaries
 
@@ -11,16 +12,12 @@ Condensed product, constraint, catalog, technology, and workflow briefs for auto
 
 ## Interface
 
-- `catalog.md` — Summarizes `BinSpec` fields, system taxonomy, and points to `../../.agents/skills/add-storage-system/SKILL.md` for adding a storage system.
-- `constraints.md` — Documents Gridfinity (`42mm`) and openGrid (`28mm`) dimensions, `84mm` common multiple, access orientation rules, and planned Layer 2 solver constraints.
-- `product.md` — Summarizes core mission, five product principles, three product areas, and early user personas.
-- `tech.md` — Summarizes the two-layer packing split, frontend stack (React 19, Zustand, Tailwind CSS), coding standards, and package layout.
-- `workflows.md` — High-level operational loop referencing `../../.beads/PRIME.md`, `../../.beads/TAGS.md`, and sibling Jules docs.
+- `constraints.md` — Documents Gridfinity (`42mm`) and openGrid (`28mm`) dimensions, the `84mm` common multiple, access orientation rules, and planned Layer 2 solver constraints. `packages/catalog` cites section 1.2 as provenance.
 
 ## Invariants
 
-- These documents are condensed historical briefs whose architecture details diverge in places from the current codebase.
-- `constraints.md` and `tech.md` describe a GLPK.js Layer 2 worker at `packages/solver/src/workers/constraintWorker.ts` and an SVG canvas; the current codebase implements OR-Tools CP-SAT WASM in `packages/packer/src/` and `apps/web/src/workers/solverWorker.ts` and renders on HTML `<canvas>`.
+- These records are historical. Their architecture details differ in places from the current codebase.
+- `constraints.md` describes a GLPK.js Layer 2 solver; the current codebase uses OR-Tools CP-SAT WASM.
 
 ## Side effects
 

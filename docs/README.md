@@ -2,11 +2,11 @@
 
 ## Overview
 
-Product requirements drafts, UX briefs, user journeys, adjacent-project notes, Jules architecture docs, and evidence-backed research reports.
+Product requirements drafts, UX briefs, user journeys, adjacent-project notes, architecture decision records, and evidence-backed research reports.
 
 ## Subdirectories & boundaries
 
-- `jules`: [./jules/README.md](./jules/README.md) — Condensed product, constraint, catalog, tech, and workflow briefs plus architecture decisions and technical follow-ups.
+- `jules`: [./jules/README.md](./jules/README.md) — Grid constraints, architecture decisions, and technical follow-ups.
 - `research`: [./research/README.md](./research/README.md) — Non-binding, evidence-backed research reports paired with executable probe tests in `packages/*/src/`.
 
 ## Interface
