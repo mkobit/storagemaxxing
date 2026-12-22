@@ -27,7 +27,7 @@ run = "bun run check:sbx-env"
 
 [tasks.sbx-plan]
 description = "Plan Docker Sandbox environment"
-run = "sbx env plan .sbx/sbxenv.yaml"
+run = 'sbx env plan .sbx/sbxenv.yaml --env-arg "kitsDir=${SBX_KITS_DIR:-$HOME/.local/share/sbx-kits}"'
 
 [tasks.sbx-validate-kit]
 description = "Validate Docker Sandbox kit"
@@ -35,7 +35,7 @@ run = "sbx kit validate .sbx/kit"
 
 [tasks.sbx-test-e2e]
 description = "Run Bun.WebView e2e tests inside Docker Sandbox"
-run = "sbx env exec .sbx/sbxenv.yaml -- bun run --filter @storagemaxxing/web test:e2e"
+run = 'sbx env exec .sbx/sbxenv.yaml --env-arg "kitsDir=${SBX_KITS_DIR:-$HOME/.local/share/sbx-kits}" -- bun run --filter @storagemaxxing/web test:e2e'
 
 [tasks.audit-ui]
 description = "Run UI audit (single-page or pass -- --walkthrough)"

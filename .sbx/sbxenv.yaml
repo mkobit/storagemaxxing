@@ -1,8 +1,16 @@
 schemaVersion: "1"
-name: "storagemaxxing-codex"
-agent: codex
+args:
+  agent:
+    default: codex
+    description: Coding agent to run in the sandbox
+  kitsDir:
+    default: ~/.local/share/sbx-kits
+    description: Host directory containing shared SBX v3 capability mixins
+agent: ${{ env.args.agent }}
 workspace:
   path: ..
   clone: false
 kits:
+  - ${{ env.args.kitsDir }}/personal-base
+  - ${{ env.args.kitsDir }}/chromium-headless
   - ./kit

@@ -15,11 +15,28 @@ const filesToCheck = [
   ".sbx/sbxenv.claude.yaml",
 ] as const;
 const kitSpecFile = ".sbx/kit/spec.yaml";
+const kitDockerfile = ".sbx/kit/Dockerfile";
+const kitInstallScript = ".sbx/kit/install.sh";
 const kitDir = ".sbx/kit";
 
+type MinimalCapability = {
+  readonly type?: unknown;
+  readonly config?: {
+    readonly interactive?: unknown;
+    readonly install?: readonly {
+      readonly command?: readonly unknown[];
+      readonly env?: readonly unknown[];
+    }[];
+  };
+};
+
 type MinimalKitSpec = {
-  readonly name?: unknown;
+  readonly displayName?: unknown;
   readonly schemaVersion?: unknown;
+  readonly kind?: unknown;
+  readonly dockerfile?: unknown;
+  readonly sandbox?: unknown;
+  readonly capabilities?: readonly MinimalCapability[];
 };
 
 type MinimalSbxEnv = {
@@ -40,11 +57,20 @@ function checkKitWithSbx(dir: string): boolean {
   }
 
   try {
-    console.log(`Running host 'sbx kit validate ${dir} --offline'...`);
-    execSync(`sbx kit validate ${dir} --offline`, { stdio: "inherit" });
+    execSync("sbx kit builder status", { stdio: "ignore" });
+  } catch {
+    console.warn(
+      "sbx kit builder unavailable; skipping daemon-backed v3 kit validation",
+    );
+    return true;
+  }
+
+  try {
+    console.log(`Running host 'sbx kit validate ${dir}'...`);
+    execSync(`sbx kit validate ${dir}`, { stdio: "inherit" });
     return true;
   } catch (err) {
-    console.error(`Host 'sbx kit validate ${dir} --offline' failed:`, err);
+    console.error(`Host 'sbx kit validate ${dir}' failed:`, err);
     return false;
   }
 }
@@ -56,6 +82,11 @@ function checkKitSpec(file: string): boolean {
   }
 
   const raw = readFileSync(file, "utf8");
+  if (raw.includes(".pem")) {
+    console.error(`File ${file} must not reference .pem keys`);
+    return false;
+  }
+
   let parsed: unknown;
   try {
     parsed = Bun.YAML.parse(raw);
@@ -70,17 +101,117 @@ function checkKitSpec(file: string): boolean {
   }
 
   const kit = parsed as MinimalKitSpec;
-  if (typeof kit.name !== "string" || kit.name.length === 0) {
-    console.error(`File ${file} is missing a valid name string`);
+  if (typeof kit.displayName !== "string" || kit.displayName.length === 0) {
+    console.error(`File ${file} is missing a valid displayName string`);
     return false;
   }
-  if (kit.schemaVersion !== 2 && kit.schemaVersion !== "2") {
-    console.error(`File ${file} must specify schemaVersion: 2`);
+  if (kit.schemaVersion !== 3 && kit.schemaVersion !== "3") {
+    console.error(`File ${file} must specify schemaVersion: "3"`);
+    return false;
+  }
+  if (kit.kind !== "mixin") {
+    console.error(`File ${file} must specify kind: mixin`);
+    return false;
+  }
+  if ("sandbox" in kit && kit.sandbox !== undefined) {
+    console.error(`File ${file} must not define a sandbox block`);
+    return false;
+  }
+  if (kit.dockerfile !== "Dockerfile") {
+    console.error(`File ${file} must specify dockerfile: Dockerfile`);
+    return false;
+  }
+
+  const capabilities = kit.capabilities ?? [];
+  if (capabilities.some((cap) => cap.type === "com.docker.sandbox/sbx@1")) {
+    console.error(`File ${file} must not declare com.docker.sandbox/sbx@1`);
+    return false;
+  }
+
+  const lifecycle = capabilities.find(
+    (cap) => cap.type === "com.docker.sandbox/lifecycle@1",
+  );
+  if (!lifecycle?.config) {
+    console.error(`File ${file} must declare com.docker.sandbox/lifecycle@1`);
+    return false;
+  }
+  if (
+    "interactive" in lifecycle.config &&
+    lifecycle.config.interactive !== undefined
+  ) {
+    console.error(`File ${file} must not declare interactive lifecycle hooks`);
+    return false;
+  }
+
+  const installHooks = lifecycle.config.install ?? [];
+  const hasInstallHook = installHooks.some(
+    (hook) =>
+      hook.command?.[0] === "sh" &&
+      hook.command?.[1] === "/opt/storagemaxxing/install.sh" &&
+      Array.isArray(hook.env) &&
+      hook.env.includes("WORKSPACE_DIR"),
+  );
+  if (!hasInstallHook) {
+    console.error(
+      `File ${file} must run [sh, /opt/storagemaxxing/install.sh] with WORKSPACE_DIR in env`,
+    );
+    return false;
+  }
+
+  if (!existsSync(kitDockerfile)) {
+    console.error(`Missing expected kit Dockerfile: ${kitDockerfile}`);
+    return false;
+  }
+  const dockerfile = readFileSync(kitDockerfile, "utf8");
+  if (dockerfile.includes(".pem")) {
+    console.error(`File ${kitDockerfile} must not reference .pem keys`);
+    return false;
+  }
+  const fromLines = dockerfile
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line.startsWith("FROM "));
+  if (fromLines[fromLines.length - 1] !== "FROM scratch") {
+    console.error(`File ${kitDockerfile} must end with FROM scratch`);
+    return false;
+  }
+  if (/^(ENTRYPOINT|CMD|USER|WORKDIR)\b/m.test(dockerfile)) {
+    console.error(
+      `File ${kitDockerfile} must not declare ENTRYPOINT, CMD, USER, or WORKDIR`,
+    );
+    return false;
+  }
+  if (!dockerfile.includes("COPY install.sh /opt/storagemaxxing/install.sh")) {
+    console.error(
+      `File ${kitDockerfile} must copy install.sh to /opt/storagemaxxing/install.sh`,
+    );
+    return false;
+  }
+
+  if (!existsSync(kitInstallScript)) {
+    console.error(`Missing expected kit install script: ${kitInstallScript}`);
+    return false;
+  }
+  const installScript = readFileSync(kitInstallScript, "utf8");
+  if (installScript.includes(".pem")) {
+    console.error(`File ${kitInstallScript} must not reference .pem keys`);
+    return false;
+  }
+  if (installScript.includes("chrome-headless-shell")) {
+    console.error(
+      `File ${kitInstallScript} must not download chrome-headless-shell at runtime`,
+    );
+    return false;
+  }
+  try {
+    execSync(`sh -n ${kitInstallScript}`, { stdio: "inherit" });
+  } catch (err) {
+    console.error(`Shell syntax check failed for ${kitInstallScript}:`, err);
     return false;
   }
 
   console.log(
-    `✓ ${file} is valid (${kit.name}, schemaVersion: ${kit.schemaVersion})`,
+    `✓ ${file} is valid (${kit.displayName}, schemaVersion: ${kit.schemaVersion})`,
   );
   return true;
 }
@@ -92,6 +223,13 @@ function checkFile(file: string): boolean {
   }
 
   const raw = readFileSync(file, "utf8");
+  if (raw.includes("docker.io/") || raw.includes(".pem")) {
+    console.error(
+      `File ${file} must not reference docker.io/ images or .pem keys`,
+    );
+    return false;
+  }
+
   let parsed: unknown;
   try {
     parsed = Bun.YAML.parse(raw);
@@ -120,13 +258,32 @@ function checkFile(file: string): boolean {
     return false;
   }
 
-  if (!env.kits || !env.kits.includes("./kit")) {
-    console.error(`File ${file} must include "./kit" in kits`);
+  const kits = (env.kits ?? []).filter(
+    (entry): entry is string => typeof entry === "string",
+  );
+  const personalBaseIdx = kits.findIndex((entry) =>
+    entry.endsWith("/personal-base"),
+  );
+  const chromiumIdx = kits.findIndex((entry) =>
+    entry.endsWith("/chromium-headless"),
+  );
+  const localKitIdx = kits.indexOf("./kit");
+
+  if (personalBaseIdx === -1 || chromiumIdx === -1 || localKitIdx === -1) {
+    console.error(
+      `File ${file} must compose personal-base, chromium-headless, and "./kit" in kits`,
+    );
+    return false;
+  }
+  if (!(personalBaseIdx < chromiumIdx && chromiumIdx < localKitIdx)) {
+    console.error(
+      `File ${file} must order kits as personal-base -> chromium-headless -> "./kit"`,
+    );
     return false;
   }
 
   console.log(
-    `✓ ${file} is valid (${String(env.name)}, agent: ${String(env.agent)})`,
+    `✓ ${file} is valid (agent: ${String(env.agent)}, kits: ${kits.length})`,
   );
   return true;
 }
@@ -138,7 +295,7 @@ function checkToolchainParity(): boolean {
   if (
     !existsSync(miseFile) ||
     !existsSync(pkgFile) ||
-    !existsSync(kitSpecFile)
+    !existsSync(kitInstallScript)
   ) {
     console.error("Missing required config files for toolchain parity check");
     return false;
@@ -168,19 +325,7 @@ function checkToolchainParity(): boolean {
     return false;
   }
 
-  const rawKit = readFileSync(kitSpecFile, "utf8");
-  let parsedKit: unknown;
-  try {
-    parsedKit = Bun.YAML.parse(rawKit);
-  } catch (err) {
-    console.error(`Failed to parse ${kitSpecFile}:`, err);
-    return false;
-  }
-
-  const kitObj = parsedKit as {
-    setup?: { install?: Array<{ command?: string }> };
-    permissions?: { network?: { allow?: readonly unknown[] } };
-  };
+  const installScript = readFileSync(kitInstallScript, "utf8");
 
   const miseBun = mise.tools?.["bun"];
   const miseBeads = mise.tools?.["github:gastownhall/beads"];
@@ -207,21 +352,16 @@ function checkToolchainParity(): boolean {
     return false;
   }
 
-  // Check .sbx/kit/spec.yaml install commands
-  const installCommands = (kitObj.setup?.install ?? [])
-    .map((step) => step.command ?? "")
-    .join("\n");
-
-  if (!/\bmise install\b/.test(installCommands)) {
+  if (!/\bmise install\b/.test(installScript)) {
     console.error(
-      `${kitSpecFile} must run mise install against the repository .mise/config.toml`,
+      `${kitInstallScript} must run mise install against the repository .mise/config.toml`,
     );
     return false;
   }
 
-  if (/\bmise use\b|\b(?:bun|beads)@\d/.test(installCommands)) {
+  if (/\bmise use\b|\b(?:bun|beads)@\d/.test(installScript)) {
     console.error(
-      `${kitSpecFile} must use repository tool pins, without separate mise use or bun/beads versions`,
+      `${kitInstallScript} must use repository tool pins, without separate mise use or bun/beads versions`,
     );
     return false;
   }

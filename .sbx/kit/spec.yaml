@@ -1,129 +1,29 @@
-schemaVersion: "2"
+# syntax=docker/sandbox-kit:3
+schemaVersion: "3"
 kind: mixin
-name: storagemaxxing-toolchain
+displayName: Storagemaxxing toolchain
 version: "0.1.0"
-description: Bootstrap mise, bun, beads, and headless Chromium dependencies for storagemaxxing
+description: Thin project mixin that installs pinned mise tools for storagemaxxing
+dockerfile: Dockerfile
 
-permissions:
-  network:
-    allow:
-      - mise.run
-      - mise.jdx.dev
-      - github.com
-      - api.github.com
-      - "*.githubusercontent.com"
-      - registry.npmjs.org
-      - bun.sh
-      - storage.googleapis.com
-      - archive.ubuntu.com
-      - security.ubuntu.com
-      - ports.ubuntu.com
-      - download.docker.com
-
-environment:
-  variables:
-    PATH: /home/agent/.local/share/mise/shims:/home/agent/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-    MISE_YES: "1"
-    BUN_CHROME_PATH: /opt/chrome-headless-shell-linux64/chrome-headless-shell
-
-setup:
-  startup:
-    - command:
-        - sh
-        - -c
-        - |
-          set -e
-          target="$HOME/.gemini/antigravity-cli/antigravity-oauth-token"
-          src=$(ls -1 /home/*/.gemini/antigravity-cli/antigravity-oauth-token 2>/dev/null | grep -v "^/home/agent/" | head -n 1 || true)
-          if [ -n "$src" ] && [ -f "$src" ]; then
-            if [ ! -f "$target" ] || [ "$src" -nt "$target" ]; then
-              mkdir -p "$(dirname "$target")"
-              cp "$src" "$target"
-              chmod 600 "$target"
-            fi
-          fi
-      user: "1000"
-      description: "Seed host AGY OAuth token into agent home if mounted"
-  install:
-    - command: |
-        set -eu
-        installer=$(mktemp)
-        trap 'rm -f "$installer"' EXIT
-        curl -fsSL https://mise.run -o "$installer"
-        MISE_VERSION=v2026.8.14 MISE_INSTALL_PATH=/usr/local/bin/mise sh "$installer"
-        if [ ! -x /usr/local/bin/mise ]; then
-          echo "mise installer did not create /usr/local/bin/mise" >&2
-          exit 1
-        fi
-        /usr/local/bin/mise --version
-        echo 'if command -v mise >/dev/null 2>&1; then eval "$(mise activate bash)"; fi' > /etc/profile.d/mise.sh
-        printf '%s\n' 'export PATH="/home/agent/.local/share/mise/shims:/home/agent/.local/bin:$PATH"' >> /etc/sandbox-persistent.sh
-      description: "Install mise into /usr/local/bin and configure profile"
-    - command: |
-        export DEBIAN_FRONTEND=noninteractive
-        apt-get update
-        apt-get install -y --no-install-recommends \
-          fonts-freefont-ttf \
-          fonts-ipafont-gothic \
-          fonts-liberation \
-          fonts-noto-color-emoji \
-          fonts-tlwg-loma-otf \
-          fonts-unifont \
-          fonts-wqy-zenhei \
-          libasound2t64 \
-          libatk-bridge2.0-0t64 \
-          libatk1.0-0t64 \
-          libatspi2.0-0t64 \
-          libcairo2 \
-          libcups2t64 \
-          libdbus-1-3 \
-          libdrm2 \
-          libfontconfig1 \
-          libfreetype6 \
-          libgbm1 \
-          libglib2.0-0t64 \
-          libnspr4 \
-          libnss3 \
-          libpango-1.0-0 \
-          libx11-6 \
-          libxcb1 \
-          libxcomposite1 \
-          libxdamage1 \
-          libxext6 \
-          libxfixes3 \
-          libxkbcommon0 \
-          libxrandr2 \
-          unzip \
-          xfonts-cyrillic \
-          xfonts-scalable \
-          xvfb
-        rm -rf /var/lib/apt/lists/*
-      description: "Install system dependencies required by headless Chromium"
-    - command: |
-        set -eu
-        workdir="${WORKSPACE_DIR:-$(tr '\0' '\n' < /proc/1/environ 2>/dev/null | sed -n 's/^WORKSPACE_DIR=//p' | head -n 1)}"
-        workdir="${workdir:-$PWD}"
-        if [ ! -f "$workdir/.mise/config.toml" ]; then
-          echo "Cannot install repository tools: $workdir/.mise/config.toml is missing" >&2
-          exit 1
-        fi
-        cd "$workdir"
-        mise trust .mise/config.toml
-        mise install
-        mise reshim
-        mise exec -- bun --version
-        mise exec -- bd version
-      user: "1000"
-      description: "Install repository tools from .mise/config.toml and .mise/mise.lock for agent"
-    - command: |
-        set -eu
-        version="158.0.8127.107"
-        archive=$(mktemp --suffix=.zip)
-        trap 'rm -f "$archive"' EXIT
-        curl -fsSL "https://storage.googleapis.com/chrome-for-testing-public/${version}/linux64/chrome-headless-shell-linux64.zip" -o "$archive"
-        rm -rf /opt/chrome-headless-shell-linux64
-        unzip -q "$archive" -d /opt
-        chmod -R a+rX /opt/chrome-headless-shell-linux64
-        ln -sf /opt/chrome-headless-shell-linux64/chrome-headless-shell /usr/local/bin/chromium
-        /usr/local/bin/chromium --version
-      description: "Install headless Chromium for Bun.WebView"
+capabilities:
+  - type: com.docker.sandbox/network-policy@1
+    config:
+      install:
+        allow:
+          - github.com
+          - api.github.com
+          - "*.githubusercontent.com"
+          - mise.jdx.dev
+          - registry.npmjs.org
+          - bun.sh
+      runtime:
+        allow:
+          - bun.sh
+  - type: com.docker.sandbox/lifecycle@1
+    config:
+      install:
+        - command: [sh, /opt/storagemaxxing/install.sh]
+          user: "1000"
+          env: [WORKSPACE_DIR]
+          description: Install repository tools from .mise/config.toml and .mise/mise.lock
