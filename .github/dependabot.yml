@@ -1,12 +1,17 @@
 version: 2
 updates:
   - package-ecosystem: bun
-    directory: /
+    directories:
+      - /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 10
     cooldown:
-      default-days: 14
+      default-days: 21
+    commit-message:
+      prefix: build
+      prefix-development: build
+      include: scope
     ignore:
       # typescript-eslint 8.x peer-depends on typescript <6.1.0 (sm-6yom).
       # Drop this once typescript-eslint publishes a release supporting TS 7.
@@ -14,6 +19,9 @@ updates:
         update-types: ["version-update:semver-major"]
     groups:
       ui:
+        update-types:
+          - minor
+          - patch
         patterns:
           - "react"
           - "react-dom"
@@ -23,36 +31,102 @@ updates:
           - "@types/three"
           - "@fontsource-variable/*"
       typescript:
+        update-types:
+          - minor
+          - patch
         patterns:
           - "typescript"
           - "bun-types"
           - "@types/node"
       storybook:
+        update-types:
+          - minor
+          - patch
         patterns:
           - "storybook"
           - "@storybook/*"
           - "eslint-plugin-storybook"
       testing:
+        update-types:
+          - minor
+          - patch
         patterns:
           - "@playwright/*"
           - "playwright"
           - "@testing-library/*"
+          - "axe-core"
           - "@axe-core/*"
           - "@happy-dom/*"
           - "happy-dom"
       deploy:
+        update-types:
+          - minor
+          - patch
         patterns:
           - "wrangler"
           - "@cloudflare/*"
-      tooling:
-        patterns:
-          - "knip"
-          - "modern-web-guidance"
       protobuf:
+        update-types:
+          - minor
+          - patch
         patterns:
           - "@bufbuild/*"
-      build:
+      eslint:
+        update-types:
+          - minor
+          - patch
         patterns:
+          - "eslint"
+          - "eslint-*"
+          - "@eslint/*"
+          - "@eslint-community/*"
+          - "@types/eslint*"
+          - "jsonc-eslint-parser"
+          - "typescript-eslint"
+          - "@typescript-eslint/*"
+          - "globals"
+          - "@stylistic/*"
+        exclude-patterns:
+          - "eslint-plugin-storybook"
+      vite-tailwind:
+        update-types:
+          - minor
+          - patch
+        patterns:
+          - "vite"
+          - "@vitejs/*"
+          - "tailwindcss"
+          - "@tailwindcss/*"
+          - "jiti"
+      production-dependencies:
+        dependency-type: production
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+          - "three"
+          - "@types/three"
+          - "@fontsource-variable/*"
+          - "typescript"
+          - "bun-types"
+          - "@types/node"
+          - "storybook"
+          - "@storybook/*"
+          - "eslint-plugin-storybook"
+          - "@playwright/*"
+          - "playwright"
+          - "@testing-library/*"
+          - "axe-core"
+          - "@axe-core/*"
+          - "@happy-dom/*"
+          - "happy-dom"
+          - "wrangler"
+          - "@cloudflare/*"
+          - "@bufbuild/*"
           - "eslint"
           - "eslint-*"
           - "@eslint/*"
@@ -68,27 +142,78 @@ updates:
           - "tailwindcss"
           - "@tailwindcss/*"
           - "jiti"
-      functional-libs:
-        patterns:
-          - "zod"
-          - "idb-keyval"
-          - "zustand"
-          - "glpk.js"
-          - "maxrects-packer"
-          - "gl-matrix"
-          - "@types/gl-matrix"
-      other:
-        patterns:
-          - "*"
+      development-dependencies:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - "react"
+          - "react-dom"
+          - "@types/react"
+          - "@types/react-dom"
+          - "three"
+          - "@types/three"
+          - "@fontsource-variable/*"
+          - "typescript"
+          - "bun-types"
+          - "@types/node"
+          - "storybook"
+          - "@storybook/*"
+          - "eslint-plugin-storybook"
+          - "@playwright/*"
+          - "playwright"
+          - "@testing-library/*"
+          - "axe-core"
+          - "@axe-core/*"
+          - "@happy-dom/*"
+          - "happy-dom"
+          - "wrangler"
+          - "@cloudflare/*"
+          - "@bufbuild/*"
+          - "eslint"
+          - "eslint-*"
+          - "@eslint/*"
+          - "@eslint-community/*"
+          - "@types/eslint*"
+          - "jsonc-eslint-parser"
+          - "typescript-eslint"
+          - "@typescript-eslint/*"
+          - "globals"
+          - "@stylistic/*"
+          - "vite"
+          - "@vitejs/*"
+          - "tailwindcss"
+          - "@tailwindcss/*"
+          - "jiti"
+
+  - package-ecosystem: docker
+    directories:
+      - /docker/wasm-solver
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 21
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      docker-dependencies:
+        update-types:
+          - minor
+          - patch
 
   - package-ecosystem: github-actions
     directory: /
     schedule:
-      interval: weekly
+      interval: monthly
     open-pull-requests-limit: 5
     cooldown:
       default-days: 21
+    commit-message:
+      prefix: ci
+      include: scope
     groups:
-      actions:
+      actions-dependencies:
         patterns:
           - "*"
