@@ -1,6 +1,6 @@
 # Multi-stage reproducible Emscripten build for Google OR-Tools CP-SAT single-threaded WASM.
 # Stage 1: Build OR-Tools static libraries using Emscripten SDK.
-FROM emscripten/emsdk:3.1.73 AS build-ortools
+FROM emscripten/emsdk:7.0.1 AS build-ortools
 
 ENV DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -59,7 +59,7 @@ RUN mkdir -p build/bin && \
     cmake --install build --prefix /workspace/ortools-install
 
 # Stage 2: Compile the minimal C WASM wrapper exporting SolveProto and FreeBuffer
-FROM emscripten/emsdk:3.1.73 AS build-wasm
+FROM emscripten/emsdk:7.0.1 AS build-wasm
 
 WORKDIR /workspace/wrapper
 
