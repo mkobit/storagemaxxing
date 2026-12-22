@@ -75,7 +75,7 @@ RUN emcmake cmake -S . -B build \
 RUN cmake --build build -j $(nproc)
 
 # Stage 3: Verify binary size budget (< 5MB compressed) and package output
-FROM alpine:3.20 AS verify
+FROM alpine:3.24 AS verify
 
 RUN apk add --no-cache gzip brotli
 
