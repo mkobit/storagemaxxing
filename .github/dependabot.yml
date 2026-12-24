@@ -187,22 +187,6 @@ updates:
           - "@tailwindcss/*"
           - "jiti"
 
-  - package-ecosystem: docker
-    directories:
-      - /docker/wasm-solver
-    schedule:
-      interval: monthly
-    cooldown:
-      default-days: 21
-    commit-message:
-      prefix: build
-      include: scope
-    groups:
-      docker-dependencies:
-        update-types:
-          - minor
-          - patch
-
   - package-ecosystem: github-actions
     directory: /
     schedule:
