@@ -63,7 +63,7 @@ In autonomous mode, skip this pause for deterministic failures within your claim
 
 ### 4. Record findings
 
-Record approved work following `agent_docs/beads-workflow.md` and `agent_docs/operational-loop.md`:
+Record approved work following `agent_docs/beads-workflow.md`:
 
 - Create scoped, single-PR beads with a runnable `--acceptance` command, `--validate`, a single `scope:` label, and `--deps discovered-from:<parent>` where applicable:
 

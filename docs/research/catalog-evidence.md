@@ -16,7 +16,7 @@ The audit compares the source representation with the primary sources that this 
 It does not certify physical fit, installation safety, or every vendor SKU.
 No product code, catalog data, or canonical OpenSpec text was changed.
 
-[Product strategy](../../agent_docs/product-strategy.md) favors horizontal breadth and synchronous rectangular fitting.
+[Product strategy](../../AGENTS.md) favors horizontal breadth and synchronous rectangular fitting.
 The [grid accessories contract](../../openspec/specs/grid-accessories/spec.md) requires the existing accessory types and their ordinary rectangle packing and BOM flow.
 That contract establishes software behavior; it does not establish that an illustrative accessory is a measured product.
 Its references to `packages/catalog/test/` are stale for the accessory tests, which are currently in `packages/catalog/src/`.

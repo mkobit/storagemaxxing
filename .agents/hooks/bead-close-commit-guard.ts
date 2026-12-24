@@ -4,7 +4,7 @@
 //
 // Warns (does not block, unlike git-commit-main-guard) when 'bd close' runs
 // while a prior closed bead's changes are still sitting uncommitted --
-// AGENTS.md requires one commit per closed bead, and rapid claim-implement-close
+// .beads/PRIME.md requires one commit per closed bead, and rapid claim-implement-close
 // loops have skipped that in practice (sm-7mi5).
 
 import { readHookInput } from "./claude-hook";
@@ -79,7 +79,7 @@ if (closedCount === undefined) {
 if (closedCount >= 1) {
   process.stderr.write(
     `Warning: ${closedCount} bead(s) already closed since the last commit, and the working ` +
-      "tree still has uncommitted changes. AGENTS.md requires a commit per closed bead -- " +
+      "tree still has uncommitted changes. .beads/PRIME.md requires a commit per closed bead -- " +
       "commit this bead's changes before closing the next one, or the diffs may become hard " +
       "to separate later.\n",
   );

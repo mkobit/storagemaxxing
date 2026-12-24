@@ -2,28 +2,27 @@
 
 ## Overview
 
-Modular agent operational rules, Beads lifecycle guidelines, engineering rails, sandbox boundaries, product strategy, and Bun tooling patterns imported by root `AGENTS.md`.
+Agent rules that apply only to some tasks.
+Root `AGENTS.md` tells the agent when to read each file.
 
 ## Interface
 
-- `beads-workflow.md` — Defines `bd` issue tracking rules, priorities, Dolt sync (`bd dolt push`/`bd dolt pull`), dependency verification, and the hand-patched `Session Completion` branch-and-PR workflow.
-- `engineering-rails.md` — Defines functional purity, immutability, strict TypeScript typing, `tsconfig.json` `include` scope, monorepo DAG topology, TDD workflow, and layer specialization.
-- `multi-agent-sandbox.md` — Defines shared memory (`bd remember`), audit logging (`bd audit record`), actor identity, and workspace jail boundaries.
-- `operational-loop.md` — Supplements `.beads/PRIME.md` with bead ownership, `apps/web` screenshot baselines, one-bead-per-commit format, session meta-reflection, and the Bead Task Contract.
-- `product-strategy.md` — Establishes horizontal breadth across modular 2D fitters ahead of complex 3D/CAD or global optimization depth.
-- `tooling-patterns.md` — Mandates pinned root `devDependencies` for agent CLIs, forbids `[run] bun = true` in `bunfig.toml`, and documents `bun test`, `--cwd`, and `--filter` commands.
+- `beads-workflow.md` — Bead contract, creation, labels, sync, and `bd` upgrades.
+- `engineering-rails.md` — Engineering rules that ESLint and TypeScript do not enforce.
+- `tooling-patterns.md` — Test commands, server limits, tool versions, and CI checks.
 
 ## Invariants
 
-- Root `AGENTS.md` links and `@`-imports all six files in this directory.
-- Root `GEMINI.md` imports `@AGENTS.md`, loading all six files transitively.
-- `beads-workflow.md` carries the hand-patched `Session Completion` block (`BEGIN BEADS INTEGRATION v:1 profile:full hash:f65d5d33`) enforcing feature branches and pull requests instead of direct pushes to branch-protected `main` (`GH013`); do not overwrite it by running `bd setup <recipe>` blindly.
-- Known minor drift exists in older guidance notes relative to current code: `engineering-rails.md` lists functional purity for `geometry`, `catalog`, and `packer` only (while `eslint.config.ts` enforces it on `packages/assembly/src/**/*.ts` too) and states Layer 2 has no package (while `packages/packer/src/` and `apps/web/src/workers/solverWorker.ts` now implement OR-Tools CP-SAT WASM); `beads-workflow.md` references an absent `docs/QUICKSTART.md`; `multi-agent-sandbox.md` cites `bd sync` instead of Dolt sync; and `tooling-patterns.md` states packages have no `test` script while `packages/packer/package.json` defines `"test": "bun test"`.
+- Root `AGENTS.md` contains the rules that every session needs. Do not move them to an `@` import: Codex does not expand imports, and Antigravity changes `@file` to a path.
+- Root `CLAUDE.md` and `GEMINI.md` contain only `@AGENTS.md`.
+- `.beads/PRIME.md` contains the bead workflow. A `SessionStart` hook runs `bd prime` for Claude Code (`.claude/settings.json`), Codex (`.codex/hooks.json`), and Gemini CLI (`.gemini/settings.json`). Antigravity has no hook for it and uses the instruction in `AGENTS.md`.
+- Keep the output of `bd prime` below 7,000 bytes. Claude Code replaces hook output of more than 10,000 characters with a short preview, and Codex does the same at approximately 2,500 tokens. `prime.max-memory-chars` in `.beads/config.yaml` limits the memories.
 
 ## Side effects
 
-- None; static Markdown guidance loaded into agent context.
+- None; static Markdown guidance.
 
 ## Verification
 
 - Run: `bun run format:check`
+- Run: `bd prime | wc -c`
