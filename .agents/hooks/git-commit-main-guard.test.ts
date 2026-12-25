@@ -10,6 +10,7 @@ import { join } from "node:path";
 const HOOK_PATH = join(import.meta.dir, "git-commit-main-guard.ts");
 
 let fixtureRepo: string;
+let topicWorktree: string;
 
 async function run(cmd: readonly string[], cwd: string): Promise<void> {
   const proc = Bun.spawn([...cmd], { cwd, stdout: "ignore", stderr: "ignore" });
@@ -18,6 +19,7 @@ async function run(cmd: readonly string[], cwd: string): Promise<void> {
 
 async function runGuard(
   command: string,
+  cwd?: string,
 ): Promise<{ readonly exitCode: number; readonly stderr: string }> {
   const proc = Bun.spawn(["bun", HOOK_PATH], {
     cwd: fixtureRepo,
@@ -26,7 +28,7 @@ async function runGuard(
     stdout: "ignore",
     stderr: "pipe",
   });
-  proc.stdin.write(JSON.stringify({ tool_input: { command } }));
+  proc.stdin.write(JSON.stringify({ tool_input: { command }, cwd }));
   proc.stdin.end();
   const [stderr, exitCode] = await Promise.all([
     new Response(proc.stderr).text(),
@@ -56,6 +58,11 @@ beforeAll(async () => {
     ],
     fixtureRepo,
   );
+  topicWorktree = join(fixtureRepo, ".worktrees", "topic");
+  await run(
+    ["git", "worktree", "add", "-q", topicWorktree, "-b", "topic"],
+    fixtureRepo,
+  );
 });
 
 afterAll(() => {
@@ -67,6 +74,54 @@ describe("git-commit-main-guard", () => {
     const { exitCode, stderr } = await runGuard('git commit -m "test"');
     expect(exitCode).toBe(2);
     expect(stderr).toContain("Refusing to run 'git commit'");
+  });
+
+  test("commit from a topic worktree allows", async () => {
+    const { exitCode } = await runGuard("git commit -m x", topicWorktree);
+    expect(exitCode).toBe(0);
+  });
+
+  test("cd or -C into a topic worktree allows", async () => {
+    const results = await Promise.all(
+      [
+        `cd ${topicWorktree} && git commit -m x`,
+        "git -C .worktrees/topic commit -m x",
+        `git -C "${topicWorktree}" commit -m x`,
+      ].map((command) => runGuard(command, fixtureRepo)),
+    );
+    expect(results.map(({ exitCode }) => exitCode)).toEqual(
+      results.map(() => 0),
+    );
+  });
+
+  test("cd or -C from a topic worktree to main blocks", async () => {
+    const results = await Promise.all(
+      [
+        `git -C ${fixtureRepo} commit -m x`,
+        `cd ${fixtureRepo} && git commit -m x`,
+        "git -c user.name=a -C ../.. commit -m x",
+        "(cd . && git status) && cd ../.. && git commit -m x",
+      ].map((command) => runGuard(command, topicWorktree)),
+    );
+    expect(results.map(({ exitCode }) => exitCode)).toEqual(
+      results.map(() => 2),
+    );
+  });
+
+  test("a subshell cd does not move a later commit", async () => {
+    const { exitCode } = await runGuard(
+      "(cd .worktrees/topic && git status); git commit -m x",
+      fixtureRepo,
+    );
+    expect(exitCode).toBe(2);
+  });
+
+  test("commit text in a heredoc body is not a commit", async () => {
+    const { exitCode } = await runGuard(
+      "cat <<'EOF' > notes\ngit commit\nEOF",
+      fixtureRepo,
+    );
+    expect(exitCode).toBe(0);
   });
 
   test("git checkout -b followed by commit allows", async () => {

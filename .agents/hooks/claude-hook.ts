@@ -4,6 +4,7 @@
 import { z } from "zod";
 
 const hookInputSchema = z.object({
+  cwd: z.string().optional(),
   tool_input: z
     .object({
       command: z.string().optional(),
@@ -35,6 +36,7 @@ export type HookInput = {
     readonly file_path?: string;
   };
   readonly workspaceRoot?: string;
+  readonly cwd?: string;
 };
 
 function extractFilePath(data: ParsedPayload): string | undefined {
@@ -72,5 +74,6 @@ export async function readHookInput(): Promise<HookInput> {
       file_path: extractFilePath(result.data),
     },
     workspaceRoot: extractWorkspaceRoot(result.data),
+    cwd: result.data.cwd,
   };
 }
