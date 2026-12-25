@@ -136,6 +136,11 @@ export async function capturePage(
     }
 
     await page.evaluate(async () => {
+      // A capture during a transition or a caret blink differs between runs.
+      const still = document.createElement("style");
+      still.textContent =
+        "*, *::before, *::after, *::backdrop { transition: none !important; animation: none !important; caret-color: transparent !important; }";
+      document.head.append(still);
       await document.fonts.ready;
       await new Promise<void>((resolveRaf) => {
         requestAnimationFrame(() => {
