@@ -14,5 +14,5 @@ skills-lock.json
 # Repo-local git worktrees (globally gitignored).
 .worktrees/
 
-# Emscripten-generated WASM glue script from docker/wasm-solver/Dockerfile.
+# Emscripten-generated WASM glue script (OR-Tools CP-SAT v9.11).
 apps/web/public/ortools-sat.js
