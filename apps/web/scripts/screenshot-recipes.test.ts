@@ -6,14 +6,16 @@ import {
   listRecipeNames,
   resolveRecipe,
   resolveRecipeViewport,
+  withConstraintsPane,
 } from "./screenshot-recipes";
 
-function createMockPage(): {
+function createMockPage(isTabbed = false): {
   readonly page: WebViewPage;
   readonly actions: string[];
 } {
   const actions: string[] = [];
   const makeLocator = (label: string) => ({
+    isVisible: async () => isTabbed,
     click: async () => {
       actions.push(`click:${label}`);
     },
@@ -78,6 +80,19 @@ describe("screenshot-recipes", () => {
       await resolveRecipe(name).run(page);
       expect(actions[0]).toBe("click:create-space-open");
       expect(actions).toContain("click:create-space-submit");
+    }
+  });
+
+  it("uses the Constraints sub-tab only when the layout is tabbed", async () => {
+    for (const [isTabbed, expected] of [
+      [true, ["click:tab-constraints", "action", "click:tab-canvas"]],
+      [false, ["action"]],
+    ] as const) {
+      const { page, actions } = createMockPage(isTabbed);
+      await withConstraintsPane(page, async () => {
+        actions.push("action");
+      });
+      expect(actions.slice(1)).toEqual([...expected]);
     }
   });
 
