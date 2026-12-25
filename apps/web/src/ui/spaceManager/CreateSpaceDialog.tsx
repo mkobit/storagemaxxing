@@ -62,7 +62,7 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
   const closeAndShow = (chosenSystem: string | undefined) => {
     onClose();
     if (chosenSystem === undefined) {
-      requestCompare();
+      requestCompare?.();
     }
   };
 
