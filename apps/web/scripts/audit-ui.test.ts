@@ -230,6 +230,7 @@ describe("audit-ui", () => {
         click: async () => {},
         fill: async () => {},
         selectOption: async () => {},
+        isVisible: async () => false,
       });
 
       const mockPage = {

@@ -18,6 +18,7 @@ function createMockPageFactory(options?: { readonly failOnGoto?: boolean }) {
       click: async () => {},
       fill: async () => {},
       selectOption: async () => {},
+      isVisible: async () => false,
     });
 
     return {

@@ -1,6 +1,9 @@
 import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
-import { fillAndSubmitCreateSpace } from "./screenshot-recipes";
+import {
+  fillAndSubmitCreateSpace,
+  withConstraintsPane,
+} from "./screenshot-recipes";
 import {
   auditTailwindDirectory,
   formatTailwindAuditReport,
@@ -536,20 +539,19 @@ async function runWalkthroughForViewport(
         state: "detached",
         timeout: PAGE_TIMEOUT_MS,
       });
-      await page.waitForSelector('[data-testid="add-bin-schaller-1x1x2"]', {
-        timeout: PAGE_TIMEOUT_MS,
-      });
       await page.waitForSelector('[data-testid="layout-validity-badge"]', {
         timeout: PAGE_TIMEOUT_MS,
       });
     });
 
     await runStep("05-added-bin-constraint", true, async () => {
-      await page.getByTestId("add-bin-schaller-1x1x2").click();
-      await page.waitForSelector(
-        '[data-testid="constraint-row-schaller-1x1x2"]',
-        { timeout: PAGE_TIMEOUT_MS },
-      );
+      await withConstraintsPane(page, async () => {
+        await page.getByTestId("add-bin-schaller-1x1x2").click();
+        await page.waitForSelector(
+          '[data-testid="constraint-row-schaller-1x1x2"]',
+          { timeout: PAGE_TIMEOUT_MS },
+        );
+      });
     });
 
     await runStep("06-bom-tab", false, async () => {

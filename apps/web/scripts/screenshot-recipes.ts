@@ -32,6 +32,23 @@ export const fillAndSubmitCreateSpace = async (
   await page.getByTestId("create-space-submit").click();
 };
 
+// Below the mobile breakpoint the bin list is behind the Constraints sub-tab.
+// The callback runs there, then the canvas is shown again.
+export const withConstraintsPane = async (
+  page: WebViewPage,
+  action: () => Promise<void>,
+): Promise<void> => {
+  await page.waitForSelector('[data-testid="layout-validity-badge"]');
+  const isTabbed = await page.getByTestId("tab-constraints").isVisible();
+  if (isTabbed) {
+    await page.getByTestId("tab-constraints").click();
+  }
+  await action();
+  if (isTabbed) {
+    await page.getByTestId("tab-canvas").click();
+  }
+};
+
 const createSpace = async (
   page: WebViewPage,
   options: CreateSpaceOptions,
@@ -104,10 +121,12 @@ const SCREENSHOT_RECIPES: Readonly<Record<string, ScreenshotRecipe>> = {
     viewport: { width: 390, height: 844 },
     run: async (page) => {
       await createGoldenPathSpace(page);
-      await page.getByTestId("add-bin-schaller-1x1x2").click();
-      await page.waitForSelector(
-        '[data-testid="constraint-row-schaller-1x1x2"]',
-      );
+      await withConstraintsPane(page, async () => {
+        await page.getByTestId("add-bin-schaller-1x1x2").click();
+        await page.waitForSelector(
+          '[data-testid="constraint-row-schaller-1x1x2"]',
+        );
+      });
     },
   },
 };
