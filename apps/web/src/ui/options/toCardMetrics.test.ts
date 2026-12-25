@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { toCardMetrics } from "./toCardMetrics";
+import { toCardMetrics, toCostLabel } from "./toCardMetrics";
 import {
   createPackingResult,
   createPackingMetrics,
@@ -104,5 +104,28 @@ describe("toCardMetrics", () => {
       accessoryCount: 2,
       skuCount: 2,
     });
+  });
+});
+
+describe("toCostLabel", () => {
+  test("distinguishes exact, estimated, partial, and unknown cost", () => {
+    expect(toCostLabel({ kind: "exact", amount: 12 })).toBe("$12.00");
+    expect(toCostLabel({ kind: "estimated", amount: 12 })).toBe("~$12.00");
+    expect(
+      toCostLabel({
+        kind: "incomplete",
+        knownSubtotal: 12,
+        unknownItemCount: 1,
+        hasEstimatedPrices: false,
+      }),
+    ).toBe("$12.00 + unpriced items");
+    expect(
+      toCostLabel({
+        kind: "incomplete",
+        knownSubtotal: 0,
+        unknownItemCount: 2,
+        hasEstimatedPrices: false,
+      }),
+    ).toBe("Unknown");
   });
 });

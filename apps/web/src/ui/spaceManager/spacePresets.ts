@@ -3,14 +3,19 @@ import { GOLDEN_PATH_SYSTEM } from "@storagemaxxing/catalog/goldenPath";
 import { DEFAULT_STARTER_DRAWER } from "../starterDrawer";
 
 export type SpacePresetId =
-  "custom" | "ikea-alex" | "packout-deep" | "starter-drawer";
+  | "custom"
+  | "ikea-alex"
+  | "ikea-storklinta"
+  | "packout-deep"
+  | "starter-drawer";
 
 export interface SpacePreset {
   readonly id: SpacePresetId;
   readonly label: string;
   readonly summary: string;
   readonly name: string;
-  readonly system: StorageSystem;
+  /** An empty system compares all systems. */
+  readonly system: StorageSystem | "";
   readonly width: string;
   readonly depth: string;
   readonly height: string;
@@ -24,7 +29,7 @@ export const SPACE_PRESETS: readonly SpacePreset[] = [
     label: "Custom",
     summary: "Enter your own dimensions",
     name: "",
-    system: GOLDEN_PATH_SYSTEM,
+    system: "",
     width: "",
     depth: "",
     height: "",
@@ -42,6 +47,18 @@ export const SPACE_PRESETS: readonly SpacePreset[] = [
     height: "2 3/4",
     backClearance: "",
     hasStarterBins: true,
+  },
+  {
+    id: "ikea-storklinta",
+    label: "IKEA STORKLINTA",
+    summary: "Estimate: 24 × 15 3/4 × 6 in. Measure first.",
+    name: "STORKLINTA (estimate)",
+    system: "",
+    width: "24",
+    depth: "15 3/4",
+    height: "6",
+    backClearance: "",
+    hasStarterBins: false,
   },
   {
     id: "packout-deep",

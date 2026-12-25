@@ -44,9 +44,12 @@ const optionalNonNegativeInchesSchema = (label: string) =>
       return parseInches(val, label, true, ctx);
     });
 
+// An empty system means that the user wants to compare all systems first.
 export const CreateSpaceInputSchema = z.object({
   name: z.string().trim().min(1, "Space name is required"),
-  system: z.enum(SUPPORTED_STORAGE_SYSTEMS),
+  system: z
+    .union([z.enum(SUPPORTED_STORAGE_SYSTEMS), z.literal("")])
+    .transform((system) => system || undefined),
   width: positiveInchesSchema("Width"),
   depth: positiveInchesSchema("Depth"),
   height: positiveInchesSchema("Height"),

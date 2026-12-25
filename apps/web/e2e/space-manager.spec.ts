@@ -36,6 +36,7 @@ const createSpace = async (
       .getByTestId("create-space-back-clearance")
       .fill(options.backClearance);
   }
+  await page.getByTestId("create-space-system").selectOption("gridfinity");
   await page.getByTestId("create-space-submit").click();
 };
 
@@ -160,6 +161,7 @@ describe("space-manager", () => {
       expect(systemOptions).not.toContain("custom");
 
       await page.getByTestId("create-space-name").fill("Fractional drawer");
+      await page.getByTestId("create-space-system").selectOption("gridfinity");
       await page.getByTestId("create-space-columns").fill("15 3/4");
       await page.getByTestId("create-space-rows").fill("10 1/2");
       await page.getByTestId("create-space-depth").fill("3");

@@ -71,7 +71,6 @@ const OPENGRID_ACCESSORIES: ReadonlyArray<BinSpec> = [
     catalogSource: "builtin",
     kind: "accessory",
     accessoryType: "hook",
-    price: 0,
     ...gridDimensions(1, 1, 1),
   },
   {
@@ -83,7 +82,6 @@ const OPENGRID_ACCESSORIES: ReadonlyArray<BinSpec> = [
     catalogSource: "builtin",
     kind: "accessory",
     accessoryType: "custom",
-    price: 0,
     ...gridDimensions(2, 2, 1),
   },
 ];
@@ -98,7 +96,6 @@ export const OPENGRID_CATALOG: ReadonlyArray<BinSpec> = [
       system: "opengrid",
       catalogSource: "builtin",
       kind: "bin",
-      price: 0,
       ...gridDimensions(gridW, gridD, gridH),
     })),
   ),

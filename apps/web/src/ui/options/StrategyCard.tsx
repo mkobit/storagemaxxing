@@ -2,19 +2,22 @@ import React, { useState } from "react";
 import type {
   LayoutResolution,
   ComparableStorageSystem,
+  EmptyStrategyReason,
 } from "@storagemaxxing/store/layoutSelectors";
+import { computeBom } from "@storagemaxxing/assembly/bom";
 import type { PlacedBin } from "@storagemaxxing/assembly/PlacedBin";
 import { binId, type BinSpec } from "@storagemaxxing/catalog/bin";
 import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
 import { Button } from "../primitives/Button";
 import { Panel } from "../primitives/Panel";
 import { computeLayoutBounds } from "../viewportFit";
-import { toCardMetrics, ZERO_CARD_METRICS } from "./toCardMetrics";
+import { toCardMetrics, toCostLabel, ZERO_CARD_METRICS } from "./toCardMetrics";
 import styles from "./StrategyCard.module.css";
 
 type StrategyCardProps = {
   readonly system: ComparableStorageSystem;
   readonly resolution: LayoutResolution;
+  readonly emptyReason?: EmptyStrategyReason;
   readonly isBestUtilization: boolean;
   readonly isBestBinCount: boolean;
   readonly isBestSkuCount: boolean;
@@ -30,6 +33,20 @@ const SYSTEM_LABELS: Readonly<Record<ComparableStorageSystem, string>> = {
 
 const lookupBin = (id: string): BinSpec | undefined =>
   findBinById(ALL_BINS, binId(id));
+
+const formatInches = (value: number): string =>
+  `${Number(value.toFixed(2))} in`;
+
+const describeEmptyReason = (reason: EmptyStrategyReason): string => {
+  switch (reason.kind) {
+    case "no-compatible-bins":
+      return "No bins of this system can be installed in this space.";
+    case "too-tall":
+      return `All bins are too tall. The shortest is ${formatInches(reason.shortestBinHeight)} and the space is ${formatInches(reason.spaceHeight)} high.`;
+    case "too-large":
+      return "No bin fits the width and depth of this space.";
+  }
+};
 
 type PlacedRect = {
   readonly key: string;
@@ -151,9 +168,18 @@ const resolveCardData = (resolution: LayoutResolution): CardData => {
   };
 };
 
+const resolveCostLabel = (
+  metrics: CardData["metrics"],
+  placedCounts: CardData["placedCounts"],
+): string =>
+  metrics.binCount + metrics.accessoryCount === 0
+    ? "None"
+    : toCostLabel(computeBom(placedCounts, lookupBin).total);
+
 export const StrategyCard: React.FC<StrategyCardProps> = ({
   system,
   resolution,
+  emptyReason,
   isBestUtilization,
   isBestBinCount,
   isBestSkuCount,
@@ -161,6 +187,7 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
 }) => {
   const [expanded, setExpanded] = useState(false);
   const { metrics, placedCounts, preview } = resolveCardData(resolution);
+  const costLabel = resolveCostLabel(metrics, placedCounts);
 
   return (
     <Panel
@@ -172,7 +199,11 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
       <h3 className={styles.title}>{SYSTEM_LABELS[system]}</h3>
       <dl className={styles.metrics}>
         <div>
-          <dt className={styles.metricLabel}>Utilization</dt>
+          <dt className={styles.metricLabel}>Cost</dt>
+          <dd className={styles.metricValue}>{costLabel}</dd>
+        </div>
+        <div>
+          <dt className={styles.metricLabel}>Fill</dt>
           <dd
             className={
               isBestUtilization ? styles.metricBest : styles.metricValue
@@ -202,6 +233,10 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
           </dd>
         </div>
       </dl>
+
+      {emptyReason && (
+        <p className={styles.emptyReason}>{describeEmptyReason(emptyReason)}</p>
+      )}
 
       {preview && <StrategyLayoutPreview system={system} preview={preview} />}
 

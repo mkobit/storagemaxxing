@@ -1,6 +1,7 @@
 import React, { useMemo } from "react";
 import { useStore } from "@storagemaxxing/store/useStore";
 import {
+  explainEmptyStrategy,
   selectOptionsModeStrategies,
   ComparableStorageSystem,
   LayoutResolution,
@@ -84,6 +85,11 @@ export const OptionsPanel: React.FC<OptionsPanelProps> = ({
           key={system}
           system={system}
           resolution={strategies[system]}
+          emptyReason={
+            activeTemplate && cardMetricsBySystem[system].binCount === 0
+              ? explainEmptyStrategy(activeTemplate, system)
+              : undefined
+          }
           isBestUtilization={
             cardMetricsBySystem[system].utilizationPct === bestUtilization
           }

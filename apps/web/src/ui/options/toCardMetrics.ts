@@ -1,3 +1,4 @@
+import type { BOMTotal } from "@storagemaxxing/assembly/BaseTypes";
 import { PackingResult } from "@storagemaxxing/assembly/PackingResult";
 import { binId, type BinSpec } from "@storagemaxxing/catalog/bin";
 import { ALL_BINS, findBinById } from "@storagemaxxing/catalog/lookup";
@@ -40,4 +41,17 @@ export const toCardMetrics = (
     accessoryCount: counts.accessoryCount,
     skuCount: entries.filter(([, count]) => count > 0).length,
   };
+};
+
+export const toCostLabel = (total: BOMTotal): string => {
+  switch (total.kind) {
+    case "exact":
+      return `$${total.amount.toFixed(2)}`;
+    case "estimated":
+      return `~$${total.amount.toFixed(2)}`;
+    case "incomplete":
+      return total.knownSubtotal > 0
+        ? `$${total.knownSubtotal.toFixed(2)} + unpriced items`
+        : "Unknown";
+  }
 };
