@@ -25,7 +25,9 @@
   display: block;
   inline-size: 100%;
   block-size: 100%;
-  border: 1px solid var(--color-border-strong);
+  /* An outline takes no layout space, so the CSS size matches the backing store. */
+  outline: 1px solid var(--color-border-strong);
+  outline-offset: -1px;
   background-color: var(--color-surface-sunken);
 }
 

@@ -50,9 +50,11 @@ export const BOMSummary: React.FC<BOMSummaryProps> = ({ total, itemCount }) => {
 
   return (
     <>
-      <div className={styles.summary}>
+      <div className={styles.summary} data-testid="bom-summary">
         <span className={styles.label}>{label}</span>
-        <span className={styles.value}>{value}</span>
+        <span className={styles.value} data-testid="bom-total">
+          {value}
+        </span>
       </div>
       {note !== undefined && <div className={styles.note}>{note}</div>}
     </>

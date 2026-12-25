@@ -1,5 +1,7 @@
 @layer reset {
-  html {
+  *,
+  *::before,
+  *::after {
     box-sizing: border-box;
   }
 
