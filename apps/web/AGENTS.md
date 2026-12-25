@@ -1,5 +1,16 @@
 # Web app guide
 
+## Before the first edit
+
+Search the guidance for your task before you edit markup, CSS, or client behavior. Then retrieve each guide that applies.
+
+```bash
+bun x modern-web-guidance search "<task>"
+bun x modern-web-guidance retrieve "<guide-id>"
+```
+
+Do not use `npx`, also when the skill text shows it. The examples can contain `as any`, which ESLint rejects here.
+
 ## Visual checks
 
 Capture the UI before you change it and after you change it, then read the images.
@@ -25,4 +36,3 @@ For a UX review, use the `ux-review` skill.
 - Keep business logic out of components. Put it in the packages or the store.
 - Add or update a test in `e2e/` for each user-facing feature. Prefer it to an isolated component test, because it checks the UI, store, and solver together.
 - To get an exact bin count in a test, set Min and Max to the same value. Without Max, automatic fill adds more bins.
-- Search `modern-web-guidance` with `bun x modern-web-guidance`, not `npx`. Its examples can contain `as any`, which ESLint rejects here.
