@@ -71,3 +71,7 @@ export.auto: true
 # shape correctly. Leaving sync.remote unset lets that auto-detect run instead.
 
 export.git-add: false
+
+# Limit the memories that `bd prime` prints (bytes). Claude Code and Codex replace
+# long hook output with a preview, so the full output must stay below 7,000 bytes.
+prime.max-memory-chars: 3000

@@ -1,0 +1,26 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "command": "bun \"$(git rev-parse --show-toplevel)/.agents/hooks/git-commit-main-guard.ts\"",
+            "type": "command"
+          }
+        ],
+        "matcher": "^Bash$"
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "command": "bd prime",
+            "statusMessage": "Loading the beads workflow",
+            "type": "command"
+          }
+        ]
+      }
+    ]
+  }
+}

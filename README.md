@@ -8,7 +8,7 @@ Live web application: [storagemaxxing-web.mkobit-cloudflare.workers.dev](https:/
 
 ## Subdirectories & system boundaries
 
-- `agent_docs`: [agent_docs/README.md](./agent_docs/README.md) - Agent operational rails, Beads workflow, multi-agent sandbox rules, product strategy, and Bun tooling patterns.
+- `agent_docs`: [agent_docs/README.md](./agent_docs/README.md) - Agent rules for beads, engineering, and tooling that apply only to some tasks.
 - `apps`: [apps/README.md](./apps/README.md) - User-facing `@storagemaxxing/web` React/Vite application, Web Worker solver entrypoint, `Bun.WebView` e2e configuration, and UI tooling scripts.
 - `docker`: [docker/README.md](./docker/README.md) - Multi-stage Emscripten Docker build recipe compiling Google OR-Tools CP-SAT `v9.11` into single-threaded `ortools-sat.js` and `ortools-sat.wasm`.
 - `docs`: [docs/README.md](./docs/README.md) - Historical product and UX drafts, user journeys, architecture decision records, and evidence-backed research reports.

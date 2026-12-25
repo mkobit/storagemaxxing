@@ -1,53 +1,28 @@
-# Web App | Agent Guide
+# Web app guide
 
-This file extends the root `AGENTS.md` with `apps/web`-specific conventions.
+## Visual checks
 
-## 👁 Visual inspection
-
-Before and after any UI change, capture the current state so you can see what you're building against.
-
-**Capture a screenshot:**
+Capture the UI before you change it and after you change it, then read the images.
 
 ```bash
-bun run screenshot                            # builds and serves an isolated dist/ and captures /
-bun run screenshot -- --all                   # captures all recipes in scripts/screenshot-recipes.ts
-bun run screenshot -- --recipe=options-mode   # drives app state to a named UI, then captures
-bun run screenshot -- --url=http://localhost:5173/ # attaches to an already-running dev server
-bun run audit:walkthrough                     # runs the 7-step desktop + mobile UX walkthrough
+bun run screenshot -- --all               # all recipes, to .screenshots/<recipe>.png
+bun run screenshot -- --recipe=<name>     # one UI state, to .screenshots/latest.png
+bun run screenshot -- --list-recipes
+bun run audit:walkthrough                 # desktop and mobile journey
 ```
 
-Output: `.screenshots/latest.png` (single capture) or `.screenshots/<recipe>.png` (`--all`) at workspace root; walkthrough captures and `walkthrough-report.json` are written to `apps/web/.screenshots/audit/walkthrough/`.
-Read these files to verify visual state — they show what the UI renders.
+- The walkthrough writes images and `walkthrough-report.json` to `apps/web/.screenshots/audit/walkthrough/`.
+- These commands build and serve the current code. Use `--url=http://localhost:5173` only for a development server that you started from the same code.
+- To capture a UI state that has no recipe, add a recipe to `scripts/screenshot-recipes.ts`. Do not write a temporary browser script.
+- Use a full-page capture. A capture of only the viewport can cut the canvas.
+- The app shows `Loading...` until the store loads from IndexedDB. This is correct.
 
-**Recipes:** a recipe drives the app to a specific UI state (e.g. a component reachable only after creating a space and adding a bin) before capturing, so a single-component visual check doesn't require hand-writing a one-off browser script.
-Recipes live in `scripts/screenshot-recipes.ts`; run with an unknown `--recipe=` name to print the current list.
-Add a new recipe there — not a fresh throwaway script — when a future check needs to reach a state not already covered.
+For a UX review, use the `ux-review` skill.
 
-**Rules:**
+## Code
 
-- By default, `bun run screenshot` and `bun run audit:walkthrough` build into an isolated temp directory and serve it in-process via `Bun.serve`, avoiding stale Vite dev-server caches. Only pass `--url=http://localhost:5173` if you just started a fresh `bun run dev`.
-- Always take a screenshot or walkthrough before starting UI work (baseline) and after (verify).
-- `.screenshots/` is gitignored — these are ephemeral dev-time files.
-- Timestamped copies are saved for single-page/recipe captures (`--all` writes `.screenshots/<recipe>.png` only).
-- Always run `bun x modern-web-guidance` locally instead of `npx -y modern-web-guidance@latest`, and ignore `as any` snippets in upstream guides (`eslint.config.ts` forbids `any` and type assertions).
-- Use `bun run screenshot` / `bun run test:e2e` (this project's own `Bun.WebView` + `bun test` setup) for in-browser verification.
-- `LayoutCanvas` renders a fixed `800×600` `<canvas>` using `computeViewportFit` (or tall scroll containers), so a plain `page.screenshot()` without `fullPage: true` — or any default-viewport screenshot from a generic tool — can silently crop content. `bun run screenshot` already passes `fullPage: true` and isn't affected.
-
-## Scripts
-
-- `bun run dev` — start Vite dev server on port 5173
-- `bun run build` — production build to `dist/`
-- `bun run test` — bun test unit tests (happy-dom)
-- `bun run test:e2e` — `Bun.WebView` end-to-end tests (builds and serves both app variants automatically)
-- `bun run screenshot [route] [--recipe=<name>] [--all] [--url=<url>]` — capture UI screenshot(s) to `.screenshots/`
-- `bun run audit:walkthrough` — run 7-step desktop + mobile UX walkthrough audit (manual/agent review only)
-- `bun run check:ui` — run typecheck, lint, unit tests, `check-stories`, and `test:e2e`
-- `bun run typecheck` — TypeScript type check
-
-## Architecture
-
-- Entry: `src/index.tsx`
-- App shell: `src/ui/App.tsx`
-- Store: `@storagemaxxing/store` (Zustand + IndexedDB persistence)
-- Styling: Tailwind CSS v4
-- The app shows `Loading...` until the Zustand store finishes hydrating from IndexedDB — this is expected.
+- Style components with CSS Modules and the tokens in `src/styles/tokens.css`. The app does not use Tailwind.
+- Keep business logic out of components. Put it in the packages or the store.
+- Add or update a test in `e2e/` for each user-facing feature. Prefer it to an isolated component test, because it checks the UI, store, and solver together.
+- To get an exact bin count in a test, set Min and Max to the same value. Without Max, automatic fill adds more bins.
+- Search `modern-web-guidance` with `bun x modern-web-guidance`, not `npx`. Its examples can contain `as any`, which ESLint rejects here.

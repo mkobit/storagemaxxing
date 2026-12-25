@@ -1,36 +1,31 @@
-# Storagemaxxing | Agentic Prime & Operational Rails
+# Storagemaxxing
 
-This file serves as the "Prime Directive" for all AI agents (Gemini, Claude, Opencode) operating in the Storagemaxxing monorepo.
+Storagemaxxing is a browser app that shows how storage bins fit in drawers and cabinets before the user buys or prints them.
+The user describes a space, selects a storage system (Akro-Mils, Gridfinity, openGrid, or Schaller), and gets a layout and a bill of materials.
+The code is a Bun monorepo: pure TypeScript packages in `packages/`, and one React app in `apps/web`.
 
-> ⚠️ **Do not blindly run `bd setup codex`/`claude`/`gemini` to clear a "stale" warning.** The Session Completion block in `agent_docs/beads-workflow.md` was hand-patched (sm-94br) to require a feature branch + PR instead of a direct `git push`, because `main` is branch-protected (GH013). Regenerating reverts that patch. If `bd setup <recipe> --check` reports stale, diff the output first and re-apply the branch+PR requirement to `CRITICAL RULES` if the regen wipes it. Tracked in sm-sws7.
+## Rules for every task
 
-## 📚 Agent Guidance Modules (`agent_docs/`)
+- Track all work in beads (`bd`). Do not use Markdown task lists or another tracker.
+- If the output of `bd prime` is not in your context, run `bd prime` before you claim a bead, commit, or finish. It gives the bead workflow.
+- `main` is protected and rejects a direct push, also for a small documentation change. Commit on a topic branch, push the branch, and open a pull request against `main`. Work is complete only when the pull request is open. A delegated agent follows its assignment about who commits and publishes.
+- Do not run `bd setup` for any agent, also when it reports missing or stale instructions. It adds generated text that tells agents to push directly to `main`.
+- Current focus: make one use case work end to end. The user models or imports a flat space (drawer, counter surface) in 2D and compares organizer systems. Depth limits what fits; there is no stacking.
+- Do not start constraint solver work (`theme:solver`) or 3D work (`theme:3d`) until a human asks for it.
+- Ask the user before you file an issue or a comment in a repository that this project does not own.
+- Change files only in this repository. Put worktrees in `.worktrees/`.
 
-- [Engineering Rails](agent_docs/engineering-rails.md) — Laws of physics, purity, immutability, topology.
-- [Operational Loop & Bead Task Contract](agent_docs/operational-loop.md) — Bead task contract, sync, commit discipline.
-- [Issue Tracking & Session Completion](agent_docs/beads-workflow.md) — Beads lifecycle, quality gates, Dolt sync, session completion & branch+PR workflow.
-- [Shared Memory & Multi-Agent Sandbox](agent_docs/multi-agent-sandbox.md) — Identity, audit logs, memory.
-- [Product Strategy](agent_docs/product-strategy.md) — Horizontal breadth over vertical depth.
-- [Tooling & High-Velocity Bun Patterns](agent_docs/tooling-patterns.md) — Pinned tooling devDependencies, Bun execution patterns.
+Run `mise run check` before you open a pull request.
+Run `bun run check:ui` also when you change `apps/web`.
+CI also runs `bunx knip` and `bun run check:ignore-parity`.
 
----
+## Read before you start
 
-@agent_docs/engineering-rails.md
+Some agents do not load these files automatically.
+Read each file that applies to your task.
 
-@agent_docs/operational-loop.md
-
-@agent_docs/beads-workflow.md
-
-@agent_docs/multi-agent-sandbox.md
-
-@agent_docs/product-strategy.md
-
-@agent_docs/tooling-patterns.md
-
-## Docker Sandbox Execution
-
-To run checks in a clean Docker Sandbox environment matching the CI setup, use:
-
-```bash
-sbx env exec .sbx/sbxenv.yaml -- mise run check
-```
+- Before you edit in `apps/web`: [web app guide](apps/web/AGENTS.md).
+- Before you edit in `packages/<name>/src`: the `AGENTS.md` file in that directory and [engineering rules](agent_docs/engineering-rails.md).
+- Before you create, split, or label a bead, or upgrade `bd`: [bead rules](agent_docs/beads-workflow.md).
+- Before you start a server, change dependencies or tool versions, or change CI: [tooling rules](agent_docs/tooling-patterns.md).
+- Before you use a Docker sandbox (SBX): [sandbox guide](.sbx/README.md).
