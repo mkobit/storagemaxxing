@@ -29,7 +29,7 @@ Contains standalone Bun and `Bun.WebView` CLI scripts and helpers for `apps/web`
 - `[compare.ts:parseCompareArgs]` Exported function `(args: readonly string[]) => CompareArgs`.
 - `[compare.ts:runCompare]` Exported function `(args: CompareArgs, deps?: CompareDeps) => Promise<void>`; `CompareDeps` replaces the builds, browser, output directory, and log in tests.
 - `[compare.ts:formatReport]` Exported function `(labels, items: readonly RecipeComparison[]) => string` returning the Markdown report, with the recipes that differ first.
-- `[screenshot-recipes.ts:listRecipeNames]` Exported function `() => readonly string[]` returning all recipe names (`"empty-state"`, `"constraint-row"`, `"accessory-constraint"`, `"options-mode"`, `"bom-panel"`, and `"mobile-layout"`).
+- `[screenshot-recipes.ts:listRecipeNames]` Exported function `() => readonly string[]` returning all recipe names (`"empty-state"`, `"constraint-row"`, `"accessory-constraint"`, `"bin-sizes"`, `"options-mode"`, `"bom-panel"`, and `"mobile-layout"`).
 - `[screenshot-recipes.ts:resolveRecipe]` Exported function `(name: string) => ScreenshotRecipe` returning a recipe or throwing if unknown.
 - `[screenshot-recipes.ts:resolveRecipeViewport]` Exported function `(recipe?: ScreenshotRecipe) => ViewportSize` returning `recipe.viewport` or `DEFAULT_VIEWPORT` (`1280x800`).
 - `[screenshot.ts:parseScreenshotArgs]` Exported function `(args: readonly string[]) => ScreenshotCliArgs` parsing `--help`, `--list-recipes`, `--all`, `--recipe <name>` / `--recipe=<name>`, `--url <url>` / `--url=<url>`, and positional `[route]` (default `"/"`).

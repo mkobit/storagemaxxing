@@ -243,6 +243,8 @@ function buildResolveElementsFn(): string {
       switch (role) {
         case "button":
           return 'button, input[type="button"], input[type="submit"], input[type="reset"], [role="button"]';
+        case "list":
+          return 'ul, ol, [role="list"]';
         case "tab":
           return '[role="tab"]';
         case "tablist":

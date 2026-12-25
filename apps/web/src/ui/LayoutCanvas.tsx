@@ -6,6 +6,10 @@ import React, {
   useState,
   useCallback,
 } from "react";
+import {
+  findGridPitch,
+  GRID_PITCH_MM,
+} from "@storagemaxxing/catalog/gridPitch";
 import { useStore } from "@storagemaxxing/store/useStore";
 import type { AppState } from "@storagemaxxing/store/StoreTypes";
 import {
@@ -49,6 +53,13 @@ import { buildStarterDrawer, DEFAULT_STARTER_DRAWER } from "./starterDrawer";
 import { Button } from "./primitives/Button";
 import { Panel } from "./primitives/Panel";
 import styles from "./LayoutCanvas.module.css";
+import { LayoutKey } from "./LayoutKey";
+import {
+  drawBinSizeLabel,
+  drawPitchGrid,
+  drawUnfilledDots,
+  formatBinSize,
+} from "./layoutMarks";
 
 const VIEWPORT_MARGIN_PX = 20;
 const DEFAULT_CANVAS_WIDTH = 800;
@@ -103,6 +114,12 @@ export const drawSpaceBounds = (
   const spaceY = (0 - bounds.origin[1]) * fit.scale + fit.offsetY;
   const spaceW = template.w * fit.scale;
   const spaceL = template.l * fit.scale;
+
+  drawUnfilledDots(
+    ctx,
+    { x: spaceX, y: spaceY, w: spaceW, l: spaceL },
+    resolveCanvasToken("--color-canvas-grid"),
+  );
 
   /* eslint-disable functional/immutable-data -- Canvas 2D API requires imperative property assignment */
   ctx.strokeStyle = resolveCanvasToken("--color-canvas-grid");
@@ -435,7 +452,7 @@ const drawPackedLayout = (
     /* eslint-disable functional/immutable-data -- Canvas 2D API requires imperative property assignment */
     ctx.fillStyle = constraint?.color ?? fallbackFill;
     ctx.strokeStyle = outline;
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 2;
     /* eslint-enable functional/immutable-data -- re-enable after the imperative Canvas 2D block above */
     const x = (placed.origin[0] - bounds.origin[0]) * fit.scale + fit.offsetX;
     const y = (placed.origin[2] - bounds.origin[1]) * fit.scale + fit.offsetY;
@@ -468,6 +485,68 @@ const drawPackedLayout = (
     }
   });
 };
+
+const findLayoutPitch = (
+  placedBins: PackingResult["placedBins"],
+): { readonly inches: number; readonly label: string } | undefined => {
+  const system = placedBins.flatMap((b) => lookupBin(b.binId) ?? [])[0]?.system;
+  const pitch = system === undefined ? undefined : findGridPitch(system);
+  return system === undefined || pitch === undefined
+    ? undefined
+    : { inches: pitch, label: `Grid, ${GRID_PITCH_MM[system]} mm` };
+};
+
+// The grid and the sizes go on top, so that they stay visible over the bins.
+const drawLayoutMarks = (
+  ctx: CanvasRenderingContext2D,
+  packingResult: PackingResult,
+  template: SpaceTemplate,
+  transform: LayoutTransform,
+) => {
+  const { fit, bounds } = transform;
+  const toX = (value: number) =>
+    (value - bounds.origin[0]) * fit.scale + fit.offsetX;
+  const toY = (value: number) =>
+    (value - bounds.origin[1]) * fit.scale + fit.offsetY;
+  const pitch = findLayoutPitch(packingResult.placedBins);
+  if (pitch && template.w !== undefined && template.l !== undefined) {
+    drawPitchGrid(
+      ctx,
+      {
+        x: toX(0),
+        y: toY(0),
+        w: template.w * fit.scale,
+        l: template.l * fit.scale,
+      },
+      {
+        stepPx: pitch.inches * fit.scale,
+        color: resolveCanvasToken("--color-canvas-grid"),
+      },
+    );
+  }
+  const textColor = resolveCanvasToken("--color-text-primary");
+  const bgColor = resolveCanvasToken("--color-surface-sunken");
+  packingResult.placedBins.forEach((placed) => {
+    const spec = lookupBin(placed.binId);
+    if (!spec) return;
+    drawBinSizeLabel(
+      ctx,
+      {
+        x: toX(placed.origin[0]),
+        y: toY(placed.origin[2]),
+        w: spec.nominal.w * fit.scale,
+        l: spec.nominal.l * fit.scale,
+      },
+      { text: formatBinSize(spec), textColor, bgColor },
+    );
+  });
+};
+
+const PackedLayoutKey: React.FC<{
+  readonly placedBins: PackingResult["placedBins"];
+  readonly hidden: boolean;
+}> = ({ placedBins, hidden }) =>
+  hidden ? null : <LayoutKey gridLabel={findLayoutPitch(placedBins)?.label} />;
 
 const paintWireframe = (
   ctx: CanvasRenderingContext2D,
@@ -664,6 +743,7 @@ const paintResolvedCanvas = (params: {
     highlightedBinId,
   });
   if (template) {
+    drawLayoutMarks(ctx, result, template, layoutTransform);
     drawDimensionRulers(ctx, {
       template,
       transform: layoutTransform,
@@ -1035,55 +1115,61 @@ const ResolvedCanvas: React.FC<ResolvedCanvasProps> = ({
   );
 
   return (
-    <div ref={wrapperRef} className={styles.canvasWrapper}>
-      <canvas
-        ref={canvasRef}
-        width={Math.round(canvasSize.width * devicePixelRatio)}
-        height={Math.round(canvasSize.height * devicePixelRatio)}
-        aria-label={canvasAriaLabel}
-        data-highlighted-bin-id={activeHighlightedBinId ?? undefined}
-        className={`${styles.canvas} ${cursorClass}`}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onMouseLeave={handleMouseLeave}
-        onClick={handleClick}
-      />
-      <span
-        data-testid="layout-validity-badge"
-        className={`${styles.badge} ${styles.validityBadge}`}
-      >
-        <span
-          aria-hidden="true"
-          className={`${styles.validityDot} ${validityDotClassName[result.validity]}`}
+    <div className={styles.canvasLayout}>
+      <div ref={wrapperRef} className={styles.canvasWrapper}>
+        <canvas
+          ref={canvasRef}
+          width={Math.round(canvasSize.width * devicePixelRatio)}
+          height={Math.round(canvasSize.height * devicePixelRatio)}
+          aria-label={canvasAriaLabel}
+          data-highlighted-bin-id={activeHighlightedBinId ?? undefined}
+          className={`${styles.canvas} ${cursorClass}`}
+          onMouseDown={handleMouseDown}
+          onMouseMove={handleMouseMove}
+          onMouseUp={handleMouseUp}
+          onMouseLeave={handleMouseLeave}
+          onClick={handleClick}
         />
-        {result.validity}
-      </span>
-      <span
-        data-testid="layout-unit-badge"
-        className={`${styles.badge} ${styles.unitBadge}`}
-        aria-label={`Space units: ${activeUnitSystem}`}
-      >
-        Units: {activeUnitSystem}
-      </span>
-      {unresolvedBinIds.length > 0 && (
         <span
-          data-testid="layout-unresolved-count"
-          className={`${styles.badge} ${styles.unresolvedBadge}`}
+          data-testid="layout-validity-badge"
+          className={`${styles.badge} ${styles.validityBadge}`}
         >
-          {unresolvedBinIds.length} unresolved
+          <span
+            aria-hidden="true"
+            className={`${styles.validityDot} ${validityDotClassName[result.validity]}`}
+          />
+          {result.validity}
         </span>
-      )}
-      {activeInspectedBin && (
-        <BinInspectorCard
-          bin={activeInspectedBin}
-          isPinned={Boolean(selectedBin && !hoveredBin)}
-          onClose={() => {
-            setSelectedEntry(null);
-            setSelectedBinId(null);
-          }}
-        />
-      )}
+        <span
+          data-testid="layout-unit-badge"
+          className={`${styles.badge} ${styles.unitBadge}`}
+          aria-label={`Space units: ${activeUnitSystem}`}
+        >
+          Units: {activeUnitSystem}
+        </span>
+        {unresolvedBinIds.length > 0 && (
+          <span
+            data-testid="layout-unresolved-count"
+            className={`${styles.badge} ${styles.unresolvedBadge}`}
+          >
+            {unresolvedBinIds.length} unresolved
+          </span>
+        )}
+        {activeInspectedBin && (
+          <BinInspectorCard
+            bin={activeInspectedBin}
+            isPinned={Boolean(selectedBin && !hoveredBin)}
+            onClose={() => {
+              setSelectedEntry(null);
+              setSelectedBinId(null);
+            }}
+          />
+        )}
+      </div>
+      <PackedLayoutKey
+        placedBins={result.placedBins}
+        hidden={wireframeEnabled}
+      />
     </div>
   );
 };

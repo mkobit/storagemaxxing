@@ -1,0 +1,35 @@
+.key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.75rem;
+  color: var(--color-text-secondary);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.swatch {
+  inline-size: 1em;
+  aspect-ratio: 1;
+}
+
+.bin {
+  border: 2px solid var(--color-canvas-outline);
+  background-color: var(--color-canvas-fallback-fill);
+}
+
+.grid {
+  border: 1px dashed var(--color-canvas-grid);
+}
+
+.unfilled {
+  background: radial-gradient(var(--color-canvas-grid) 25%, transparent 30%) 0
+    0 / 0.375em 0.375em;
+}

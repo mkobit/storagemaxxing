@@ -7,6 +7,7 @@ import {
   LayoutResolution,
 } from "@storagemaxxing/store/layoutSelectors";
 import { Panel } from "../primitives/Panel";
+import { LayoutKey } from "../LayoutKey";
 import { StrategyCard } from "./StrategyCard";
 import {
   toCardMetrics,
@@ -80,10 +81,14 @@ export const OptionsPanel: React.FC<OptionsPanelProps> = ({
 
   return (
     <div data-testid="options-panel" className={styles.grid}>
+      <div className={styles.key}>
+        <LayoutKey gridLabel="Grid" />
+      </div>
       {SYSTEMS.map((system) => (
         <StrategyCard
           key={system}
           system={system}
+          template={activeTemplate}
           resolution={strategies[system]}
           emptyReason={
             activeTemplate && cardMetricsBySystem[system].binCount === 0

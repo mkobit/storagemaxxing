@@ -46,6 +46,7 @@ describe("screenshot-recipes", () => {
       "empty-state",
       "constraint-row",
       "accessory-constraint",
+      "bin-sizes",
       "size-first",
       "size-first-dialog",
       "size-first-shallow",

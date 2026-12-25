@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useId, useState } from "react";
 import type {
   LayoutResolution,
   ComparableStorageSystem,
@@ -12,11 +12,15 @@ import { Button } from "../primitives/Button";
 import { Panel } from "../primitives/Panel";
 import { computeLayoutBounds } from "../viewportFit";
 import { toCardMetrics, toCostLabel, ZERO_CARD_METRICS } from "./toCardMetrics";
+import { findGridPitch } from "@storagemaxxing/catalog/gridPitch";
+import type { SpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
+import { formatBinSize, type MarkRect } from "../layoutMarks";
 import styles from "./StrategyCard.module.css";
 
 type StrategyCardProps = {
   readonly system: ComparableStorageSystem;
   readonly resolution: LayoutResolution;
+  readonly template?: SpaceTemplate | null;
   readonly emptyReason?: EmptyStrategyReason;
   readonly isBestUtilization: boolean;
   readonly isBestBinCount: boolean;
@@ -55,10 +59,14 @@ type PlacedRect = {
   readonly w: number;
   readonly l: number;
   readonly isAccessory: boolean;
+  readonly size: string;
 };
 
 type LayoutPreviewData = {
   readonly viewBox: string;
+  readonly aspectRatio: string;
+  readonly area: MarkRect;
+  readonly pitch: number | undefined;
   readonly rects: readonly PlacedRect[];
 };
 
@@ -84,54 +92,117 @@ const toPlacedRect = (
       w: spec.nominal.w,
       l: spec.nominal.l,
       isAccessory: spec.kind === "accessory",
+      size: formatBinSize(spec),
     },
   ];
 };
 
 const buildLayoutPreview = (
+  template: SpaceTemplate | null,
   placedBins: readonly PlacedBin[],
 ): LayoutPreviewData | null => {
   const rects = placedBins.flatMap(toPlacedRect);
   if (rects.length === 0) return null;
 
-  const bounds = computeLayoutBounds(null, placedBins, lookupBin);
+  const bounds = computeLayoutBounds(template, placedBins, lookupBin);
   if (bounds.dimensions.w <= 0 || bounds.dimensions.l <= 0) return null;
 
   const padding = Math.max(bounds.dimensions.w, bounds.dimensions.l) * 0.04;
+  const width = bounds.dimensions.w + padding * 2;
+  const length = bounds.dimensions.l + padding * 2;
+  const system = lookupBin(placedBins[0].binId)?.system;
   return {
-    viewBox: `${bounds.origin[0] - padding} ${bounds.origin[1] - padding} ${bounds.dimensions.w + padding * 2} ${bounds.dimensions.l + padding * 2}`,
+    viewBox: `${bounds.origin[0] - padding} ${bounds.origin[1] - padding} ${width} ${length}`,
+    aspectRatio: `${width} / ${length}`,
+    area: {
+      x: bounds.origin[0],
+      y: bounds.origin[1],
+      w: bounds.dimensions.w,
+      l: bounds.dimensions.l,
+    },
+    pitch: findGridPitch(system),
     rects,
   };
+};
+
+const PreviewPatterns: React.FC<{
+  readonly id: string;
+  readonly preview: LayoutPreviewData;
+}> = ({ id, preview: { area, pitch } }) => {
+  // Pattern strokes scale with the drawing, so they are relative to its size.
+  const unit = Math.max(area.w, area.l) / 200;
+  return (
+    <defs>
+      <pattern
+        id={`${id}-unfilled`}
+        width={unit * 5}
+        height={unit * 5}
+        patternUnits="userSpaceOnUse"
+      >
+        <circle cx={unit} cy={unit} r={unit} className={styles.previewDot} />
+      </pattern>
+      {pitch !== undefined && (
+        <pattern
+          id={`${id}-grid`}
+          x={area.x}
+          y={area.y}
+          width={pitch}
+          height={pitch}
+          patternUnits="userSpaceOnUse"
+        >
+          <path
+            d={`M ${pitch} 0 H 0 V ${pitch}`}
+            className={styles.previewGrid}
+            strokeWidth={unit}
+            strokeDasharray={`${unit * 2} ${unit * 3}`}
+          />
+        </pattern>
+      )}
+    </defs>
+  );
 };
 
 const StrategyLayoutPreview: React.FC<{
   readonly system: ComparableStorageSystem;
   readonly preview: LayoutPreviewData;
-}> = ({ system, preview }) => (
-  <svg
-    role="img"
-    aria-label={`${SYSTEM_LABELS[system]} layout preview`}
-    data-testid="strategy-layout-preview"
-    className={styles.preview}
-    viewBox={preview.viewBox}
-    preserveAspectRatio="xMidYMid meet"
-  >
-    {preview.rects.map((rect) => (
-      <rect
-        key={rect.key}
-        x={rect.x}
-        y={rect.y}
-        width={rect.w}
-        height={rect.l}
-        className={
-          rect.isAccessory ? styles.previewAccessory : styles.previewBin
-        }
-        vectorEffect="non-scaling-stroke"
-        strokeDasharray={rect.isAccessory ? "3 2" : undefined}
-      />
-    ))}
-  </svg>
-);
+}> = ({ system, preview }) => {
+  const id = useId();
+  const { area } = preview;
+  const areaProps = { x: area.x, y: area.y, width: area.w, height: area.l };
+  return (
+    <svg
+      role="img"
+      aria-label={`${SYSTEM_LABELS[system]} layout preview`}
+      data-testid="strategy-layout-preview"
+      className={styles.preview}
+      style={{ aspectRatio: preview.aspectRatio }}
+      viewBox={preview.viewBox}
+      preserveAspectRatio="xMidYMid meet"
+    >
+      <PreviewPatterns id={id} preview={preview} />
+      <rect {...areaProps} fill={`url(#${id}-unfilled)`} />
+      {preview.rects.map((rect) => (
+        <rect
+          key={rect.key}
+          x={rect.x}
+          y={rect.y}
+          width={rect.w}
+          height={rect.l}
+          className={
+            rect.isAccessory ? styles.previewAccessory : styles.previewBin
+          }
+          vectorEffect="non-scaling-stroke"
+          strokeDasharray={rect.isAccessory ? "3 2" : undefined}
+        >
+          <title>{rect.size}</title>
+        </rect>
+      ))}
+      {preview.pitch !== undefined && (
+        <rect {...areaProps} fill={`url(#${id}-grid)`} />
+      )}
+    </svg>
+  );
+};
 
 const StrategyBinList: React.FC<{
   readonly placedCounts: Readonly<Record<string, number>>;
@@ -153,7 +224,10 @@ type CardData = {
   readonly preview: LayoutPreviewData | null;
 };
 
-const resolveCardData = (resolution: LayoutResolution): CardData => {
+const resolveCardData = (
+  resolution: LayoutResolution,
+  template: SpaceTemplate | null | undefined,
+): CardData => {
   if (resolution.kind !== "resolved") {
     return {
       metrics: ZERO_CARD_METRICS,
@@ -164,7 +238,7 @@ const resolveCardData = (resolution: LayoutResolution): CardData => {
   return {
     metrics: toCardMetrics(resolution.result),
     placedCounts: resolution.result.metrics.placedCounts,
-    preview: buildLayoutPreview(resolution.result.placedBins),
+    preview: buildLayoutPreview(template ?? null, resolution.result.placedBins),
   };
 };
 
@@ -180,13 +254,17 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
   system,
   resolution,
   emptyReason,
+  template,
   isBestUtilization,
   isBestBinCount,
   isBestSkuCount,
   onSelectAndCustomize,
 }) => {
   const [expanded, setExpanded] = useState(false);
-  const { metrics, placedCounts, preview } = resolveCardData(resolution);
+  const { metrics, placedCounts, preview } = resolveCardData(
+    resolution,
+    template,
+  );
   const costLabel = resolveCostLabel(metrics, placedCounts);
 
   return (

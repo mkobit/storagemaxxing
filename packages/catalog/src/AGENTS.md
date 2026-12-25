@@ -15,6 +15,7 @@ CatalogSource
 GOLDEN_PATH_STARTER_BIN_IDS
 GOLDEN_PATH_SYSTEM
 GRIDFINITY_CATALOG
+GRID_PITCH_MM
 InstallationRequirement
 OPENGRID_CATALOG
 PartIdSchema
@@ -34,6 +35,7 @@ binsForDepth
 createBasePartSchema
 createPartDimensionsSchema
 findBinById
+findGridPitch
 ```
 
 ## Import Rules

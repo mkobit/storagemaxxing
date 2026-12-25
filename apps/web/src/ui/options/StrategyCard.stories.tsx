@@ -4,6 +4,8 @@ import {
   createPackingResult,
 } from "@storagemaxxing/assembly/PackingResult";
 import { createPlacedBin } from "@storagemaxxing/assembly/PlacedBin";
+import { createSpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
+import { createDimensions3D } from "@storagemaxxing/geometry/Dimensions3D";
 import { createPoint3D } from "@storagemaxxing/geometry/Point3D";
 import type { LayoutResolution } from "@storagemaxxing/store/layoutSelectors";
 import { StrategyCard } from "./StrategyCard";
@@ -64,5 +66,15 @@ export const Empty: Story = {
       result: createPackingResult([], createPackingMetrics({}, 0, []), "valid"),
       unresolvedBinIds: [],
     },
+  },
+};
+
+export const UnfilledSpace: Story = {
+  args: {
+    template: createSpaceTemplate(
+      "drawer",
+      createDimensions3D(14, 10, 2),
+      "top",
+    ),
   },
 };
