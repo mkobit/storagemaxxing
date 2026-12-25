@@ -6,6 +6,7 @@ import { parseSketchFromUrl } from "@storagemaxxing/store/SketchSerialization";
 import { BOMPanel } from "./BOMPanel";
 import { ConstraintEditorPanel } from "./ConstraintEditorPanel";
 import { OptionsPanel } from "./options/OptionsPanel";
+import { CompareRequestContext } from "./spaceManager/compareRequest";
 import styles from "./App.module.css";
 
 type WorkspaceTab = "layout" | "bom" | "options";
@@ -115,118 +116,120 @@ export const App: React.FC = () => {
   };
 
   return (
-    <div className={styles.shell}>
-      <AppHeader />
-      <div
-        role="tablist"
-        aria-label="Workspace views"
-        className={styles.tabBar}
-      >
-        {WORKSPACE_TABS.map((tab, index) => {
-          const isSelected = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              ref={(el) => {
-                // eslint-disable-next-line functional/immutable-data -- ref callback stores DOM element references for roving keyboard focus
-                tabRefs.current[tab.id] = el;
-              }}
-              type="button"
-              role="tab"
-              id={`${baseId}-tab-${tab.id}`}
-              aria-selected={isSelected}
-              tabIndex={isSelected ? 0 : -1}
-              data-testid={tab.testId}
-              className={styles.tab}
-              onClick={() => setActiveTab(tab.id)}
-              onKeyDown={(event) => handleTabKeyDown(event, index)}
-            >
-              {tab.label}
-            </button>
-          );
-        })}
-      </div>
-      <div className={styles.workspace}>
+    <CompareRequestContext value={() => setActiveTab("options")}>
+      <div className={styles.shell}>
+        <AppHeader />
         <div
-          role="tabpanel"
-          aria-labelledby={`${baseId}-tab-layout`}
-          hidden={activeTab !== "layout"}
-          className={
-            activeTab === "layout" ? styles.layoutPanel : styles.panelHidden
-          }
+          role="tablist"
+          aria-label="Workspace views"
+          className={styles.tabBar}
         >
+          {WORKSPACE_TABS.map((tab, index) => {
+            const isSelected = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                ref={(el) => {
+                  // eslint-disable-next-line functional/immutable-data -- ref callback stores DOM element references for roving keyboard focus
+                  tabRefs.current[tab.id] = el;
+                }}
+                type="button"
+                role="tab"
+                id={`${baseId}-tab-${tab.id}`}
+                aria-selected={isSelected}
+                tabIndex={isSelected ? 0 : -1}
+                data-testid={tab.testId}
+                className={styles.tab}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(event) => handleTabKeyDown(event, index)}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+        <div className={styles.workspace}>
           <div
-            role="tablist"
-            aria-label="Layout views"
-            className={`${styles.tabBar} ${styles.mobileLayoutTabBar}`}
-            data-testid="mobile-layout-tabs"
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-layout`}
+            hidden={activeTab !== "layout"}
+            className={
+              activeTab === "layout" ? styles.layoutPanel : styles.panelHidden
+            }
           >
-            {LAYOUT_PANE_TABS.map((tab, index) => {
-              const isSelected = activeLayoutPane === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  ref={(el) => {
-                    // eslint-disable-next-line functional/immutable-data -- ref callback stores DOM element references for roving keyboard focus
-                    layoutTabRefs.current[tab.id] = el;
-                  }}
-                  type="button"
-                  role="tab"
-                  id={`${baseId}-layout-tab-${tab.id}`}
-                  aria-selected={isSelected}
-                  tabIndex={isSelected ? 0 : -1}
-                  data-testid={tab.testId}
-                  className={styles.tab}
-                  onClick={() => setActiveLayoutPane(tab.id)}
-                  onKeyDown={(event) => handleLayoutTabKeyDown(event, index)}
-                >
-                  {tab.label}
-                </button>
-              );
-            })}
-          </div>
-          <div className={styles.layoutSplit}>
             <div
-              className={
-                activeLayoutPane === "constraints"
-                  ? styles.constraintsPane
-                  : `${styles.constraintsPane} ${styles.mobilePaneHidden}`
-              }
+              role="tablist"
+              aria-label="Layout views"
+              className={`${styles.tabBar} ${styles.mobileLayoutTabBar}`}
+              data-testid="mobile-layout-tabs"
             >
-              {activeTab === "layout" && <ConstraintEditorPanel />}
+              {LAYOUT_PANE_TABS.map((tab, index) => {
+                const isSelected = activeLayoutPane === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    ref={(el) => {
+                      // eslint-disable-next-line functional/immutable-data -- ref callback stores DOM element references for roving keyboard focus
+                      layoutTabRefs.current[tab.id] = el;
+                    }}
+                    type="button"
+                    role="tab"
+                    id={`${baseId}-layout-tab-${tab.id}`}
+                    aria-selected={isSelected}
+                    tabIndex={isSelected ? 0 : -1}
+                    data-testid={tab.testId}
+                    className={styles.tab}
+                    onClick={() => setActiveLayoutPane(tab.id)}
+                    onKeyDown={(event) => handleLayoutTabKeyDown(event, index)}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
-            <div
-              className={
-                activeLayoutPane === "canvas"
-                  ? styles.canvasPane
-                  : `${styles.canvasPane} ${styles.mobilePaneHidden}`
-              }
-            >
-              <LayoutCanvas />
+            <div className={styles.layoutSplit}>
+              <div
+                className={
+                  activeLayoutPane === "constraints"
+                    ? styles.constraintsPane
+                    : `${styles.constraintsPane} ${styles.mobilePaneHidden}`
+                }
+              >
+                {activeTab === "layout" && <ConstraintEditorPanel />}
+              </div>
+              <div
+                className={
+                  activeLayoutPane === "canvas"
+                    ? styles.canvasPane
+                    : `${styles.canvasPane} ${styles.mobilePaneHidden}`
+                }
+              >
+                <LayoutCanvas />
+              </div>
             </div>
           </div>
-        </div>
-        <div
-          role="tabpanel"
-          aria-labelledby={`${baseId}-tab-bom`}
-          hidden={activeTab !== "bom"}
-          className={
-            activeTab === "bom" ? styles.panelBlock : styles.panelHidden
-          }
-        >
-          <BOMPanel />
-        </div>
-        <div
-          role="tabpanel"
-          aria-labelledby={`${baseId}-tab-options`}
-          hidden={activeTab !== "options"}
-          className={
-            activeTab === "options" ? styles.panelBlock : styles.panelHidden
-          }
-        >
-          <OptionsPanel onStrategyApplied={() => setActiveTab("layout")} />
+          <div
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-bom`}
+            hidden={activeTab !== "bom"}
+            className={
+              activeTab === "bom" ? styles.panelBlock : styles.panelHidden
+            }
+          >
+            <BOMPanel />
+          </div>
+          <div
+            role="tabpanel"
+            aria-labelledby={`${baseId}-tab-options`}
+            hidden={activeTab !== "options"}
+            className={
+              activeTab === "options" ? styles.panelBlock : styles.panelHidden
+            }
+          >
+            <OptionsPanel onStrategyApplied={() => setActiveTab("layout")} />
+          </div>
         </div>
       </div>
-    </div>
+    </CompareRequestContext>
   );
 };

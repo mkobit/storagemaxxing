@@ -9,6 +9,7 @@ This package manages the global application state using Zustand. It acts as the 
 ```ts-exports
 AppState
 ComparableStorageSystem
+EmptyStrategyReason
 LayoutInputs
 LayoutResolution
 Sketch
@@ -23,6 +24,7 @@ buildAutoFillConstraints
 buildShareableUrl
 clearObstaclesInState
 clearSolverStateInState
+explainEmptyStrategy
 extractActiveSpaceSketch
 initialState
 isBinInstallationAllowed

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useContext, useState } from "react";
 import { useStore } from "@storagemaxxing/store/useStore";
 import { createSpaceTemplate } from "@storagemaxxing/assembly/SpaceTemplate";
 import { SpaceInstanceSchema } from "@storagemaxxing/assembly/SpaceInstance";
@@ -18,6 +18,7 @@ import {
   SPACE_PRESETS,
   type SpacePresetId,
 } from "./spacePresets";
+import { CompareRequestContext } from "./compareRequest";
 import styles from "./CreateSpaceDialog.module.css";
 
 export interface CreateSpaceDialogProps {
@@ -29,13 +30,14 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
   isOpen,
   onClose,
 }) => {
+  const requestCompare = useContext(CompareRequestContext);
   const addTemplate = useStore((state) => state.addTemplate);
   const addSpace = useStore((state) => state.addSpace);
   const setActiveSpace = useStore((state) => state.setActiveSpace);
 
   const [presetId, setPresetId] = useState<SpacePresetId>("custom");
   const [name, setName] = useState("");
-  const [system, setSystem] = useState("gridfinity");
+  const [system, setSystem] = useState("");
   const [width, setWidth] = useState("");
   const [depth, setDepth] = useState("");
   const [height, setHeight] = useState("");
@@ -55,6 +57,13 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
     setHeight(preset.height);
     setBackClearance(preset.backClearance);
     setError(null);
+  };
+
+  const closeAndShow = (chosenSystem: string | undefined) => {
+    onClose();
+    if (chosenSystem === undefined) {
+      requestCompare();
+    }
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -104,13 +113,13 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
 
     setError(null);
     setPresetId("custom");
-    setSystem("gridfinity");
+    setSystem("");
     setName("");
     setWidth("");
     setDepth("");
     setHeight("");
     setBackClearance("");
-    onClose();
+    closeAndShow(parsed.data.system);
   };
 
   return (
@@ -178,6 +187,7 @@ export const CreateSpaceDialog: React.FC<CreateSpaceDialogProps> = ({
             onChange={(e) => setSystem(e.target.value)}
             data-testid="create-space-system"
           >
+            <option value="">Compare all systems</option>
             {SUPPORTED_STORAGE_SYSTEMS.map((option) => (
               <option key={option} value={option}>
                 {option}

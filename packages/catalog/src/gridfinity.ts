@@ -61,7 +61,6 @@ const GRIDFINITY_ACCESSORIES: ReadonlyArray<BinSpec> = [
     catalogSource: "builtin",
     kind: "accessory",
     accessoryType: "hook",
-    price: 0,
     ...gridDimensions(1, 1, 1),
   },
   {
@@ -73,7 +72,6 @@ const GRIDFINITY_ACCESSORIES: ReadonlyArray<BinSpec> = [
     catalogSource: "builtin",
     kind: "accessory",
     accessoryType: "label",
-    price: 0,
     ...gridDimensions(2, 1, 1),
   },
   {
@@ -85,7 +83,6 @@ const GRIDFINITY_ACCESSORIES: ReadonlyArray<BinSpec> = [
     catalogSource: "builtin",
     kind: "accessory",
     accessoryType: "divider",
-    price: 0,
     ...gridDimensions(1, 1, 2),
   },
   {
@@ -97,7 +94,6 @@ const GRIDFINITY_ACCESSORIES: ReadonlyArray<BinSpec> = [
     catalogSource: "builtin",
     kind: "accessory",
     accessoryType: "blank",
-    price: 0,
     ...gridDimensions(1, 1, 1),
   },
 ];
@@ -112,7 +108,6 @@ export const GRIDFINITY_CATALOG: ReadonlyArray<BinSpec> = [
       system: "gridfinity",
       catalogSource: "builtin",
       kind: "bin",
-      price: 0,
       ...gridDimensions(gridW, gridD, gridH),
     })),
   ),

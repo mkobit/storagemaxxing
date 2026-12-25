@@ -153,6 +153,7 @@ describe("CreateSpaceFormPanel", () => {
     const optionValues = Array.from(select.options).map((o) => o.value);
     expect(optionValues).not.toContain("custom");
     expect(optionValues).toEqual([
+      "",
       "schaller",
       "gridfinity",
       "akromils",

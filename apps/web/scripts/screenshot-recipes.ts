@@ -98,6 +98,31 @@ const SCREENSHOT_RECIPES: Readonly<Record<string, ScreenshotRecipe>> = {
       );
     },
   },
+  "size-first": {
+    run: async (page) => {
+      await page.getByTestId("create-space-open").click();
+      await page.getByTestId("create-space-preset-ikea-storklinta").click();
+      await page.getByTestId("create-space-submit").click();
+      await page.waitForSelector('[data-testid="strategy-card-opengrid"]');
+    },
+  },
+  "size-first-dialog": {
+    run: async (page) => {
+      await page.getByTestId("create-space-open").click();
+      await page.getByTestId("create-space-preset-ikea-storklinta").click();
+    },
+  },
+  "size-first-shallow": {
+    run: async (page) => {
+      await page.getByTestId("create-space-open").click();
+      await page.getByTestId("create-space-name").fill("Shallow drawer");
+      await page.getByTestId("create-space-columns").fill("24");
+      await page.getByTestId("create-space-rows").fill("15 3/4");
+      await page.getByTestId("create-space-depth").fill("2");
+      await page.getByTestId("create-space-submit").click();
+      await page.waitForSelector('[data-testid="strategy-card-opengrid"]');
+    },
+  },
   "options-mode": {
     run: async (page) => {
       await createGoldenPathSpace(page);

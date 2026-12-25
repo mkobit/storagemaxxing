@@ -1,4 +1,5 @@
 import { packSpace } from "@storagemaxxing/packer/packer";
+import { isHeightEligible } from "@storagemaxxing/packer/geometryUtils";
 import { toPackInput } from "@storagemaxxing/packer/PackInput";
 import {
   PackingResult,
@@ -179,6 +180,34 @@ export const buildAutoFillConstraints = (
   return {
     bins: compatible,
     constraints: compatible.map((bin) => createSpaceConstraint(bin.id, 0, 0)),
+  };
+};
+
+export type EmptyStrategyReason =
+  | { readonly kind: "no-compatible-bins" }
+  | {
+      readonly kind: "too-tall";
+      readonly shortestBinHeight: number;
+      readonly spaceHeight: number;
+    }
+  | { readonly kind: "too-large" };
+
+/** Says why auto fill places no bin of this system in the space. */
+export const explainEmptyStrategy = (
+  template: SpaceTemplate,
+  system: ComparableStorageSystem,
+  catalog: readonly CatalogBinSpec[] = ALL_BINS,
+): EmptyStrategyReason => {
+  const { bins } = buildAutoFillConstraints(template, system, catalog);
+  if (bins.length === 0) return { kind: "no-compatible-bins" };
+  const inputs = bins.map(toPackInput);
+  if (inputs.some((bin) => isHeightEligible(bin, template.h))) {
+    return { kind: "too-large" };
+  }
+  return {
+    kind: "too-tall",
+    shortestBinHeight: Math.min(...inputs.map((bin) => bin.h)),
+    spaceHeight: template.h ?? 0,
   };
 };
 
