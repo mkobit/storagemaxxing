@@ -20,9 +20,11 @@ bun run screenshot -- --all               # all recipes, to .screenshots/<recipe
 bun run screenshot -- --recipe=<name>     # one UI state, to .screenshots/latest.png
 bun run screenshot -- --list-recipes
 bun run audit:walkthrough                 # desktop and mobile journey
+bun run compare -- --base=origin/main     # before and after report, to .screenshots/compare/report.md
 ```
 
 - The walkthrough writes images and `walkthrough-report.json` to `apps/web/.screenshots/audit/walkthrough/`.
+- When the owner must decide on a visual change, run `compare` and give them the report. Do not write in its `Verdict:` lines.
 - These commands build and serve the current code. Use `--url=http://localhost:5173` only for a development server that you started from the same code.
 - To capture a UI state that has no recipe, add a recipe to `scripts/screenshot-recipes.ts`. Do not write a temporary browser script.
 - Use a full-page capture. A capture of only the viewport can cut the canvas.

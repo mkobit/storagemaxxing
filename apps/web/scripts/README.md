@@ -25,6 +25,10 @@ Contains standalone Bun and `Bun.WebView` CLI scripts and helpers for `apps/web`
 - `[comment-pr-preview.ts:verifyUrlStatus]` Exported function `(url: string, maxAttempts?: number, delayMs?: number, fetchFn?: typeof fetch, requestTimeoutMs?: number) => Promise<void>`.
 - `[comment-pr-preview.ts:postOrUpdateComment]` Exported function `(options: CommentOptions) => Promise<void>`.
 - `[comment-pr-preview.ts:main]` CLI entrypoint (`import.meta.main`) accepting `--pr`, `--repo`, `--commit`, `--output-file`, `--preview-url`, `--teardown`, `--dry-run`, and `--skip-verify` flags along with `PR_NUMBER`, `GITHUB_REPOSITORY`, `GITHUB_SHA`, and `GITHUB_TOKEN` environment variables.
+- `[compare.ts:CLI]` `bun run compare -- --base=<ref> [--head=<ref>] [--recipe=<name>]`; captures the recipes of this checkout against both versions and writes `.screenshots/compare/report.md` in the repo root. `--head` defaults to the working tree.
+- `[compare.ts:parseCompareArgs]` Exported function `(args: readonly string[]) => CompareArgs`.
+- `[compare.ts:runCompare]` Exported function `(args: CompareArgs, deps?: CompareDeps) => Promise<void>`; `CompareDeps` replaces the builds, browser, output directory, and log in tests.
+- `[compare.ts:formatReport]` Exported function `(labels, items: readonly RecipeComparison[]) => string` returning the Markdown report, with the recipes that differ first.
 - `[screenshot-recipes.ts:listRecipeNames]` Exported function `() => readonly string[]` returning all recipe names (`"empty-state"`, `"constraint-row"`, `"accessory-constraint"`, `"options-mode"`, `"bom-panel"`, and `"mobile-layout"`).
 - `[screenshot-recipes.ts:resolveRecipe]` Exported function `(name: string) => ScreenshotRecipe` returning a recipe or throwing if unknown.
 - `[screenshot-recipes.ts:resolveRecipeViewport]` Exported function `(recipe?: ScreenshotRecipe) => ViewportSize` returning `recipe.viewport` or `DEFAULT_VIEWPORT` (`1280x800`).
@@ -45,6 +49,7 @@ Contains standalone Bun and `Bun.WebView` CLI scripts and helpers for `apps/web`
 
 ## Side effects
 
+- `[compare.ts:runCompare]` Creates a temporary detached worktree in `.worktrees/` for each ref, runs `bun install --frozen-lockfile` there, and removes it at the end. Deletes and writes again `.screenshots/compare/`. Exits 1 if a recipe fails on the head; a recipe that fails only on the base is shown in the report.
 - `[audit-ui.ts:audit]` Builds `apps/web` into a temp directory and serves static files via `web-server.ts` stopped in `finally` (unless `--url` is passed), launches headless Chromium across `desktop` and `mobile` viewports, creates `apps/web/.screenshots/audit/` (or `apps/web/.screenshots/audit/walkthrough/{desktop,mobile}/` with `--walkthrough`), and writes `desktop.png`, `mobile.png`, and `report.json` (or `walkthrough/<viewport>/<step>.png` and `walkthrough-report.json` with `--walkthrough`).
 - `[check-stories.ts:storybook]` Spawns `bunx storybook build --quiet` into `apps/web/storybook-static` (unless `STORYBOOK_STATIC_DIR` is set), serves static files and `/__axe.js` via `Bun.serve` stopped in `finally`, launches headless Chromium across concurrent `WebViewPage` instances with `a11y.manual:!true`, writes to stdout/stderr, and sets `process.exitCode`.
 - `[comment-pr-preview.ts:main]` Reads `--output-file` from disk via `node:fs` `readFileSync`; sends HTTP `GET` requests to the preview URL (`verifyUrlStatus`) and `GET`/`PATCH`/`POST` requests to `https://api.github.com/repos/...` (`postOrUpdateComment`); logs to console and may call `process.exit(1)`.

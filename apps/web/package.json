@@ -8,6 +8,7 @@
     "build": "vite build",
     "build-storybook": "storybook build",
     "check-stories": "bun scripts/check-stories.ts",
+    "compare": "bun scripts/compare.ts",
     "deploy": "wrangler deploy",
     "dev": "vite",
     "preview": "vite preview",

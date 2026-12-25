@@ -15,6 +15,7 @@
     "check:sbx-env": "bun test ./scripts/check-sbx-env.test.ts ./scripts/setup-sbx-context.test.ts && bun scripts/check-sbx-env.ts",
     "check:ui": "bun run typecheck && bun run lint && bun run test && bun run check-stories && bun run test:e2e",
     "check-stories": "bun run --filter @storagemaxxing/web check-stories",
+    "compare": "bun --cwd apps/web scripts/compare.ts",
     "dev": "bun run --filter @storagemaxxing/web dev",
     "format": "bun fmt .",
     "format:check": "bun fmt --check .",
