@@ -13,6 +13,13 @@
   padding: 1rem;
 }
 
+.canvasLayout {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  block-size: 100%;
+}
+
 .canvasWrapper {
   position: relative;
   display: block;

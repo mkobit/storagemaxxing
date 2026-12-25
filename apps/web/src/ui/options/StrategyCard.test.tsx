@@ -81,8 +81,11 @@ describe("StrategyCard", () => {
       "Gridfinity layout preview",
     );
 
-    const rects = preview.querySelectorAll("rect");
-    expect(rects).toHaveLength(2);
+    // A bin is a rectangle that has its size as the title.
+    const rects = [...preview.querySelectorAll("rect")].filter((rect) =>
+      rect.querySelector("title"),
+    );
+    expect(rects.map((rect) => rect.textContent)).toEqual(["2×2", "1×1"]);
     expect(rects[0]?.getAttribute("stroke-dasharray")).toBeNull();
     expect(rects[1]?.getAttribute("stroke-dasharray")).toBe("3 2");
   });

@@ -98,6 +98,25 @@ const SCREENSHOT_RECIPES: Readonly<Record<string, ScreenshotRecipe>> = {
       );
     },
   },
+  "bin-sizes": {
+    run: async (page) => {
+      await createSpace(page, {
+        name: "Bin sizes",
+        system: "gridfinity",
+        columns: "14",
+        rows: "10",
+        depth: "2",
+      });
+      // Limit the large bin, so that automatic fill adds the small one.
+      await page.getByTestId("add-bin-gridfinity-2x2x1").click();
+      await page.getByTestId("min-input").fill("4");
+      await page.getByTestId("max-input").fill("4");
+      await page.getByTestId("add-bin-gridfinity-1x1x1").click();
+      await page.waitForSelector(
+        '[data-testid="constraint-row-gridfinity-1x1x1"]',
+      );
+    },
+  },
   "size-first": {
     run: async (page) => {
       await page.getByTestId("create-space-open").click();

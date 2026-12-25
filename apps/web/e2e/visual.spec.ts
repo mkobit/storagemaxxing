@@ -1,6 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { resolveRecipe } from "../scripts/screenshot-recipes";
 import { diffPngBuffers, type PngDiffOptions } from "../scripts/png-diff";
 import type { WebViewPage } from "../scripts/webview-page";
 import {
@@ -108,6 +109,19 @@ describe("visual", () => {
       );
       await waitForStableRender(page);
       await expectVisualBaseline(page, "workspace-packed-gridfinity.png");
+    });
+  });
+
+  it("a layout with two bin sizes and unfilled space matches visual baseline", async () => {
+    const baseUrl = await getDefaultBaseUrl();
+    await withWebViewPage(baseUrl, async (page) => {
+      await resolveRecipe("bin-sizes").run(page);
+
+      await expectLocator(
+        page.getByRole("list", { name: "Layout key" }),
+      ).toContainText("Grid, 42 mm");
+      await waitForStableRender(page);
+      await expectVisualBaseline(page, "layout-bin-sizes.png");
     });
   });
 
