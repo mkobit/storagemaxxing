@@ -1,0 +1,46 @@
+import { z } from "zod";
+import { OutlineSchema } from "@storagemaxxing/geometry/Outline";
+
+/**
+ * Strict precedence order for overlapping empty-region classifications:
+ * `reserved > clearance > off-grid > too-small > free`.
+ */
+export const GAP_REASON_PRECEDENCE = [
+  "reserved",
+  "clearance",
+  "off-grid",
+  "too-small",
+  "free",
+] as const;
+
+export const GapReasonSchema = z.enum(GAP_REASON_PRECEDENCE);
+
+export type GapReason = z.infer<typeof GapReasonSchema>;
+
+/** Unoccupied surface region paired with its single resolved {@link GapReason}. */
+export const GapSchema = z
+  .object({
+    reason: GapReasonSchema,
+    outline: OutlineSchema,
+  })
+  .readonly();
+
+export type Gap = z.infer<typeof GapSchema>;
+
+/** Lower rank means higher precedence (`reserved = 0` .. `free = 4`). */
+export const gapReasonRank = (reason: GapReason): number =>
+  GAP_REASON_PRECEDENCE.indexOf(reason);
+
+/** Resolve the single winning gap reason according to strict precedence. */
+export const resolveGapPrecedence = (
+  reasons: readonly GapReason[],
+): GapReason =>
+  reasons.reduce<GapReason>(
+    (best, candidate) =>
+      gapReasonRank(candidate) < gapReasonRank(best) ? candidate : best,
+    "free",
+  );
+
+/** True when a gap reason represents wasted space (`off-grid` or `too-small`). */
+export const isWastedGap = (reason: GapReason): boolean =>
+  reason === "off-grid" || reason === "too-small";

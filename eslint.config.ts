@@ -14,6 +14,7 @@ import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
 
 const DAG_ORDER = [
   "geometry",
+  "domain",
   "catalog",
   "assembly",
   "packer",
@@ -256,6 +257,7 @@ export default tseslint.config(
   {
     files: [
       "packages/geometry/src/**/*.ts",
+      "packages/domain/src/**/*.ts",
       "packages/packer/src/**/*.ts",
       "packages/catalog/src/**/*.ts",
       "packages/assembly/src/**/*.ts",

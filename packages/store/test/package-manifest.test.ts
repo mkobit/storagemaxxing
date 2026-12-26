@@ -117,6 +117,7 @@ const parseImportRules = (
 
 const PACKAGES = [
   "geometry",
+  "domain",
   "catalog",
   "assembly",
   "packer",
