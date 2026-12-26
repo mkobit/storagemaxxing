@@ -29,3 +29,12 @@ If all end-to-end tests fail at the same time, look for an old process on the po
 
 - Before you rename or split a CI job, run `gh api repos/{owner}/{repo}/rules/branches/main` to get the required checks. The classic branch protection API returns 404 because this repository uses rulesets.
 - After you change an action reference, update `.github/workflows/actions.lock`. See the [workflow guide](../.github/workflows/README.md).
+
+## Stitch mockups
+
+`.mcp.json` connects to Google Stitch, which makes UI mockups. It reads the key from the `STITCH_API_KEY` environment variable. Do not write the key in a file.
+
+- Use Stitch only in an interactive session with the owner. Each prompt and each upload goes to Google, so show new content to the owner before you send it.
+- Do not send personal data, keys, or code from this repository.
+- A mockup is a sketch. The [user journeys](../docs/user-journeys.md) and the [domain model](../docs/domain-model.md) are the source of truth. If a mockup shows that they are wrong, change them first.
+- Do not copy generated HTML or CSS into `apps/web`.
