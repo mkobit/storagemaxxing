@@ -2,7 +2,7 @@
 
 ## Status
 
-This is the result of the discussion with the owner on 2026-12-25 (sm-nagj.1).
+This is the result of the discussions with the owner on 2026-12-25 and 2026-12-26 (sm-nagj.1, sm-l9t3.1).
 It replaces the five journeys from sm-vj2v.
 It describes the wanted product, not the current app.
 See the [UI inventory](ui-inventory.md) for what the app does today.
@@ -46,7 +46,10 @@ Do not show "surface", "constraint", "hard", or "soft" to the user.
 The drawing is the main tool. Forms support it.
 
 The app is one workspace, not a sequence of steps.
-All drawers of a project, the rules for the project, and the rules for each drawer are visible together.
+One project holds the full home, with a group for each chest or room.
+The user can keep several drawers open together, and sees the rules for the project, the group, and each drawer.
+A history shows each change and its effect. The user can undo, or go back to any change.
+The BOM is the last action. It does not use space in the workspace.
 The UI design is open and continues in epic sm-l9t3.
 
 ## Journeys
@@ -62,13 +65,13 @@ This is the core journey.
 5. If something does not fit, the app shows where and why.
 6. The user gets the BOM. Each part has its dimensions and, where possible, a link to a store or to a tool that makes the printable file.
 
-### 2. Plan a chest as one project
+### 2. Plan a chest as one group
 
-1. The user creates a project and says that it has three drawers of the same size.
+1. The user creates a group for the chest and says that it has three drawers of the same size.
 2. The user sets constraints for all drawers, for example one preferred system.
 3. Each drawer gets its own layout. The user can copy a layout from one drawer to another.
 4. A size correction updates all linked drawers.
-5. The BOM shows the total for the project, and the list for each drawer.
+5. The BOM shows the total for the chest, and the list for each drawer. The user can export it, for example as CSV.
 
 ### 3. Measure on the phone and design on the desktop
 
@@ -107,14 +110,14 @@ Select the part set before the catalog work starts (sm-34xl.1).
 
 ## Milestones
 
-| Milestone            | Contents                                                                                                                                                                                                      |
-| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. One drawer        | Journey 1, and a shared link that never replaces other plans                                                                                                                                                  |
-| 2a. The chest        | Journey 2, and areas with their own constraints in one system                                                                                                                                                 |
-| 2b. Phone to desktop | Journey 3                                                                                                                                                                                                     |
-| 3. Mixed systems     | Journey 4, and physical dividers                                                                                                                                                                              |
-| Desk                 | Journey 5. It starts after the shared core of milestone 1 and can run in parallel with 2a and 2b                                                                                                              |
-| 4. Later             | Photo as a background to trace (sm-eh4l), sign-in and sync, saved versions, automatic photo recognition, full design on the phone, outlines that are not rectangles, explanation of constraints that conflict |
+| Milestone            | Contents                                                                                                                                                                                                                                                  |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. One drawer        | Journey 1, and a shared link that never replaces other plans                                                                                                                                                                                              |
+| 2a. The chest        | Journey 2, and areas with their own constraints in one system                                                                                                                                                                                             |
+| 2b. Phone to desktop | Journey 3                                                                                                                                                                                                                                                 |
+| 3. Mixed systems     | Journey 4, and physical dividers                                                                                                                                                                                                                          |
+| Desk                 | Journey 5. It starts after the shared core of milestone 1 and can run in parallel with 2a and 2b                                                                                                                                                          |
+| 4. Later             | Photo as a background to trace (sm-eh4l), sign-in and sync, saved versions, automatic photo recognition, full design on the phone, outlines that are not rectangles, explanation of constraints that conflict, notes on a box (for example embossed text) |
 
 The data model must include areas from milestone 1, also when the user cannot see them.
 
