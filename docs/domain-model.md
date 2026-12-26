@@ -1,0 +1,103 @@
+# Domain model
+
+## Status
+
+This is the result of the discussion with the owner on 2026-12-25 (sm-nagj.1).
+It defines the words for code, beads, and design documents.
+It describes the wanted model, not the current code.
+
+## Model
+
+```mermaid
+classDiagram
+  Project "1" *-- "many" Surface
+  Project "1" *-- "many" SurfaceShape
+  Surface "many" --> "1" SurfaceShape : has size from
+  Surface "1" *-- "1..*" Area
+  Surface "1" *-- "many" Obstruction
+  Surface "1" *-- "1" Layout
+  Layout "1" *-- "many" GridInstallation
+  Layout "1" *-- "many" Placement
+  Layout "1" *-- "many" Connection
+  GridInstallation "many" --> "1" Grid
+  Placement "many" --> "1" Part
+  Connection "1" --> "2" Placement : joins ports of
+  System "1" *-- "many" Part
+  System "many" --> "many" Grid : mounts on
+  Constraint "many" --> "1" Scope : applies to
+  Part <|-- Container
+  Part <|-- Divider
+  Part <|-- Channel
+  Part <|-- Holder
+```
+
+## What the user plans
+
+| Term         | Meaning                                                                               | Example                       |
+| ------------ | ------------------------------------------------------------------------------------- | ----------------------------- |
+| Project      | All surfaces that the user plans together                                             | STORKLINTA chest, Jarvis desk |
+| Surface      | One flat place that holds parts. Its kind is drawer, counter, or desk underside       | Drawer 1                      |
+| SurfaceShape | The outline and the usable height. Surfaces of the same size share it                 | 24 × 15 3/4 × 6 in            |
+| Area         | A region of a surface that has its own constraints. Each surface starts with one area | Front left, for small parts   |
+| Obstruction  | A region where parts cannot go, or can go only up to a height                         | A drawer slide, a desk bar    |
+
+## What the catalog contains
+
+| Term   | Meaning                                                                               | Example                            |
+| ------ | ------------------------------------------------------------------------------------- | ---------------------------------- |
+| System | A family of parts that work together                                                  | Gridfinity, openGrid, Schaller     |
+| Grid   | A repeated mounting pattern with a pitch. A system can use the grid of another system | openGrid, 28 mm; Gridfinity, 42 mm |
+| Part   | One item that the user buys, prints, or cuts                                          | Schaller 1×2 bin                   |
+
+A part has one of these kinds. The kind sets how the app plans it.
+
+| Kind      | What it does                                                        | How the app plans it | Example                          |
+| --------- | ------------------------------------------------------------------- | -------------------- | -------------------------------- |
+| Container | Occupies a rectangle and holds things                               | Fill an area         | Bin, box                         |
+| Divider   | Is a wall with a thickness, and makes compartments                  | Divide an area       | Neogrid board and its connectors |
+| Channel   | Has ports and joins other channels to make a path                   | Route a path         | Underware channel                |
+| Holder    | Attaches one device at a position, and can need clearance for plugs | Place by hand        | Power supply mount               |
+
+## What a plan contains
+
+| Term             | Meaning                                                                 |
+| ---------------- | ----------------------------------------------------------------------- |
+| Layout           | All grids, parts, and connections on one surface                        |
+| GridInstallation | A grid with a position and extent on a surface. It is optional          |
+| Placement        | One part at one position and rotation. The user can lock it             |
+| Connection       | A joint between the ports of two placements                             |
+| Constraint       | A hard or soft rule for a project, a surface, or an area                |
+| Parts list       | The items to buy, print, or cut. The app calculates it from the layouts |
+
+## Rules
+
+- For each rule, the nearest scope wins: area, then surface, then project.
+- The allowed systems are a constraint. A surface does not have a system property.
+- A placement position is relative to the surface, not to the area or the grid.
+- The app saves placements. It does not calculate them again when it opens a plan.
+- The parts list is always calculated and never saved.
+- Filling, dividing, and routing are separate planners. They share surfaces, obstructions, grids, placements, and the parts list.
+
+## Code structure
+
+Expect to rewrite most of the current code. The new code must follow these rules:
+
+- Types, packages, and UI components use the terms in this document.
+- Business logic, UI components, and workers are small modules with one purpose. Split a package when it has more than one purpose.
+- Each package has a README.md or AGENTS.md that states its purpose and its limits.
+- Business logic is functional and immutable, and does not import React or browser APIs.
+- Commands that change a plan are plain functions. The UI and, later, WebMCP tools (sm-mol-0nyf) call the same commands.
+- The project owns all of its CSS and does not use a component library.
+- Lint and type rules stay strict.
+- The app runs on the Cloudflare free tier. It can have advertisements later, so do not include content with a non-commercial license.
+
+## Words to replace
+
+| Current word or type                    | Replacement                               |
+| --------------------------------------- | ----------------------------------------- |
+| Space, `SpaceInstance`                  | Surface                                   |
+| `SpaceTemplate`                         | SurfaceShape                              |
+| Obstacle, dead zone                     | Obstruction                               |
+| Bin, `BinSpec`, `PlacedBin`             | Part and Placement. A bin is a container. |
+| BOM                                     | Parts list                                |
+| `count`, `constraintsBySpace`, `system` | Removed                                   |
