@@ -2,125 +2,134 @@
 
 ## Status
 
-This document is the output of the sm-vj2v discovery session (facilitated, human + agent).
-It replaces guesswork with a documented role, traits, and 5 concrete journeys.
-Each journey is grounded in the actual codebase, not the deprecated `docs/2026-04-13-PRD.md` persona set.
-Each journey below has exactly one child bead, linked `discovered-from` sm-vj2v, that produces an e2e test and/or a scoped usability fix.
-
-Scenario format follows the existing openspec convention (see `openspec/specs/drawer-space-manager/spec.md`).
-Each Scenario maps 1:1 by name to a Playwright test in `apps/web/e2e/`, by naming convention, not by an automated runner.
+This is the result of the discussion with the owner on 2026-12-25 (sm-nagj.1).
+It replaces the five journeys from sm-vj2v.
+It describes the wanted product, not the current app.
+See the [UI inventory](ui-inventory.md) for what the app does today.
 
 ## Role
 
 **Space planner.**
-Spans a newbie with a new 3D printer through a heavy fabricator with a large backlog of parts.
-Plans drawer and cabinet storage, and may mix 3D-printed bins with off-the-shelf bins.
-
-A separate "shop worker" role was considered and dropped.
-Its distinguishing need — pegboard and wall-mounted storage — has no representation anywhere in `packages/catalog` or `openspec/specs` today.
-Its other need, multiple toolboxes of different sizes, already collapses into the space planner role: it is just multiple differently-sized spaces.
-
-## Traits
-
-Traits modulate the space planner role.
-They are not separate roles.
-
-- Budget or bargain conscious.
-- Completionist: plans across a whole home or shop, not one space.
-- System comparer: has not committed to one storage system yet.
-- Fast iterator: low tolerance for a first-fit result, wants to tweak and see the update immediately.
-- Backlog scale: newbie versus established or heavy fabricator.
-
-A "hacker" role was considered and demoted to the fast-iterator trait above.
-Nothing in the code or specs distinguishes it from a space planner doing the same constraint-editing loop.
+A person who organizes drawers and counter surfaces with printed or purchased organizers.
+The first real case is the owner's IKEA STORKLINTA chest: three drawers of the same size, for 3D printing supplies and tools.
 
 ## Job statement
 
-When I have empty or messy drawers and cabinets to organize, I want to plan and fill them with bins, possibly mixing 3D-printed and off-the-shelf, so I can avoid buying bins that do not fit.
+When I have a space to organize, I want to measure it, see what each organizer system can do in it, and adjust a suggested layout, so that I buy or print only parts that fit.
 
-"Avoid overspending" was considered and dropped from this statement.
-No price or cost field exists anywhere in `packages/catalog/src` today, so a cost claim is not testable.
+The user starts from the space and the containers that fit in it, not from a list of things to store.
+
+## Why this app exists
+
+The user measured a drawer and asks: which system is best here, and what do I buy or print?
+The app compares and mixes systems from different makers, and both printed and purchased parts.
+Automatic layout is how it gives the answer.
+[Gridfinity Layout Tool](https://github.com/andymai/gridfinity-layout-tool) is the nearest product and already plans Gridfinity drawers well.
+Its license is AGPL-3.0, so use its ideas but do not copy its code.
+
+## Words
+
+The [domain model](domain-model.md) defines the terms for code, beads, and design documents.
+The user sees simpler words:
+
+| Domain term                              | Word that the user sees                |
+| ---------------------------------------- | -------------------------------------- |
+| Surface                                  | Drawer, counter, or desk               |
+| Hard constraint                          | Lock (position), keep at least (count) |
+| Soft constraint                          | Prefer                                 |
+| Obstruction                              | Reserve                                |
+| Parts list                               | Shopping list                          |
+| Hard constraints that cannot all be true | Does not fit, with the reason          |
+
+Do not show "surface", "constraint", "hard", or "soft" to the user.
+
+The drawing is the main tool. Forms support it.
 
 ## Journeys
 
-### 1. Plan a single drawer before buying bins
+### 1. Plan one drawer
 
-Core job, no trait required.
+This is the core journey.
 
-**Requirement:** A space planner SHALL be able to define one drawer, select a system, add bins by constraint, and see whether everything they wanted fits before buying anything.
+1. The user enters the width, depth, and height of the drawer.
+2. The app compares the systems for that drawer: use of space, capacity, and capabilities.
+3. The user selects a system and sees a full suggested layout.
+4. The user swaps, moves, adds, or locks boxes, and reserves regions. The app refills the space around the locked boxes.
+5. If something does not fit, the app shows where and why.
+6. The user gets the shopping list. Each part has its dimensions and, where possible, a link to a store or to a tool that makes the printable file.
 
-#### Scenario: Workshop drawer planning
+### 2. Plan a chest as one project
 
-- **WHEN** the user creates a space with real drawer dimensions, picks a system, and sets hard-min counts for the bins they want
-- **THEN** the layout packs and the validity badge tells them plainly whether every bin they wanted actually fit
+1. The user creates a project and says that it has three drawers of the same size.
+2. The user sets constraints for all drawers, for example one preferred system.
+3. Each drawer gets its own layout. The user can copy a layout from one drawer to another.
+4. A size correction updates all linked drawers.
+5. The shopping list shows the total for the project, and the list for each drawer.
 
-**Grounded in:** `apps/web/src/ui/GoldenPathSetup.tsx`, `apps/web/e2e/golden-path.spec.ts`.
-**Currently:** Fully supported. This is the existing golden-path flow, reframed as a real narrative instead of a synthetic CI fixture.
-**Bead:** sm-ul0p.
+### 3. Measure on the phone and design on the desktop
 
-### 2. Plan a whole tool chest and get one shopping list
+1. The user stands at the drawer with a tape measure and enters the sizes on the phone.
+2. The user compares systems and looks at the layout on the phone.
+3. The user sends a link to the desktop.
+4. The desktop asks whether to add a new project or to update an existing one. It does not replace other projects.
+5. The user does the detailed design with drag and drop on the desktop.
+6. The user opens the shopping list on the phone in the store or at the printer.
 
-Trait: completionist.
+Target devices are modern iPhones, modern Pixel phones, and desktop browsers.
+On the phone, the user can make small changes, for example swap or lock a box.
 
-**Requirement:** A space planner SHALL be able to create multiple spaces, assign bins to each, and see one combined bill of materials across all of them.
+### 4. Combine systems in one drawer
 
-#### Scenario: Multi-drawer BOM export
+This journey comes after journeys 1 to 3.
 
-- **WHEN** the user creates two or more spaces with different bin selections and opens the BOM panel
-- **THEN** the BOM shows correct aggregated quantities per bin type across every space
+1. The user divides a drawer into areas and gives each area a different system.
+2. The user combines a divider system, for example [Neogrid](https://www.handsonkatie.com/neogrid), with a bin system.
+3. The output includes a print list and a cut list for sheet material.
 
-**Grounded in:** `apps/web/e2e/space-manager.spec.ts` (multi-space), `apps/web/src/ui/BOMPanel.tsx` and `computeAggregateBom` in `packages/assembly/src/bom.ts` (aggregate BOM), `apps/web/e2e/multi-space-bom.spec.ts`.
-**Currently:** Fully covered. `apps/web/e2e/multi-space-bom.spec.ts` creates two spaces with distinct bin selections and asserts the BOM panel's aggregated quantities per SKU across both.
-**Bead:** sm-ez18.
+### 5. Plan the underside of a desk
 
-### 3. Try a different bin system in a space
+The first real case is the owner's Jarvis standing desk (sm-34xl).
+It has the same priority as the chest.
 
-Trait: system comparer.
+1. The user enters the size of the desk and reserves the regions of the frame bars.
+2. The user puts an openGrid grid on the underside.
+3. The user places devices with holders.
+4. The user draws cable routes between the devices, and the app selects the channels.
+5. The user gets the shopping list, which includes the grid tiles, channels, and holders.
 
-**Requirement:** A space planner SHALL be able to pick Akro-Mils or Schaller, not just Gridfinity, for a space and get constraint editing and packing equivalent to the Gridfinity path.
+The owner wants Underware 2.0. Its source uses a 25 mm grid by default and has no openGrid snap.
+"Underware for openGrid" is a different set of parts for the 28 mm grid.
+Select the part set before the catalog work starts (sm-34xl.1).
 
-#### Scenario: Akro-Mils bin selection
+## Milestones
 
-- **WHEN** the user creates a space with system "akromils" and adds Akro-Mils bin SKUs as constraints
-- **THEN** the layout packs using Akro-Mils actual and tolerance dimensions and the validity badge updates accordingly
+| Milestone            | Contents                                                                                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. One drawer        | Journey 1, and a shared link that never replaces other plans                                                                                                                                                  |
+| 2a. The chest        | Journey 2, and areas with their own constraints in one system                                                                                                                                                 |
+| 2b. Phone to desktop | Journey 3                                                                                                                                                                                                     |
+| 3. Mixed systems     | Journey 4, and physical dividers                                                                                                                                                                              |
+| Desk                 | Journey 5. It starts after the shared core of milestone 1 and can run in parallel with 2a and 2b                                                                                                              |
+| 4. Later             | Photo as a background to trace (sm-eh4l), sign-in and sync, saved versions, automatic photo recognition, full design on the phone, outlines that are not rectangles, explanation of constraints that conflict |
 
-**Grounded in:** `packages/catalog/src/akromils.ts`, `packages/catalog/src/schaller.ts`, `apps/web/src/ui/ConstraintEditorPanel.tsx` (existing akromils and schaller branching), `apps/web/e2e/akromils-bin-selection.spec.ts`.
-**Currently:** Fully covered. sm-q0qk tagged all 13 Akro-Mils and all 40 Schaller catalog entries with `bin.system`, so `ConstraintEditorPanel`'s Add Bins filter (`bin.system === detectedSystem`) now surfaces every SKU for both systems.
-**Bead:** sm-s53j.
+The data model must include areas from milestone 1, also when the user cannot see them.
 
-### 4. Tweak a constraint and see it update immediately
+The shared core is the surface, obstruction, grid, placement, and parts list, with saved plans.
+Complete it first, because the chest and the desk both use it.
 
-Trait: fast iterator.
+## Out of scope
 
-**Requirement:** A space planner SHALL be able to change a bin choice or constraint on an already-packed space and see the layout and validity update without redoing setup.
+- Printable files (STL, STEP, 3MF) and bin design. The app links to tools that make them.
+- Stacking. Height is only a limit on what fits.
+- Pegboard and wall-mounted storage.
 
-#### Scenario: Constraint edit refreshes an existing layout
+## Current end-to-end tests
 
-- **WHEN** the user changes a constraint's mode, count, or bin choice on a space that already has a layout
-- **THEN** the canvas and validity badge update to reflect the new constraint immediately
+These tests in `apps/web/e2e/` cover behavior of the current app, from the earlier journeys.
+Keep them until the new journeys have tests.
 
-**Grounded in:** `openspec/specs/interactive-constraint-editing/spec.md`, the mode-toggle test in `apps/web/e2e/golden-path.spec.ts` ("changing a constraint's mode refreshes the validity badge"), and the count-change and bin-swap tests in `apps/web/e2e/constraint-edit-refresh.spec.ts`.
-**Currently:** Fully covered. All three edit types named in the scenario — mode, count, and bin choice — have an e2e test against an already-packed space.
-**Bead:** sm-4857.
-
-### 5. Resume a plan later
-
-Trait: backlog scale (continuity matters more the more you have invested).
-
-**Requirement:** A space planner SHALL be able to leave and return, on the same device or a different one via export and import, and find their spaces and constraints exactly as they left them.
-
-#### Scenario: Multi-space sketch persists and round-trips
-
-- **WHEN** the user reloads the page, or exports a sketch and imports it elsewhere
-- **THEN** all spaces, constraints, and the packed layout are restored exactly
-
-**Grounded in:** `openspec/specs/local-persistence/spec.md`, `openspec/specs/state-serialization/spec.md`, the single-space reload and export-import tests in `apps/web/e2e/golden-path.spec.ts`, `apps/web/e2e/multi-space-round-trip.spec.ts`.
-**Currently:** Fully covered. `apps/web/e2e/multi-space-round-trip.spec.ts` creates two spaces with distinct dimensions and bin constraints, then asserts both round-trip exactly via page reload and via export/import into a fresh browser context.
-**Bead:** sm-5pjs.
-
-## Dropped from scope
-
-Pegboard and wall-mounted storage planning.
-Considered under the shop-worker role during discovery.
-No pegboard, hook, wall-mount, or toolbox catalog concept exists anywhere in `packages/catalog/src` or `openspec/specs` today.
-Revisit if wall-mounted systems (for example OpenGrid accessories) are added to the catalog.
+- `workshop-drawer-planning.spec.ts`
+- `multi-space-bom.spec.ts`
+- `akromils-bin-selection.spec.ts`
+- `constraint-edit-refresh.spec.ts`
+- `multi-space-round-trip.spec.ts`
