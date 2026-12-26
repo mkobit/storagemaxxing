@@ -12,12 +12,14 @@ The directory keeps its old name so that existing links stay valid.
 
 ## Interface
 
-- `constraints.md` — Documents Gridfinity (`42mm`) and openGrid (`28mm`) dimensions, the `84mm` common multiple, access orientation rules, and planned Layer 2 solver constraints. `packages/catalog` cites section 1.2 as provenance.
+- `constraints.md` — Documents Gridfinity (`42mm`) and openGrid (`28mm`) dimensions and the `84mm` common multiple (§1, still valid; `packages/catalog` cites §1.2 as provenance), plus access orientation rules (§2, superseded) and planned GLPK.js Layer 2 solver constraints (§3, superseded).
 
 ## Invariants
 
-- These records are historical. Their architecture details differ in places from the current codebase.
-- `constraints.md` describes a GLPK.js Layer 2 solver; the current codebase uses OR-Tools CP-SAT WASM.
+- [domain-model.md](../domain-model.md), [user-journeys.md](../user-journeys.md), and `docs/core-architecture.md` are the current source of truth.
+- These records are historical. Their architecture details differ in places from the current design and codebase.
+- `constraints.md` §1 grid standards remain valid. `constraints.md` §§2–3 are superseded by the flat-surface focus and deferred solver work (`theme:solver`).
+- `constraints.md` §3 describes a GLPK.js Layer 2 solver; the current codebase uses OR-Tools CP-SAT WASM.
 
 ## Side effects
 

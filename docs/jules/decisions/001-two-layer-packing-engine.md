@@ -1,7 +1,12 @@
 # Decision: Two-Layer Packing Engine Architecture
 
-**Status:** Accepted
+**Status:** Superseded
 **Date:** 2026-04-29
+
+> **Superseded (2026-12-26):** This ADR is kept as a historical record.
+> It prescribes a GLPK.js Layer 2 solver and a MaxRects-only Layer 1 packer.
+> The current design defines separate planners (filling, dividing, routing) over shared surfaces, obstructions, grids, placements, and the BOM, and constraint solver work is deferred (`theme:solver`).
+> See [domain-model.md](../../domain-model.md), [user-journeys.md](../../user-journeys.md), and `docs/core-architecture.md`.
 
 ## Context
 
