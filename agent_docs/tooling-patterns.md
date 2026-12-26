@@ -38,3 +38,5 @@ If all end-to-end tests fail at the same time, look for an old process on the po
 - Do not send personal data, keys, or code from this repository.
 - A mockup is a sketch. The [user journeys](../docs/user-journeys.md) and the [domain model](../docs/domain-model.md) are the source of truth. If a mockup shows that they are wrong, change them first.
 - Do not copy generated HTML or CSS into `apps/web`.
+- The connection uses the `/mcp/v2` endpoint. It works with projects in the `DESIGN_V2` format. The project ID for the current mockups is on bead `sm-l9t3`.
+- Send a design request with `conversation_send_message` and `waitForCompletion: false`, then read `conversation_list_messages`. A request can take minutes. Do not send it again after a timeout.
