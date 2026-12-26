@@ -124,6 +124,19 @@ The switch changes only the display. The app stores each length in one exact int
 - For each rule, the nearest scope wins: area, then surface, then group, then project.
 - The user can see the BOM and the comparison for a surface, a group, or the project.
 - Each change adds an event to the history. The user can undo, or go to the state after any event.
+
+### Event history and persistence
+
+Approved decisions for `sm-nagj.4`:
+
+- Save the current plan snapshot and the event list together. Loading reads the snapshot directly, so an old event schema never breaks a saved plan.
+- Undo and redo are linear. A new change drops the undone tail.
+- Cap saved history at 200 events.
+- Keep unique event IDs and a `parentId` field on each event so the schema is ready for future tree history without building branching UI now.
+- Each event carries a compact `{ before, after }` snapshot-delta on affected slices so undo, redo, and jump-to-event work after reload without replaying from event 0.
+- Use local storage or IndexedDB for MVP persistence instead of browser history.
+- Share links carry the current plan only, without event history.
+- Future Milestone 4 work will research IndexedDB and user-keyed server-side storage for sync and saved versions.
 - The allowed systems are a constraint. A surface does not have a system property.
 - A placement position is relative to the surface, not to the area or the grid.
 - The app saves placements. It does not calculate them again when it opens a plan.
