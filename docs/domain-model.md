@@ -60,23 +60,51 @@ A part has one of these kinds. The kind sets how the app plans it.
 
 ## What a plan contains
 
-| Term             | Meaning                                                                 |
-| ---------------- | ----------------------------------------------------------------------- |
-| Layout           | All grids, parts, and connections on one surface                        |
-| GridInstallation | A grid with a position and extent on a surface. It is optional          |
-| Placement        | One part at one position and rotation. The user can lock it             |
-| Connection       | A joint between the ports of two placements                             |
-| Constraint       | A hard or soft rule for a project, a surface, or an area                |
-| Parts list       | The items to buy, print, or cut. The app calculates it from the layouts |
+| Term             | Meaning                                                                                                          |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Layout           | All grids, parts, and connections on one surface                                                                 |
+| GridInstallation | A grid with a position and extent on a surface. It is optional                                                   |
+| Placement        | One part at one position and rotation, with an optional label from the user                                      |
+| Connection       | A joint between the ports of two placements                                                                      |
+| Constraint       | A hard or soft rule for a project, a surface, or an area                                                         |
+| Gap              | Free space in a layout, with a reason: see below                                                                 |
+| BOM              | The items to buy, print, or cut. The app calculates it from the layouts. A price is known, estimated, or unknown |
+
+### Constraints on a placement or a group
+
+"Locked" is not one state. These constraints are independent, and the UI must show which one applies:
+
+| Constraint     | Meaning                                                      |
+| -------------- | ------------------------------------------------------------ |
+| Fixed position | The part stays at this place                                 |
+| Fixed size     | Automatic fill cannot replace the part with a different size |
+| Fixed surface  | The part stays in this drawer, but can move in it            |
+| Keep together  | A group of parts stays next to each other                    |
+
+The user can also add a container with their own dimensions, without a catalog part.
+
+### Reasons for a gap
+
+| Reason    | Meaning                                                                       |
+| --------- | ----------------------------------------------------------------------------- |
+| Clearance | Space that a part or the drawer needs, for example a tolerance                |
+| Reserved  | An obstruction from the user                                                  |
+| Off grid  | The surface is not a multiple of the grid pitch, so a strip stays at the edge |
+| Too small | No part of the allowed systems fits here                                      |
+| Free      | A part can go here                                                            |
 
 ## Rules
+
+- A change returns the new plan and its effect on each surface and each constraint.
+- The user can add, resize, or remove a surface at any time.
+- The number of systems is not limited. It includes systems that the user buys ready-made, for example dividers.
 
 - For each rule, the nearest scope wins: area, then surface, then project.
 - The allowed systems are a constraint. A surface does not have a system property.
 - A placement position is relative to the surface, not to the area or the grid.
 - The app saves placements. It does not calculate them again when it opens a plan.
-- The parts list is always calculated and never saved.
-- Filling, dividing, and routing are separate planners. They share surfaces, obstructions, grids, placements, and the parts list.
+- The BOM is always calculated and never saved.
+- Filling, dividing, and routing are separate planners. They share surfaces, obstructions, grids, placements, and the BOM.
 
 ## Code structure
 
@@ -99,5 +127,5 @@ Expect to rewrite most of the current code. The new code must follow these rules
 | `SpaceTemplate`                         | SurfaceShape                              |
 | Obstacle, dead zone                     | Obstruction                               |
 | Bin, `BinSpec`, `PlacedBin`             | Part and Placement. A bin is a container. |
-| BOM                                     | Parts list                                |
+| Shopping list, parts list               | BOM                                       |
 | `count`, `constraintsBySpace`, `system` | Removed                                   |

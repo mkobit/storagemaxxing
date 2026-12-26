@@ -32,18 +32,22 @@ Its license is AGPL-3.0, so use its ideas but do not copy its code.
 The [domain model](domain-model.md) defines the terms for code, beads, and design documents.
 The user sees simpler words:
 
-| Domain term                              | Word that the user sees                |
-| ---------------------------------------- | -------------------------------------- |
-| Surface                                  | Drawer, counter, or desk               |
-| Hard constraint                          | Lock (position), keep at least (count) |
-| Soft constraint                          | Prefer                                 |
-| Obstruction                              | Reserve                                |
-| Parts list                               | Shopping list                          |
-| Hard constraints that cannot all be true | Does not fit, with the reason          |
+| Domain term                              | Word that the user sees                              |
+| ---------------------------------------- | ---------------------------------------------------- |
+| Surface                                  | Drawer, counter, or desk                             |
+| Hard constraint                          | Fixed position, fixed size, or keep at least (count) |
+| Soft constraint                          | Prefer                                               |
+| Obstruction                              | Reserve                                              |
+| BOM                                      | BOM                                                  |
+| Hard constraints that cannot all be true | Does not fit, with the reason                        |
 
 Do not show "surface", "constraint", "hard", or "soft" to the user.
 
 The drawing is the main tool. Forms support it.
+
+The app is one workspace, not a sequence of steps.
+All drawers of a project, the rules for the project, and the rules for each drawer are visible together.
+The UI design is open and continues in epic sm-l9t3.
 
 ## Journeys
 
@@ -56,7 +60,7 @@ This is the core journey.
 3. The user selects a system and sees a full suggested layout.
 4. The user swaps, moves, adds, or locks boxes, and reserves regions. The app refills the space around the locked boxes.
 5. If something does not fit, the app shows where and why.
-6. The user gets the shopping list. Each part has its dimensions and, where possible, a link to a store or to a tool that makes the printable file.
+6. The user gets the BOM. Each part has its dimensions and, where possible, a link to a store or to a tool that makes the printable file.
 
 ### 2. Plan a chest as one project
 
@@ -64,7 +68,7 @@ This is the core journey.
 2. The user sets constraints for all drawers, for example one preferred system.
 3. Each drawer gets its own layout. The user can copy a layout from one drawer to another.
 4. A size correction updates all linked drawers.
-5. The shopping list shows the total for the project, and the list for each drawer.
+5. The BOM shows the total for the project, and the list for each drawer.
 
 ### 3. Measure on the phone and design on the desktop
 
@@ -73,7 +77,7 @@ This is the core journey.
 3. The user sends a link to the desktop.
 4. The desktop asks whether to add a new project or to update an existing one. It does not replace other projects.
 5. The user does the detailed design with drag and drop on the desktop.
-6. The user opens the shopping list on the phone in the store or at the printer.
+6. The user opens the BOM on the phone in the store or at the printer.
 
 Target devices are modern iPhones, modern Pixel phones, and desktop browsers.
 On the phone, the user can make small changes, for example swap or lock a box.
@@ -95,7 +99,7 @@ It has the same priority as the chest.
 2. The user puts an openGrid grid on the underside.
 3. The user places devices with holders.
 4. The user draws cable routes between the devices, and the app selects the channels.
-5. The user gets the shopping list, which includes the grid tiles, channels, and holders.
+5. The user gets the BOM, which includes the grid tiles, channels, and holders.
 
 The owner wants Underware 2.0. Its source uses a 25 mm grid by default and has no openGrid snap.
 "Underware for openGrid" is a different set of parts for the 28 mm grid.
