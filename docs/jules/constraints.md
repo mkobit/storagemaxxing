@@ -2,6 +2,9 @@
 
 This "bead" defines the physical and mathematical constraints for the Storagemaxxing packing engine.
 
+> **Status (2026-12-26):** Section 1 (grid standards: 42 mm Gridfinity, 28 mm openGrid, 84 mm common multiple) remains valid and is cited by `packages/catalog/src/opengrid.ts` and `docs/research/catalog-evidence.md`.
+> Sections 2 and 3 are **superseded** by the flat-surface focus and deferred solver work (`theme:solver`). See [domain-model.md](../domain-model.md), [user-journeys.md](../user-journeys.md), and `docs/core-architecture.md`.
+
 ## 1. Grid Standards
 
 ### 1.1 Gridfinity
