@@ -1,0 +1,264 @@
+# Core architecture
+
+## Status
+
+This document defines the core package architecture for `sm-nagj.2`.
+It turns [domain-model.md](./domain-model.md), [user-journeys.md](./user-journeys.md), the event history decisions (`sm-nagj.4`), the catalog research (`sm-34xl.1`), and the model spike findings (`sm-nagj.6`) into one build plan.
+Do not start `sm-td24` implementation beads or retire documents from `sm-nagj.5` until the owner approves this design.
+
+## Approved decisions (`sm-nagj.4`)
+
+| Topic                   | Decision                                                                                           | Reason                                                                                               |
+| ----------------------- | -------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| Saved state             | Save the current plan snapshot and the event list together                                         | Loading reads the snapshot directly, so an old event schema never breaks a saved plan                |
+| Undo model              | Linear undo and redo. A new change drops the undone tail                                           | Simple to reason about and matches user expectations for MVP                                         |
+| History limit           | Cap saved history at 200 events                                                                    | Bounds storage size while keeping rich session history                                               |
+| Undo payload            | Each `Event` carries a compact `{ before, after }` snapshot-delta on affected slices               | `undo`, `redo`, and `jumpToEvent` work deterministically after reload without replaying from event 0 |
+| Future tree history     | Keep unique event IDs and a `parentId` field on each event                                         | Leaves the schema ready for tree history later without building branching UI now                     |
+| Local persistence (MVP) | Use IndexedDB or local storage instead of browser history                                          | Avoids coupling plan undo to browser navigation                                                      |
+| Share links             | Carry the current plan only (no event history)                                                     | Keeps share URLs short enough for phones and messaging apps                                          |
+| Future sync             | Add a follow-up research bead for IndexedDB and user-keyed server-side sync/storage in Milestone 4 | Supports phone-to-desktop sync and saved versions after MVP                                          |
+
+## Package architecture and layered DAG (`sm-nagj.2`)
+
+The core uses eight packages arranged in six layers.
+Each package can import only from packages in lower layers.
+Packages in the same layer do not import from each other and can be built in parallel.
+Update `DAG_ORDER` in `eslint.config.ts` to enforce this exact order.
+
+```mermaid
+flowchart TD
+  L1["Layer 1: packages/geometry"]
+  L2["Layer 2: packages/domain"]
+  L3a["Layer 3: packages/catalog"]
+  L3b["Layer 3: packages/project-file"]
+  L4a["Layer 4: packages/fill"]
+  L4b["Layer 4: packages/bom"]
+  L5["Layer 5: packages/commands"]
+  L6["Layer 6: packages/store"]
+
+  L2 --> L1
+  L3a --> L2
+  L3a --> L1
+  L3b --> L2
+  L3b --> L1
+  L4a --> L3a
+  L4a --> L2
+  L4a --> L1
+  L4b --> L3a
+  L4b --> L2
+  L4b --> L1
+  L5 --> L4a
+  L5 --> L3a
+  L5 --> L2
+  L5 --> L1
+  L6 --> L5
+  L6 --> L4b
+  L6 --> L4a
+  L6 --> L3b
+  L6 --> L2
+```
+
+### Layer 1: `packages/geometry`
+
+- **Purpose:** Exact 2D spatial math with zero domain knowledge.
+- **Key types and operations:**
+  - Branded integer `Micrometres` length type (`1 µm`, safe JavaScript `number`, no `BigInt`). Internal math never uses floating-point numbers.
+  - Accepted input rounding (`sm-nagj.6` finding 1): integer micrometres are exact for `mm`, `>= 1/8 in`, `0.02 in`, and the 3:2 openGrid/Gridfinity ratio (`84,000 µm`). Sub-eighth inch inputs accept rounding bounds of `±0.5 µm` for `1/16 in` (`1,587.5 µm`) and `±0.25 µm` for `1/32 in` (`793.75 µm`). A 2 m × 1 m desk (`2 × 10¹² µm²`) stays well inside `Number.MAX_SAFE_INTEGER`.
+  - Display formatters and parsers convert between `Micrometres` and millimeters or fractional inches.
+  - `Outline` discriminated union. It starts with `Rect` and stays ready for polygon outlines later (L-shaped desks, notches, beveled corners).
+  - Exact interval, overlap, subtraction, and 100% space partitioning functions with deterministic strip ownership.
+- **Limits:** No React, no browser APIs, no storage-system or catalog concepts.
+
+### Layer 2: `packages/domain`
+
+- **Purpose:** Immutable data model, invariants, and pure scope/rule resolution for the terms in [domain-model.md](./domain-model.md).
+- **Key types and rules:**
+  - Planning hierarchy: `Project`, `Group`, `Surface`, `SurfaceShape`, `Area`, `Obstruction`.
+  - `Scope` discriminated union (`project` | `group` | `surface` | `area`) with nearest-scope resolution: `area > surface > group > project`.
+  - `Constraint`: hard or soft rule bound to a `Scope`. Covers allowed systems, keep-at-least counts, and placement rules.
+  - Layout entities: `Layout`, `GridInstallation`, `Placement`, `Connection`, `CableRoute`.
+  - `GridInstallation`: stores `gridId`, position, and extent on the surface (required by [domain-model.md](./domain-model.md)), plus an optional tile `partId` and a typed print-bed split strategy (`none` | `uniformGrid` with max tile cells | `custom`).
+  - `Placement`: discriminated union to make invalid states unrepresentable:
+    - `kind: "catalog"` with `partId` and optional `params: Readonly<Record<string, Micrometres | number | string>>` for parametric parts (validated against the part schema in `packages/catalog`).
+    - `kind: "custom"` with explicit `width`, `depth`, and `height` in `Micrometres` for user-defined containers without a catalog part.
+    - Shared fields: position relative to the surface, rotation, optional user label, and optional `partColor`.
+  - Two independent colors: `sizeColor` (derived for drawing only) and `partColor` (set by the user, included in the BOM).
+  - Four independent placement constraints: `fixedPosition`, `fixedSize`, `fixedSurface`, and `keepTogether`.
+  - `keepTogether` MVP semantics: `mode: "adjacent"` for a group of two or more placements in the same area/surface (must share an edge). If satisfying adjacency conflicts with a `fixedPosition` placement or an `Obstruction`, `fill` keeps the fixed placement and obstruction intact and reports a constraint conflict effect.
+  - `Divider`: linear wall segment geometry (`start`, `end`, `thickness`, `height`) for partitioning areas.
+  - `Holder`: plug clearance zone stored separately from the physical body rectangle.
+  - `Connection` (two-port edge) and `CableRoute` (multi-hop path with bend radius, cable bundle diameter capacity, and typed hops: `device` | `channel` | `openSpan`).
+  - `Gap`: reasons (`reserved`, `clearance`, `off-grid`, `too-small`, `free`) with strict precedence order:
+    `reserved > clearance > off-grid > too-small > free`.
+    Horizontal strips (`top`, `bottom`) own corner intersections so vertical strips (`left`, `right`) span only the interior height and zero area is ever double-counted.
+  - `Event`: unique `id`, optional `parentId`, command name and timestamp, compact `{ before, after }` snapshot-delta of affected state slices, per-surface effects, and per-constraint effects.
+- **Limits:** Pure types, validation, and small invariant helpers. No packing algorithms, no catalog data, no persistence, no React, no browser APIs.
+
+### Layer 3: `packages/catalog` and `packages/project-file` (parallel)
+
+#### `packages/catalog`
+
+- **Purpose:** Definitions, validation, declarative hardware rules, and license-safe built-in data for storage systems, grids, and parts.
+- **Key types and rules:**
+  - `System`, `Grid`, and `Part` discriminated union with four kinds: `Container`, `Divider`, `Channel`, and `Holder`.
+  - Explicit `attribution` field on `System` and `Part` (`{ author, sourceUrl, license }`) so CC BY 4.0 attribution (`sm-34xl.1`) is testable.
+  - Parametric part specs with typed parameter schemas, default values, and min/max bounds. Provides the validation helper for `Placement.params` from `packages/domain` (returning explicit errors on out-of-bounds values and applying defaults when omitted).
+  - Explicit `clearancePerSide` field on parts and grids so every system uses one tolerance convention.
+  - Declarative adjacency-hardware rules on `System` and `Part` (for example, `seamConnector` with `k - 1` per seam of `k` cells, `perimeterMount`, `wallIntersection` for T/X/L connectors) so `packages/bom` stays generic and contains no hardcoded system formulas.
+  - Default store/generator links that users can override per BOM line.
+  - License-safe built-in catalogs (`sm-34xl.1`). Do not copy code, SCAD, STL, meshes, or assets from:
+    - `AndyLevesque/QuackWorks` / Underware 2.0 (`CC BY-NC-SA 4.0`, inconsistent snap header)
+    - `pleite/Monokini` (`AGPL-3.0` and `CC BY-NC-SA 4.0`)
+    - Underware for openGrid by David D (`CC BY-NC-SA 4.0`)
+    - `Neutral20/underware-layout-tool` (no license)
+    - `andymai/gridfinity-layout-tool` (`AGPL-3.0`)
+  - openGrid core dimensions (`CC BY 4.0`, attribution required) and factual dimensions, pitches, part names, and mounting options are allowed with attribution links.
+  - **Open decision (`sm-34xl.1`):** Owner must choose the default channel mounting method on openGrid tiles before filling out the Underware/openGrid catalog: (A) direct one-piece clip-on, (B) Underware 2.0 (`Grid_Size=28`) with Threaded Snap Connector, or (C) Underware 2.0 (`Grid_Size=28`) with Flat/Wood Screw/Magnet.
+- **Limits:** No layout planning, no BOM totals, no React, no browser APIs.
+
+#### `packages/project-file`
+
+- **Purpose:** Versioned serialization, share-link encoding, and safe project import/merge.
+- **Key types and rules:**
+  - Versioned save schema storing `{ schemaVersion, plan, events, cursor }`, where `events` is capped at 200 items.
+  - Migration functions between saved format versions. Loading reads `plan` directly and never replays `events` to reconstruct state.
+  - Compact share-link encoder/decoder carrying the current `plan` only (no event history).
+  - Safe import/merge helpers that return explicit options (create new project or update a targeted existing project) and never erase other saved projects.
+- **Limits:** Pure functions only. No IndexedDB, no `window.location`, no React.
+
+### Layer 4: `packages/fill` and `packages/bom` (parallel)
+
+#### `packages/fill`
+
+- **Purpose:** Automatic container fill around locked placements, 100% surface gap classification, and layout-level system comparison.
+- **Key types and rules:**
+  - Respects all four independent placement constraints (`fixedPosition`, `fixedSize`, `fixedSurface`, `keepTogether`).
+  - Treats `Holder` plug clearance zones as collision and `clearance` gap regions, not as physical part area.
+  - Partitions every surface into parts and gaps with `0 µm²` unexplained area using the explicit precedence order (`reserved > clearance > off-grid > too-small > free`) and horizontal-owns-corner strip partitioning.
+  - Recomputes `too-small` vs `free` from the active allowed-system constraints whenever constraints or parts change.
+  - Provides pure system-comparison helper returning per-system metrics at `surface`, `group`, or `project` scope: `{ systemId, usedArea, clearanceArea, reservedArea, offGridArea, tooSmallArea, freeArea, partCount, capabilities, conflicts }`.
+- **Limits:** Container fill only. Dividing (`Divider` planners) and cable routing (`Channel` / `CableRoute` planners) will live in separate planner packages later. They will share surfaces, obstructions, grids, placements, and the BOM. No React, no browser APIs, no solver (`theme:solver`).
+
+#### `packages/bom`
+
+- **Purpose:** Deterministic BOM calculation and cost comparison rollup from layouts and catalog data.
+- **Key types and rules:**
+  - Always calculated on demand and never saved in the project file.
+  - Aggregates at `surface`, `group`, or `project` scope.
+  - Preserves `partColor` on BOM rows and ignores drawing-only `sizeColor`.
+  - Applies user link overrides over catalog default links.
+  - Evaluates declarative adjacency-hardware rules from `packages/catalog` over grid installations, seams, perimeters, and divider intersections (no hardcoded system formulas).
+  - Tracks price status explicitly: `known`, `estimated`, or `unknown`.
+  - Supports structured export data (for example CSV rows for print, buy, and cut lists).
+  - Provides pure cost-summary helper (`{ scope, knownTotal, estimatedTotal, unknownLineCount }`) to pair with `packages/fill` comparison metrics.
+- **Limits:** Read-only calculation. No persistence, no React, no browser APIs.
+
+### Layer 5: `packages/commands`
+
+- **Purpose:** Pure command boundary for all plan changes and history navigation.
+- **Key types and rules:**
+  - Every state change is a plain immutable function that takes `(state, command)` and returns `{ plan, event, effects }`.
+  - `effects` reports the impact on every affected surface and every affected constraint.
+  - Implements `undo`, `redo`, and `jumpToEvent` using each event's `{ before, after }` snapshot-delta over the linear history (capped at 200 events; a new command drops any undone tail).
+  - Does not import `packages/bom` because BOM is read-only and never saved.
+  - Single entry point shared by the web UI and, later, WebMCP tools (`sm-mol-0nyf`).
+- **Limits:** No React, no browser APIs, no direct storage I/O.
+
+### Layer 6: `packages/store`
+
+- **Purpose:** Persistence and client state adapter wrapping `packages/commands`, `packages/project-file`, `packages/fill`, and `packages/bom`.
+- **Key types and rules:**
+  - Reads and writes versioned snapshots + event history to IndexedDB (or local storage fallback) for MVP.
+  - Never erases existing projects during import or schema migration.
+  - Exposes calculated BOM, gap-classification, and system-comparison views through explicit dependencies on `packages/bom` and `packages/fill`.
+- **Limits:** Only this layer (and `apps/web`) touches browser persistence APIs. No React components, no packing math.
+
+## Resolution of spike findings (`sm-nagj.6`)
+
+| #   | Spike finding                                                                                  | Package                                                 | Type or rule that solves it                                                                                                        |
+| --- | ---------------------------------------------------------------------------------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Sub-eighth inch fractions break integer `µm` (`1/16 in = 1,587.5 µm`, `1/32 in = 793.75 µm`)   | `packages/geometry`                                     | Accepted rounding bounds on integer `Micrometres` (`±0.5 µm` at `1/16 in`, `±0.25 µm` at `1/32 in`); safe JS `number`, no `BigInt` |
+| 2   | Adjacency-derived BOM items have no schema slot                                                | `packages/catalog`, `packages/bom`                      | Declarative adjacency-hardware rules in `catalog`; generic evaluation pass in `bom`                                                |
+| 3   | `Connection` cannot model multi-hop cable routes, bend radius, or bundle capacity              | `packages/domain`                                       | `CableRoute` with typed hops (`device` \| `channel` \| `openSpan`), bend radius, and bundle diameter                               |
+| 4   | Parametric parts lack placement overrides                                                      | `packages/domain`, `packages/catalog`                   | Opaque `params` on `Placement` (`kind: "catalog"`) validated against typed schema/bounds/defaults in `catalog`                     |
+| 5   | `GridInstallation` references pitch only                                                       | `packages/domain`, `packages/bom`                       | Keeps `gridId`, position, and extent; adds optional tile `partId` and typed print-bed split strategy                               |
+| 6   | Non-rectangular outlines break `Rect` assumptions                                              | `packages/geometry`, `packages/domain`                  | `Outline` discriminated union (`Rect` now, polygon ready) for `SurfaceShape`, `Area`, `Obstruction`, and `Gap`                     |
+| 7   | No gap precedence; corner off-grid strips double-count                                         | `packages/geometry`, `packages/domain`, `packages/fill` | Precedence `reserved > clearance > off-grid > too-small > free` with horizontal strips owning corners                              |
+| 8   | `too-small` vs `free` depends on active allowed-system constraints                             | `packages/fill`                                         | Recompute gap classification whenever allowed-system constraints or available parts change                                         |
+| 9   | `keepTogether` semantics are underspecified                                                    | `packages/domain`, `packages/fill`                      | MVP `mode: "adjacent"` (shared edge, 2+ placements); fixed placements and obstructions win on conflict                             |
+| 10  | `Divider` is a linear wall segment, not a box                                                  | `packages/domain`, `packages/catalog`                   | `Divider` kind with segment geometry (`start`, `end`, `thickness`, `height`)                                                       |
+| 11  | `Holder` plug clearance extends outside part body                                              | `packages/domain`, `packages/fill`                      | Separate `plugClearance` zone checked for collision and counted as `clearance` gap area, not part area                             |
+| 12  | Catalog tolerance convention is inconsistent (`gridfinity.ts` total vs `akromils.ts` per side) | `packages/catalog`                                      | Standardize on explicit `clearancePerSide` across every catalog part and grid definition                                           |
+
+## Engineering rules
+
+- Write strictly functional, immutable code in all packages. Do not mutate inputs or shared state.
+- Do not import React or browser APIs in pure packages (Layers 1–5).
+- Keep modules small, cohesive, and single-purpose. Split a package when it has more than one purpose.
+- Use minimal external libraries (for example Remeda in new packages). Do not add a UI component library.
+- Maintain `packages/<name>/src/AGENTS.md` with its purpose, limits, `## Import Rules`, and `ts-exports` manifest. Update `DAG_ORDER` in `eslint.config.ts` when adding or renaming packages. Run `bun run test` because `packages/store/test/package-manifest.test.ts` checks all three.
+- Follow strict TypeScript and ESLint rules: no `any`, no type assertions, no barrel files, and add new directories to `tsconfig.json` `include`.
+- Write a failing test before production code for domain behavior.
+- **Cutover strategy for existing packages:** `packages/geometry`, `packages/catalog`, and `packages/store` already exist. Stage new modules alongside legacy exports so existing callers stay green during `sm-td24` work. At cutover, delete legacy modules, `packages/assembly`, `packages/packer` (including OR-Tools WASM), and replaced store/UI code in one dedicated cutover PR.
+- Keep these five existing e2e tests in `apps/web/e2e/` until the new journeys have replacement tests:
+  - `workshop-drawer-planning.spec.ts`
+  - `multi-space-bom.spec.ts`
+  - `akromils-bin-selection.spec.ts`
+  - `constraint-edit-refresh.spec.ts`
+  - `multi-space-round-trip.spec.ts`
+- Do not start solver work (`theme:solver`) or 3D work (`theme:3d`) until a human asks for it.
+- Keep all code, assets, and catalogs free of AGPL, CC BY-NC-SA, and unlicensed sources. The app deploys to the Cloudflare free tier and can show advertisements later.
+- `main` is protected. Commit on topic branches and open pull requests against `main`.
+
+## Proposed implementation plan for `sm-td24`
+
+Do not file these beads until the owner approves `sm-nagj.2`.
+Each package gets one implementation bead and one pull request.
+
+| Order | Bead scope                                                                                                        | Layer        | Depends on                                                                                       | Acceptance command               | Key test invariants                                                                                                                                                                                                                                           |
+| ----- | ----------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------ | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `packages/geometry` (new units, `Outline`, partitioning)                                                          | 1            | none                                                                                             | `bun test packages/geometry`     | Exact `mm` / `>= 1/8 in` / `84,000 µm` ratio; `±0.5 µm` bound at `1/16 in`, `±0.25 µm` at `1/32 in`; horizontal-owns-corner partitioning sums to `100%` with `0 µm²` overlap                                                                                  |
+| 2     | `packages/domain` (model, `Constraint`, `Scope`, routes, dividers, holders, gaps, events)                         | 2            | `packages/geometry`                                                                              | `bun test packages/domain`       | Nearest-scope precedence `area > surface > group > project`; `Placement` discriminated union (`catalog` vs `custom`); `GridInstallation` retains `gridId`/position/extent; gap precedence order and `Event` `{ before, after }` delta types                   |
+| 3a    | `packages/catalog` (new schemas, `clearancePerSide`, declarative adjacency rules, attribution, license-safe data) | 3 (parallel) | `packages/geometry`, `packages/domain`                                                           | `bun test packages/catalog`      | Every part/grid defines `clearancePerSide` and `attribution`; `Placement.params` rejects out-of-bounds values and applies defaults; zero copied AGPL/CC BY-NC-SA/unlicensed assets                                                                            |
+| 3b    | `packages/project-file` (versioned snapshot + event list, share links, safe import)                               | 3 (parallel) | `packages/geometry`, `packages/domain`                                                           | `bun test packages/project-file` | Loading reads `plan` without replaying `events`; history capped at 200 events; share-link payload omits `events`; import never erases existing projects                                                                                                       |
+| 4a    | `packages/fill` (auto-fill with 4 constraints, 100% gap classification, system comparison)                        | 4 (parallel) | `packages/geometry`, `packages/domain`, `packages/catalog`                                       | `bun test packages/fill`         | `0 µm²` unexplained area; all 4 constraints respected; `keepTogether` conflict leaves `fixedPosition`/obstructions intact and reports conflict; `too-small` vs `free` updates on allowed-system change; `Holder` plug clearance is `clearance`, not body area |
+| 4b    | `packages/bom` (scoped BOM, colors, link overrides, declarative adjacency hardware, price status, cost summary)   | 4 (parallel) | `packages/geometry`, `packages/domain`, `packages/catalog`                                       | `bun test packages/bom`          | Aggregated at surface/group/project scope; includes `partColor` and omits `sizeColor`; user link overrides catalog link; evaluates declarative seam/perimeter/intersection rules; tracks `known`/`estimated`/`unknown` prices                                 |
+| 5     | `packages/commands` (pure command functions, effects, linear undo/redo, jump-to-event)                            | 5            | `packages/geometry`, `packages/domain`, `packages/catalog`, `packages/fill`                      | `bun test packages/commands`     | Each command returns `{ plan, event, effects }` with per-surface and per-constraint impact; `undo`/`redo`/`jumpToEvent` restore exact state from `{ before, after }` deltas; new change drops undone tail; 200-event cap holds                                |
+| 6     | `packages/store` (IndexedDB adapter wrapping `commands`, `project-file`, `fill`, and `bom`)                       | 6            | `packages/domain`, `packages/project-file`, `packages/fill`, `packages/bom`, `packages/commands` | `bun test packages/store`        | Round-trip persistence of snapshot + events; reload undo/redo works without replay; safe non-destructive import; BOM/gap/comparison selectors match pure outputs; `package-manifest.test.ts` passes                                                           |
+
+Before opening each pull request, run `mise run check` (and ensure `bunx knip` and `bun run check:ignore-parity` stay green).
+Add a separate Milestone 4 research bead for IndexedDB plus user-keyed server-side sync/storage.
+UI work stays open in `sm-l9t3` and connects to `packages/commands` and `packages/store` during cutover.
+
+## Summary of `sm-nagj.5` read-only audit
+
+No files or beads have been changed for `sm-nagj.5`.
+All changes below wait for owner approval of `sm-nagj.2`.
+
+### Documents
+
+| Document                                               | Proposal  | Reason                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------ | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `docs/2026-04-13-PRD.md`                               | supersede | Uses replaced terms (`SpaceTemplate`, `SpaceInstance`, `BinSpec`, `Obstacle`, `Unit`, `Assembly`, `count`), out-of-scope features, and GLPK.js. Update citations in `docs/research/catalog-evidence.md` and `packages/catalog/src/opengrid.ts` before archiving |
+| `docs/2026-04-13-ux-flows-v1.md`                       | supersede | Describes a 5-screen hierarchy, count steppers, dark-theme-only desktop-first UI, `localStorage`, and Schaller-only Phase 0. Replaced by [user-journeys.md](./user-journeys.md) and `sm-l9t3`                                                                   |
+| `docs/jules/README.md`                                 | change    | Keep index for historical links; mark [domain-model.md](./domain-model.md) and [user-journeys.md](./user-journeys.md) as source of truth and note `constraints.md` §§2–3 are superseded                                                                         |
+| `docs/jules/constraints.md`                            | change    | Keep §1 grid standards (42 mm, 28 mm, 84 mm); mark §2 (front-access shelf) and §3 (GLPK.js) superseded                                                                                                                                                          |
+| `docs/jules/decisions/README.md`                       | keep      | Accurately marks `001-two-layer-packing-engine.md` as historical                                                                                                                                                                                                |
+| `docs/jules/decisions/001-two-layer-packing-engine.md` | supersede | Prescribes GLPK.js Layer 2 and MaxRects-only Layer 1; keep file marked superseded                                                                                                                                                                               |
+| `docs/jules/follow-ups/README.md`                      | keep      | Accurately marks the memo as historical                                                                                                                                                                                                                         |
+| `docs/jules/follow-ups/001-or-tools-migration.md`      | keep      | Historical evaluation record for the implemented OR-Tools WASM build                                                                                                                                                                                            |
+
+### Beads
+
+| Bead         | Proposal  | Reason                                                                                                                           |
+| ------------ | --------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `sm-tdy4.2`  | supersede | Covered by `sm-nagj.2` and [domain-model.md](./domain-model.md); depends on `sm-2847`                                            |
+| `sm-tdy4.3`  | change    | Matches deferred solver rule (`theme:solver`); update terms and remove blocker edge to `sm-2847`                                 |
+| `sm-tdy4.4`  | change    | Core obstruction behavior still needed; update wording to `Surface`/`Obstruction`/`Part`/`Placement` and `Gap` reason `Reserved` |
+| `sm-tdy4.5`  | change    | Needed for Journeys 1 and 5; replace "dead zone" / "Clear obstacles" with "reserve" (UI) and `Obstruction` (code)                |
+| `sm-tdy4.10` | supersede | Targets old UI header, empty state, and option cards; replaced by `sm-nagj.2` / `sm-l9t3`                                        |
+| `sm-tdy4.11` | change    | Needed for Journeys 1 and 5; update to `Placement`, `Part`, `Obstruction`, and the four independent constraints                  |
+| `sm-2847`    | supersede | Reviews the old flow; replaced by `sm-l9t3` / `sm-nagj.2`                                                                        |
+| `sm-xfg1`    | supersede | Deferred epic (5/5 children done) for old UI tokens; ask owner before closing                                                    |
+| `sm-54wg`    | keep      | Deferred epic (11/17 children done) as backlog record for `theme:solver`; note outdated `SpaceTemplate` framing                  |
