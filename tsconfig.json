@@ -16,6 +16,7 @@
     "paths": {
       "@storagemaxxing/assembly/*": ["packages/assembly/src/*.ts"],
       "@storagemaxxing/catalog/*": ["packages/catalog/src/*.ts"],
+      "@storagemaxxing/domain/*": ["packages/domain/src/*.ts"],
       "@storagemaxxing/geometry/*": ["packages/geometry/src/*.ts"],
       "@storagemaxxing/packer/*": ["packages/packer/src/*.ts"],
       "@storagemaxxing/store/*": ["packages/store/src/*.ts"]
