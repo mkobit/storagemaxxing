@@ -42,6 +42,7 @@ If all end-to-end tests fail at the same time, look for an old process on the po
 - Do not send personal data, keys, or code from this repository.
 - A mockup is a sketch. The [user journeys](../docs/user-journeys.md) and the [domain model](../docs/domain-model.md) are the source of truth. If a mockup shows that they are wrong, change them first.
 - Take the objects, their actions, and the boundaries in each prompt from the [feature map](../docs/feature-map.md). Name the feature sets that the screen shows and the ones that it must not show, because Stitch adds features that do not exist.
+- Attach the [object guide](../docs/stitch/objects.md) to each prompt. The [Stitch files](../docs/stitch/README.md) explain how to update the copy in Stitch.
 - Use example data with sizes and percentages that agree. Stitch copies wrong totals into each later version.
 - Do not copy generated HTML or CSS into `apps/web`.
 - The connection uses the `/mcp/v2` endpoint. It works with projects in the `DESIGN_V2` format. The project ID for the current mockups is on bead `sm-l9t3`.

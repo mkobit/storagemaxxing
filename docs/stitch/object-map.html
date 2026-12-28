@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Object map</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --ink: #1d2733;
+        --muted: #51606f;
+        --cta: #9fe0c0;
+        --object: #6cc4f5;
+        --nest: #b5e1fa;
+        --core: #ffe066;
+        --data: #f9a8c9;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 40px;
+        width: 2120px;
+        background: #f6f7f9;
+        color: var(--ink);
+        font:
+          15px/1.4 Inter,
+          system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0;
+        font-size: 34px;
+      }
+      h2 {
+        margin: 44px 0 6px;
+        font-size: 24px;
+      }
+      p {
+        margin: 0;
+      }
+      .intro {
+        max-width: 90ch;
+        color: var(--muted);
+        font-size: 17px;
+      }
+      .scene {
+        display: grid;
+        grid-template-columns: 1000px 1fr;
+        gap: 40px;
+        margin-top: 18px;
+      }
+      .panel {
+        background: #fff;
+        border: 1px solid #d5dbe1;
+        border-radius: 8px;
+        padding: 16px;
+      }
+      svg .t {
+        font-size: 15px;
+      }
+      .panel h3 {
+        margin: 0 0 8px;
+        font-size: 17px;
+      }
+      .side {
+        display: grid;
+        gap: 20px;
+        align-content: start;
+      }
+      svg {
+        display: block;
+        width: 100%;
+        height: auto;
+      }
+      .parts {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px 24px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .parts li {
+        display: flex;
+        gap: 10px;
+      }
+      .n {
+        flex: none;
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background: var(--ink);
+        color: #fff;
+        text-align: center;
+        font-size: 13px;
+        line-height: 24px;
+      }
+      .totals {
+        display: flex;
+        gap: 24px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .key {
+        display: flex;
+        gap: 12px;
+        margin: 14px 0 18px;
+      }
+      .key p {
+        padding: 6px 12px;
+      }
+      .map {
+        display: grid;
+        grid-template-columns: repeat(12, 1fr);
+        gap: 12px;
+        align-items: start;
+      }
+      .col {
+        display: grid;
+        gap: 6px;
+      }
+      .ctas {
+        display: flex;
+        flex-direction: column;
+        justify-content: end;
+        gap: 6px;
+        height: 372px;
+      }
+      .col p,
+      .key p {
+        border-radius: 3px;
+      }
+      .col > p,
+      .ctas p {
+        padding: 7px 9px;
+        font-size: 14px;
+        line-height: 1.25;
+      }
+      .col header {
+        min-height: 82px;
+        padding: 9px;
+        background: var(--object);
+        border: 3px solid var(--ink);
+        border-radius: 3px;
+      }
+      .col h3 {
+        margin: 0;
+        font-size: 18px;
+        line-height: 1.2;
+      }
+      .col header p {
+        font-size: 13px;
+        line-height: 1.25;
+      }
+      .cta {
+        background: var(--cta);
+      }
+      .object {
+        background: var(--object);
+        font-weight: 700;
+      }
+      .nest {
+        background: var(--nest);
+      }
+      .core {
+        background: var(--core);
+      }
+      .data {
+        background: var(--data);
+      }
+      .drawer {
+        fill: #fff;
+        stroke: #1d2733;
+        stroke-width: 3;
+      }
+      .drawer-side {
+        fill: none;
+        stroke: #1d2733;
+        stroke-width: 3;
+      }
+      .base {
+        fill: #dfe4ea;
+        stroke: #7b8794;
+      }
+      .cell {
+        stroke: #c3cbd3;
+        stroke-width: 1;
+      }
+      .seam {
+        stroke: #1d2733;
+        stroke-width: 2.5;
+      }
+      .bin {
+        stroke: #33414f;
+        stroke-width: 1.2;
+        fill-opacity: 0.88;
+      }
+      .bin.a {
+        fill: #8ec5e8;
+      }
+      .bin.b {
+        fill: #f2c27b;
+      }
+      .free {
+        fill: #eefaf2;
+        stroke: #23804b;
+        stroke-width: 2;
+        stroke-dasharray: 7 5;
+      }
+      .offgrid {
+        fill: #d9d4e8;
+      }
+      .blocked {
+        fill: #5b6672;
+      }
+      .zone {
+        fill: none;
+        stroke: #b4235a;
+        stroke-width: 3;
+        stroke-dasharray: 12 6;
+      }
+      .zone.inner {
+        stroke-width: 2.5;
+        stroke-dasharray: 5 4;
+      }
+      .t {
+        fill: #1d2733;
+        font:
+          14px Inter,
+          system-ui,
+          sans-serif;
+      }
+      .mid {
+        text-anchor: middle;
+      }
+      .big {
+        font-size: 18px;
+        font-weight: 700;
+      }
+      .m {
+        fill: #1d2733;
+        stroke: #fff;
+        stroke-width: 2;
+      }
+      .mt {
+        fill: #fff;
+        font:
+          700 13px Inter,
+          system-ui,
+          sans-serif;
+        text-anchor: middle;
+      }
+      .dim,
+      .lead {
+        stroke: #51606f;
+        stroke-width: 1.5;
+        fill: none;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Object map</h1>
+    <p class="intro">
+      The objects of the drawer planner, for milestones 1 and 2a. This is a
+      reference for each design. It is not a screen of the app.
+    </p>
+    <h2>The objects in one drawer</h2>
+    <div class="scene">
+      <div class="panel">
+        <h3>Top view of "Drawer 1", 24 × 15 3/4 × 6 in</h3>
+        <svg
+          viewBox="0 0 1034 696"
+          role="img"
+          aria-label="Top view of a drawer with zones, a base, bins, and empty space"
+        >
+          <rect class="drawer" x="60.0" y="56.0" width="914.4" height="600.1" />
+          <rect class="base" x="60.0" y="89.1" width="567.0" height="567.0" />
+          <line class="cell" x1="123.0" x2="123.0" y1="656.1" y2="89.1" />
+          <line class="cell" x1="186.0" x2="186.0" y1="656.1" y2="89.1" />
+          <line class="cell" x1="249.0" x2="249.0" y1="656.1" y2="89.1" />
+          <line class="cell" x1="312.0" x2="312.0" y1="656.1" y2="89.1" />
+          <line class="cell" x1="375.0" x2="375.0" y1="656.1" y2="89.1" />
+          <line class="cell" x1="438.0" x2="438.0" y1="656.1" y2="89.1" />
+          <line class="cell" x1="501.0" x2="501.0" y1="656.1" y2="89.1" />
+          <line class="cell" x1="564.0" x2="564.0" y1="656.1" y2="89.1" />
+          <line class="cell" y1="593.1" y2="593.1" x1="60.0" x2="627.0" />
+          <line class="cell" y1="530.1" y2="530.1" x1="60.0" x2="627.0" />
+          <line class="cell" y1="467.1" y2="467.1" x1="60.0" x2="627.0" />
+          <line class="cell" y1="404.1" y2="404.1" x1="60.0" x2="627.0" />
+          <line class="cell" y1="341.1" y2="341.1" x1="60.0" x2="627.0" />
+          <line class="cell" y1="278.1" y2="278.1" x1="60.0" x2="627.0" />
+          <line class="cell" y1="215.1" y2="215.1" x1="60.0" x2="627.0" />
+          <line class="cell" y1="152.1" y2="152.1" x1="60.0" x2="627.0" />
+          <rect class="bin a" x="63.0" y="470.1" width="183.0" height="183.0" />
+          <text class="t mid" x="154.5" y="566.1">3 × 3</text>
+          <rect
+            class="bin a"
+            x="252.0"
+            y="470.1"
+            width="183.0"
+            height="183.0"
+          />
+          <text class="t mid" x="343.5" y="566.1">3 × 3</text>
+          <rect
+            class="bin a"
+            x="441.0"
+            y="470.1"
+            width="183.0"
+            height="183.0"
+          />
+          <text class="t mid" x="532.5" y="566.1">3 × 3</text>
+          <rect class="bin b" x="63.0" y="281.1" width="120.0" height="183.0" />
+          <text class="t mid" x="123.0" y="377.1">2 × 3</text>
+          <rect
+            class="bin b"
+            x="189.0"
+            y="281.1"
+            width="120.0"
+            height="183.0"
+          />
+          <text class="t mid" x="249.0" y="377.1">2 × 3</text>
+          <rect
+            class="bin b"
+            x="315.0"
+            y="281.1"
+            width="120.0"
+            height="183.0"
+          />
+          <text class="t mid" x="375.0" y="377.1">2 × 3</text>
+          <rect
+            class="bin a"
+            x="441.0"
+            y="281.1"
+            width="183.0"
+            height="183.0"
+          />
+          <text class="t mid" x="532.5" y="377.1">3 × 3</text>
+          <rect class="bin a" x="63.0" y="92.1" width="183.0" height="183.0" />
+          <text class="t mid" x="154.5" y="188.1">3 × 3</text>
+          <rect class="bin a" x="252.0" y="92.1" width="183.0" height="183.0" />
+          <text class="t mid" x="343.5" y="188.1">3 × 3</text>
+          <rect class="free" x="442.5" y="93.6" width="180.0" height="180.0" />
+          <text class="t mid" x="532.5" y="188.1">Free</text>
+          <line class="seam" x1="438.0" x2="438.0" y1="656.1" y2="89.1" />
+          <line class="seam" y1="278.1" y2="278.1" x1="60.0" x2="627.0" />
+          <rect class="offgrid" x="60.0" y="56.0" width="567.0" height="33.1" />
+          <rect
+            class="blocked"
+            x="951.9"
+            y="56.0"
+            width="22.5"
+            height="600.1"
+          />
+          <rect class="free" x="631.5" y="60.5" width="315.9" height="591.1" />
+          <rect class="zone" x="627.0" y="56.0" width="324.9" height="600.1" />
+          <rect class="zone" x="60.0" y="56.0" width="567.0" height="600.1" />
+          <rect
+            class="zone inner"
+            x="69.0"
+            y="476.1"
+            width="549.0"
+            height="171.0"
+          />
+          <text class="t mid big" x="789.0" y="350.0">Loose tools</text>
+          <text class="t mid" x="789.0" y="377.0">Leave open</text>
+          <text class="t mid" x="789.0" y="407.0">Free</text>
+          <circle class="m" cx="81.0" cy="72.5" r="12" />
+          <text class="mt" x="81.0" y="77.0">1</text>
+          <circle class="m" cx="651.0" cy="83.0" r="12" />
+          <text class="mt" x="651.0" y="87.5">2</text>
+          <circle class="m" cx="963.2" cy="266.0" r="12" />
+          <text class="mt" x="963.2" y="270.5">3</text>
+          <circle class="m" cx="90.0" cy="620.1" r="12" />
+          <text class="mt" x="90.0" y="624.6">4</text>
+          <circle class="m" cx="438.0" cy="278.1" r="12" />
+          <text class="mt" x="438.0" y="282.6">5</text>
+          <circle class="m" cx="154.5" cy="338.1" r="12" />
+          <text class="mt" x="154.5" y="342.6">6</text>
+          <circle class="m" cx="597.0" cy="119.1" r="12" />
+          <text class="mt" x="597.0" y="123.6">7</text>
+          <circle class="m" cx="510.0" cy="72.6" r="12" />
+          <text class="mt" x="510.0" y="77.1">8</text>
+          <text class="t mid" x="517.2" y="42.0">Back</text>
+          <text class="t mid" x="517.2" y="678.1">Front · 24 in</text>
+        </svg>
+      </div>
+      <div class="side">
+        <div class="panel">
+          <h3>What each number is</h3>
+          <ol class="parts">
+            <li>
+              <b class="n">1</b
+              ><span
+                ><strong>Zone &quot;Small parts&quot;</strong><br />Rule: use
+                Gridfinity. The app adds the base below it.</span
+              >
+            </li>
+            <li>
+              <b class="n">2</b
+              ><span
+                ><strong>Zone &quot;Loose tools&quot;</strong><br />Rule: leave
+                open. Fill adds nothing here.</span
+              >
+            </li>
+            <li>
+              <b class="n">3</b
+              ><span
+                ><strong>Zone &quot;Slide&quot;</strong><br />Rule: nothing goes
+                here. It shows as &quot;Blocked&quot;.</span
+              >
+            </li>
+            <li>
+              <b class="n">4</b
+              ><span
+                ><strong>Zone &quot;Front row&quot;, inside zone 1</strong
+                ><br />Rule: keep at least 3 bins of 3 × 3.</span
+              >
+            </li>
+            <li>
+              <b class="n">5</b
+              ><span
+                ><strong>Base</strong><br />One baseplate of 9 × 9 cells,
+                printed as four tiles. The dark lines are the seams.</span
+              >
+            </li>
+            <li>
+              <b class="n">6</b
+              ><span
+                ><strong>Bin</strong><br />One placed part. The fill color shows
+                its size.</span
+              >
+            </li>
+            <li>
+              <b class="n">7</b
+              ><span
+                ><strong>Empty space: free</strong><br />A bin can go here. In
+                zone 2, only the user adds it.</span
+              >
+            </li>
+            <li>
+              <b class="n">8</b
+              ><span
+                ><strong>Empty space: off grid</strong><br />The strip at the
+                back is less than one 42 mm cell.</span
+              >
+            </li>
+          </ol>
+        </div>
+        <div class="panel">
+          <h3>Totals of the drawer: 100%</h3>
+          <ul class="totals">
+            <li><strong>51.7%</strong> bins</li>
+            <li><strong>0.4%</strong> clearance</li>
+            <li><strong>42.0%</strong> free</li>
+            <li><strong>3.4%</strong> off grid</li>
+            <li><strong>2.5%</strong> blocked</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h3>Side view, not to scale</h3>
+          <svg
+            viewBox="0 0 900 330"
+            role="img"
+            aria-label="Side view: drawer, base, and bins as layers"
+          >
+            <path class="drawer-side" d="M20 40 V270 H700 V40" />
+            <rect class="base" x="22" y="250" width="400" height="18" />
+            <rect class="bin a" x="26" y="160" width="124" height="88" />
+            <rect class="bin a" x="156" y="160" width="124" height="88" />
+            <rect class="bin b" x="286" y="160" width="130" height="88" />
+            <rect class="blocked" x="668" y="41" width="30" height="227" />
+            <text class="t" x="26" y="104">
+              Zone "Small parts" sits on the drawer and has the base.
+            </text>
+            <text class="t" x="26" y="124">
+              Zone "Front row" sits on the base.
+            </text>
+            <path class="lead" d="M88 132 V156" />
+            <text class="t" x="450" y="206">Zone "Loose tools"</text>
+            <text class="t" x="450" y="226">sits on the drawer</text>
+            <text class="t" x="22" y="298">
+              Base. The app calculates its height offset.
+            </text>
+            <text class="t" x="720" y="70">Zone "Slide":</text>
+            <text class="t" x="720" y="90">blocked</text>
+            <path class="dim" d="M720 130 V268 M712 130 H728 M712 268 H728" />
+            <text class="t" x="736" y="196">Height is measured</text>
+            <text class="t" x="736" y="216">from the drawer</text>
+          </svg>
+        </div>
+      </div>
+    </div>
+    <h2>What each object has and does</h2>
+    <p class="intro">
+      Read each column from the blue object. The actions are above it. Below it,
+      the most important item is first. This order is a first proposal.
+    </p>
+    <div class="key">
+      <p class="cta">Action</p>
+      <p class="object">Object</p>
+      <p class="nest">Other object that it has</p>
+      <p class="core">Content</p>
+      <p class="data">Data to sort, filter, or check</p>
+    </div>
+    <div class="map">
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Add a group or a drawer</p>
+          <p class="cta">Open the BOM</p>
+          <p class="cta">Share</p>
+          <p class="cta">Undo, redo</p>
+          <p class="cta">Rename</p>
+          <p class="cta">Change units</p>
+        </div>
+        <header>
+          <h3>Project</h3>
+          <p>Everything you plan together</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="nest">0–many groups</p>
+        <p class="nest">0–many drawers</p>
+        <p class="nest">0–many rules</p>
+        <p class="nest">0–many changes</p>
+        <p class="data">Units: in or mm</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Add a drawer</p>
+          <p class="cta">Compare systems</p>
+          <p class="cta">Open the BOM</p>
+          <p class="cta">Rename</p>
+          <p class="cta">Remove</p>
+        </div>
+        <header>
+          <h3>Group</h3>
+          <p>A chest or a room</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="nest">0–many drawers</p>
+        <p class="data">Number of drawers</p>
+        <p class="nest">0–many rules</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Add a bin</p>
+          <p class="cta">Add a zone</p>
+          <p class="cta">Compare systems</p>
+          <p class="cta">Resize: all or only this one</p>
+          <p class="cta">Copy the layout</p>
+          <p class="cta">Move to a group</p>
+          <p class="cta">Rename</p>
+          <p class="cta">Remove</p>
+        </div>
+        <header>
+          <h3>Drawer</h3>
+          <p>Or a counter, or a desk</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="data">Width × depth × height</p>
+        <p class="data">Totals of 100%</p>
+        <p class="nest">0–many bins</p>
+        <p class="nest">0–many zones</p>
+        <p class="nest">0–many bases</p>
+        <p class="nest">0–many empty spaces</p>
+        <p class="nest">0–many rules</p>
+        <p class="data">Size shared with other drawers</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Use a system</p>
+          <p class="cta">Block</p>
+          <p class="cta">Set a height limit</p>
+          <p class="cta">Leave open</p>
+          <p class="cta">Add a rule</p>
+          <p class="cta">Move, resize</p>
+          <p class="cta">Split, merge</p>
+          <p class="cta">Rename</p>
+          <p class="cta">Remove</p>
+        </div>
+        <header>
+          <h3>Zone</h3>
+          <p>A region with its own rules</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="data">&quot;Blocked&quot; or height limit</p>
+        <p class="nest">0–many rules</p>
+        <p class="data">Size</p>
+        <p class="nest">0–many zones inside it</p>
+        <p class="nest">Sits on 1 drawer or 1 base</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Change the type</p>
+          <p class="cta">Set the largest tile</p>
+          <p class="cta">Align only</p>
+          <p class="cta">Remove</p>
+        </div>
+        <header>
+          <h3>Base</h3>
+          <p>A baseplate or a board</p>
+        </header>
+        <p class="data">Type</p>
+        <p class="data">Size in cells</p>
+        <p class="data">Tile sizes and seams</p>
+        <p class="nest">0–many zones on it</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Move</p>
+          <p class="cta">Swap</p>
+          <p class="cta">Rotate</p>
+          <p class="cta">Position: prefer or must</p>
+          <p class="cta">Fix size</p>
+          <p class="cta">Fix drawer</p>
+          <p class="cta">Keep together</p>
+          <p class="cta">Label</p>
+          <p class="cta">Set part color</p>
+          <p class="cta">Remove</p>
+        </div>
+        <header>
+          <h3>Bin</h3>
+          <p>One part in the drawer</p>
+        </header>
+        <p class="data">Size</p>
+        <p class="data">Size color</p>
+        <p class="core">Label, if it has one</p>
+        <p class="data">Part color</p>
+        <p class="data">Position: free, prefer, must</p>
+        <p class="data">Fixed size, fixed drawer</p>
+        <p class="nest">0–many bins kept together</p>
+        <p class="nest">0–1 catalog part</p>
+      </section>
+      <section class="col">
+        <div class="ctas"><p class="cta">Add a bin, only if free</p></div>
+        <header>
+          <h3>Empty space</h3>
+          <p>Calculated by the app</p>
+        </header>
+        <p class="data">
+          Reason: free, off grid, too small, clearance, blocked
+        </p>
+        <p class="data">Size</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Show how it is met</p>
+          <p class="cta">Edit</p>
+          <p class="cta">Change where it applies</p>
+          <p class="cta">Remove</p>
+        </div>
+        <header>
+          <h3>Rule</h3>
+          <p>What must stay true</p>
+        </header>
+        <p class="core">Its text</p>
+        <p class="data">Met or not met</p>
+        <p class="data">Must or prefer</p>
+        <p class="nest">Applies to 1 project, group, drawer, or zone</p>
+        <p class="nest">0–many bins that meet it, for each drawer</p>
+      </section>
+      <section class="col">
+        <div class="ctas"><p class="cta">Use here</p></div>
+        <header>
+          <h3>System</h3>
+          <p>A family of parts</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="data">Result for the selected drawer or group</p>
+        <p class="data">Print or buy</p>
+        <p class="nest">1–many catalog parts</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Add</p>
+          <p class="cta">Use as a replacement</p>
+        </div>
+        <header>
+          <h3>Catalog part</h3>
+          <p>A product you can add</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="data">Size</p>
+        <p class="data">How it mounts</p>
+        <p class="data">Price</p>
+        <p class="nest">1 system</p>
+        <p class="data">Source</p>
+      </section>
+      <section class="col">
+        <div class="ctas"><p class="cta">Replace the link</p></div>
+        <header>
+          <h3>BOM item</h3>
+          <p>Calculated by the app</p>
+        </header>
+        <p class="nest">1 catalog part or custom bin</p>
+        <p class="data">Count</p>
+        <p class="data">Dimensions</p>
+        <p class="data">Part color</p>
+        <p class="data">Price: known, estimated, unknown</p>
+        <p class="core">Link</p>
+      </section>
+      <section class="col">
+        <div class="ctas"><p class="cta">Go to this state</p></div>
+        <header>
+          <h3>Change</h3>
+          <p>One entry in the history</p>
+        </header>
+        <p class="core">What changed</p>
+        <p class="nest">0–many drawers, with the effect</p>
+        <p class="data">Current or undone</p>
+      </section>
+    </div>
+  </body>
+</html>
