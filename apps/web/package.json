@@ -19,6 +19,7 @@
     "screenshot": "bun scripts/screenshot.ts",
     "storybook": "storybook dev -p 6006",
     "test": "bun test src scripts",
+    "test:coverage": "bun test src scripts --coverage",
     "test:e2e": "bun --config=bunfig.e2e.toml test --timeout 30000 e2e",
     "test:watch": "bun test --watch src",
     "typecheck": "tsc --noEmit"

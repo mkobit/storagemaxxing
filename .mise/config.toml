@@ -18,8 +18,8 @@ description = "Run typechecks"
 run = "bun run typecheck"
 
 [tasks.test]
-description = "Run unit tests"
-run = "bun run test"
+description = "Run unit tests with the coverage gate that CI uses"
+run = "bun run test:coverage"
 
 [tasks.validate-sbx]
 description = "Validate Docker Sandbox environment files"
