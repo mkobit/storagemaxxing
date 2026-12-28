@@ -239,6 +239,7 @@ Find these regions on the complete empty region, before you divide it into recta
 
 - The areas of a surface do not overlap, and together they cover the surface. **Provisional:** a part is in one area and cannot cross its edge.
 - A single area always has the outline of the shape. After a resize, areas and grids are cut or extended. A kept box that is outside the surface stays and is reported.
+- **Provisional:** when the user divides an area, the first part keeps the ID and the rules, and the new part has no rules of its own. An edge moves for each area that has it, so the areas always cover the surface.
 - `Surface.groupId` is the only record of membership. A group does not have a list of surfaces. **Provisional:** a surface has zero or one group. When the user removes a group, its surfaces stay and have no group. The order in the project is the order of the drawers.
 - `validateProject` reports duplicate IDs, missing references, and incorrect areas. It is pure and does not repair data.
 

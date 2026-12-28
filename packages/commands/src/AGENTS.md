@@ -24,6 +24,7 @@ It does not calculate a BOM, save data, or read the clock.
 ## Type Ownership
 
 ```ts-exports
+Axis
 BoxPart
 CommandByKind
 CommandContext
@@ -42,6 +43,7 @@ SurfaceSize
 TargetEntity
 allSurfaceIds
 applyCommand
+areaHandlers
 boxHandlers
 changedSurfaces
 copyLayoutHandler
@@ -55,9 +57,11 @@ fitAreas
 gridHandlers
 groupHandlers
 hasSameSize
+joinRects
 jumpToEvent
 keepTogetherHandlers
 mapPlacements
+moveEdge
 newProjectIds
 obstructionHandlers
 planEffects
@@ -67,12 +71,14 @@ refillDraft
 refuseBoxPart
 ruleHandlers
 sharedFields
+spanOf
 surfaceHandlers
 undo
 unknownTarget
 updateSurface
 withCountPartners
 withPlacements
+withSpan
 withoutKeepTogether
 ```
 

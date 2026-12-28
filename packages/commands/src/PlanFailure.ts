@@ -11,6 +11,7 @@ import type { Scope } from "@storagemaxxing/domain/Scope";
 
 export type TargetEntity =
   | "surface"
+  | "area"
   | "surfaceShape"
   | "group"
   | "obstruction"
@@ -54,6 +55,12 @@ type FailureDetail =
   | {
       readonly reason: "area-would-disappear";
       readonly surfaceId: SurfaceId;
+      readonly areaIds: readonly AreaId[];
+    }
+  /** The edge is the border of the surface. Resize the surface instead. */
+  | { readonly reason: "edge-at-border"; readonly areaId: AreaId }
+  | {
+      readonly reason: "areas-not-a-rectangle";
       readonly areaIds: readonly AreaId[];
     }
   /** The project after the command is not consistent. */
