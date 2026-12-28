@@ -4,7 +4,7 @@
 
 This document defines the core package architecture for `sm-nagj.2`.
 It turns [domain-model.md](./domain-model.md), [user-journeys.md](./user-journeys.md), the event history decisions (`sm-nagj.4`), the catalog research (`sm-34xl.1`), and the model spike findings (`sm-nagj.6`) into one build plan.
-The owner approved it on 2026-12-26 (#610). Read [the corrections after the design review](#corrections-after-the-design-review) before you use a package section.
+The owner approved it on 2026-12-26 (#610). Read [the corrections after the term review](#corrections-after-the-term-review) and [the corrections after the design review](#corrections-after-the-design-review) before you use a package section.
 
 ## Approved decisions (`sm-nagj.4`)
 
@@ -191,10 +191,27 @@ flowchart TD
 | 11  | `Holder` plug clearance extends outside part body                                              | `packages/domain`, `packages/fill`                      | Separate `plugClearance` zone checked for collision and counted as `clearance` gap area, not part area                             |
 | 12  | Catalog tolerance convention is inconsistent (`gridfinity.ts` total vs `akromils.ts` per side) | `packages/catalog`                                      | Standardize on explicit `clearancePerSide` across every catalog part and grid definition                                           |
 
+## Corrections after the term review
+
+The owner reviewed the terms on 2026-12-28 (sm-nagj.7).
+The [domain model](domain-model.md) has the result, and it is correct if another section of this document does not agree.
+The other sections and the code still use the old names until the follow-up beads change them.
+Make these changes before `apps/web` saves a plan with the new packages, because each one changes the saved data:
+
+| Package        | Change                                                                                                                                                                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `domain`       | One `Zone` replaces `Area` and `Obstruction`. Zones can be inside zones and do not need to cover the surface. `LayoutGrid` and `Base` replace `GridInstallation`. Rules have limits, choices, and quantities, and "keep at least" has a total or a count for each surface. A fixed position is none, "prefer", or "must" |
+| `catalog`      | Each part lists the mounts that it permits, and the height offset that each mount adds, with its evidence. A custom container has its own clearance, and a grid around it does not change its size                                                                                                                       |
+| `fill`         | Calculate the region of each rule from the zones, and keep an L-shaped region complete. Do not select a base from the number of tiles in the catalog. Apply height limits to the base and to the parts on it. Report how each quantity rule is met on each surface                                                       |
+| `commands`     | Add, change, and remove a base. Refuse zones that conflict. Keep the IDs of zones when a base or a size changes                                                                                                                                                                                                          |
+| `bom`          | Calculate tiles only for a base. Leave out the cells in a blocked region. A grid without a base has no warning                                                                                                                                                                                                           |
+| `project-file` | Change the schema for snapshots, events, and shared links together                                                                                                                                                                                                                                                       |
+| `store`        | Give the result of each rule, and test that supports and rules survive save, load, and undo                                                                                                                                                                                                                              |
+
 ## Corrections after the design review
 
 An independent review on 2026-12-28 tested this design with concrete cases (sm-td24.9).
-If this section and another section do not agree, this section is correct.
+If this section and an earlier package section do not agree, this section is correct.
 The items marked **provisional** are choices of the agent that the owner has not confirmed.
 
 ### Boxes and refill

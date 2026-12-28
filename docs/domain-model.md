@@ -2,129 +2,204 @@
 
 ## Status
 
-This is the result of the discussions with the owner on 2026-12-25 and 2026-12-26 (sm-nagj.1, sm-l9t3.1).
-It defines the words for code, beads, and design documents.
-It describes the wanted model, not the current code.
+This is the result of the discussions with the owner from 2026-12-25 to 2026-12-28 (sm-nagj.1, sm-l9t3.1, sm-nagj.7).
+It defines the words for code, beads, design documents, and the screen. No other document has a second word list.
+It describes the wanted model. The code still uses some old names: see [words to replace](#words-to-replace).
+A choice marked **provisional** is not confirmed by the owner.
 
-## Model
+## Core terms
+
+Use one word for one concept. These terms are sufficient for drawers, counters, and bins.
+
+| Code         | On the screen                 | Meaning                                                                 | Example                    |
+| ------------ | ----------------------------- | ----------------------------------------------------------------------- | -------------------------- |
+| `Project`    | Project                       | Everything that the user plans and saves together                       | Home                       |
+| `Group`      | Its name                      | A named set of surfaces. A surface is in zero or one group              | STORKLINTA chest, kitchen  |
+| `Surface`    | Drawer, counter, desk         | One flat face with an outline and a clear height in front of it         | Drawer 1                   |
+| `Zone`       | Zone, or its name             | A named region of a surface that has its own rules                      | Front left, drawer slide   |
+| `Layout`     | Layout                        | The arrangement on one surface. Each surface has one                    |                            |
+| `System`     | Its name                      | A family of parts                                                       | Gridfinity, Schaller       |
+| `Part`       | Product name                  | A catalog entry for something to buy, print, or cut                     | Schaller 1×2 bin           |
+| `PlacedPart` | Bin, custom container, holder | One part at one position in a layout                                    | The bin at the front left  |
+| `Grid`       | Grid                          | A spacing pattern. It is not a physical object                          | 42 mm, 28 mm               |
+| `Base`       | Baseplate, board              | An optional physical layer that parts sit on or attach to               | Gridfinity baseplate       |
+| `Mount`      | Mounting                      | One permitted way for a part to sit: loose, on a grid, or on a base     | A bin on a baseplate       |
+| `Rule`       | Rule                          | A limit, a choice, or a quantity for a project, group, surface, or zone | Prefer Gridfinity          |
+| `Gap`        | Empty space                   | A calculated region that no part occupies, with one reason              | Off grid                   |
+| `BomItem`    | Part and quantity             | One thing to buy, print, or cut, with its count                         | 12 × Schaller 1×2 bin, red |
+| `Event`      | Change                        | One change to the project, with its effect on each surface              | Moved a bin                |
+
+A part has a kind: container, divider, channel, or holder.
+"Bin" is a familiar word for a container. Use it on the screen, but not for a different kind of part.
+
+## Later terms
+
+These words are reserved now, so that nobody uses them for something else. Do not build them before their milestone.
+
+| Term               | Meaning                                                      |
+| ------------------ | ------------------------------------------------------------ |
+| Divider            | A physical wall. It is a part                                |
+| Compartment        | An enclosure that dividers and the edges of the surface make |
+| Holder, device     | The part that holds the equipment, and the equipment         |
+| Channel            | A part with ports that guides cables                         |
+| Cable, cable route | A cable with two ends, and the path that it follows          |
+| Port, connection   | A connection point, and a joint between two ports            |
+
+## Structure
 
 ```mermaid
 classDiagram
   Project "1" *-- "many" Group
-  Project "1" *-- "many" Event : has history
   Project "1" *-- "many" Surface
-  Group "0..1" o-- "many" Surface
   Project "1" *-- "many" SurfaceShape
+  Project "1" *-- "many" Rule
+  Project "1" *-- "many" Event : has history
+  Group "0..1" o-- "many" Surface
   Surface "many" --> "1" SurfaceShape : has size from
-  Surface "1" *-- "1..*" Area
-  Surface "1" *-- "many" Obstruction
+  Surface "1" *-- "many" Zone
   Surface "1" *-- "1" Layout
-  Layout "1" *-- "many" GridInstallation
-  Layout "1" *-- "many" Placement
-  Layout "1" *-- "many" Connection
-  GridInstallation "many" --> "1" Grid
-  Placement "many" --> "1" Part
-  Connection "1" --> "2" Placement : joins ports of
+  Layout "1" *-- "many" LayoutGrid
+  Layout "1" *-- "many" Base
+  Layout "1" *-- "many" PlacedPart
+  LayoutGrid "many" --> "1" Grid
+  Base "many" --> "1" LayoutGrid : follows
+  Zone "many" --> "0..1" Base : sits on
+  PlacedPart "many" --> "0..1" Part
+  PlacedPart "many" --> "1" Mount
   System "1" *-- "many" Part
-  System "many" --> "many" Grid : mounts on
-  Constraint "many" --> "1" Scope : applies to
-  Part <|-- Container
-  Part <|-- Divider
-  Part <|-- Channel
-  Part <|-- Holder
+  Part "1" *-- "1..*" Mount : permits
+  Rule "many" --> "1" Scope : applies to
 ```
 
-## What the user plans
+- **Saved:** projects, groups, surfaces, shapes, zones, rules, grids in a layout, bases, placed parts, and events.
+- **Calculated:** empty space, BOM items, tiles, conflicts, the height offset of a base, and the result of each rule.
+- **Catalog:** systems, parts, grids, and mounts. The user cannot edit them.
 
-| Term         | Meaning                                                                                                                            | Example                     |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
-| Project      | Everything that the user plans together                                                                                            | Home                        |
-| Group        | Surfaces that belong together, for example in one piece of furniture or one room. **Provisional:** a surface has zero or one group | STORKLINTA chest, kitchen   |
-| Surface      | One flat place that holds parts. Its kind is drawer, counter, or desk underside                                                    | Drawer 1                    |
-| SurfaceShape | The outline and the usable height. Surfaces of the same size share it                                                              | 24 × 15 3/4 × 6 in          |
-| Area         | A region of a surface that has its own constraints. Each surface starts with one area                                              | Front left, for small parts |
-| Obstruction  | A region where parts cannot go, or can go only up to a height                                                                      | A drawer slide, a desk bar  |
+`SurfaceShape` is the outline and the clear height that surfaces of the same size share.
+It is not an object on the screen. When the user resizes a drawer that shares its size, the app asks: all of them, or only this one.
+`LayoutGrid` is one use of a grid, with its extent on the surface.
 
-## What the catalog contains
+## Zones
 
-| Term   | Meaning                                                                               | Example                            |
-| ------ | ------------------------------------------------------------------------------------- | ---------------------------------- |
-| System | A family of parts that work together                                                  | Gridfinity, openGrid, Schaller     |
-| Grid   | A repeated mounting pattern with a pitch. A system can use the grid of another system | openGrid, 28 mm; Gridfinity, 42 mm |
-| Part   | One item that the user buys, prints, or cuts                                          | Schaller 1×2 bin                   |
+There is one type of zone. An obstruction is a zone with the rule "nothing goes here".
+The rules make the difference, and the zone has no kind.
 
-A part has one of these kinds. The kind sets how the app plans it.
+| The user wants                | Rule on the zone                     |
+| ----------------------------- | ------------------------------------ |
+| Nothing on the drawer slide   | Maximum height 0. Shows as "Blocked" |
+| Only low parts below a rail   | Maximum height 40 mm                 |
+| Gridfinity on the left        | Use Gridfinity                       |
+| A free region for loose tools | Leave open                           |
 
-| Kind      | What it does                                                        | How the app plans it | Example                          |
-| --------- | ------------------------------------------------------------------- | -------------------- | -------------------------------- |
-| Container | Occupies a rectangle and holds things                               | Fill an area         | Bin, box                         |
-| Divider   | Is a wall with a thickness, and makes compartments                  | Divide an area       | Neogrid board and its connectors |
-| Channel   | Has ports and joins other channels to make a path                   | Route a path         | Underware channel                |
-| Holder    | Attaches one device at a position, and can need clearance for plugs | Place by hand        | Power supply mount               |
+- A zone can be inside another zone. Zones do not need to cover the surface.
+- The surface is the outermost region. A part that is in no zone follows the rules of the surface.
+- A zone that has only a height limit can overlap all other zones.
+- Two zones on the same support that have a choice rule must be apart, or one must be fully inside the other. The app refuses other overlaps and says which zones conflict.
+- A zone sits on the surface or on a base.
+- Split, move an edge, and merge are actions to make zones quickly. They do not limit which zones are possible.
+- **Provisional:** after a resize, a zone edge that touches the edge of the surface stays on it. A zone with a height limit keeps its size and its position. The app reports a zone that goes outside the surface.
+- When dividers come (milestone 3), a zone that the user makes from a compartment moves with its dividers.
 
-## What a plan contains
+## Bases and layers
 
-| Term             | Meaning                                                                                                          |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------- |
-| Layout           | All grids, parts, and connections on one surface                                                                 |
-| GridInstallation | A grid with a position and extent on a surface. It is optional                                                   |
-| Placement        | One part at one position and rotation, with an optional label from the user                                      |
-| Connection       | A joint between the ports of two placements                                                                      |
-| Constraint       | A hard or soft rule for a project, a group, a surface, or an area                                                |
-| Gap              | A region of a surface that no part occupies, with a reason: see below                                            |
-| Event            | One change to the project, with its effect on each surface                                                       |
-| BOM              | The items to buy, print, or cut. The app calculates it from the layouts. A price is known, estimated, or unknown |
+A grid, a base, and a mount answer three different questions: where can a part align, what is below it, and how does it sit there.
 
-### Constraints on placements
+```text
+Drawer
+└─ Zone "Left": use Gridfinity
+   └─ Base: thin baseplate, tiles of 6 × 6 cells or smaller
+      └─ Zones on the base: bins and their rules
+```
 
-"Locked" is not one state. These constraints are independent, and the UI must show which one applies:
+| Case                                  | Grid  | Base           | Mount   |
+| ------------------------------------- | ----- | -------------- | ------- |
+| Akro-Mils bins, or a box from a store | None  | None           | Loose   |
+| Gridfinity bins without a baseplate   | 42 mm | None           | On grid |
+| Gridfinity bins on baseplates         | 42 mm | Baseplate      | On base |
+| A holder with a snap below a desk     | 28 mm | openGrid board | On base |
 
-| Constraint     | Meaning                                                      |
+- When a zone uses Gridfinity, the app adds a baseplate by default. The user can select the type of baseplate, the largest tile that the printer can make, or "align only".
+- "Align only" has no base, so the BOM has no tiles and no warning.
+- A surface can have several bases, and one base can be below several zones. Bases do not overlap.
+- A base does not go into a region that is blocked. It keeps its grid and leaves out those cells.
+- A mount names the grid or the base that it needs. The same pitch does not prove that a part fits: openGrid Full and Lite boards need different snaps.
+- The height offset comes from the catalog and is not saved. A bin can go into the baseplate, so the offset can be less than the thickness of the plate.
+- A height limit is measured from the surface, so it applies to the base and to the parts on it.
+- If the user removes a base, its zones stay and sit on the surface. A part that needs the base stays visible with a conflict.
+- There are no bases on bases and no stacked bins.
+
+## Rules
+
+| Rule type | Rules                             | If more than one applies                                             |
+| --------- | --------------------------------- | -------------------------------------------------------------------- |
+| Limit     | Maximum height                    | All apply. The lowest limit wins at each point                       |
+| Choice    | Use or prefer systems, leave open | The nearest one wins: inner zone, zone, surface, group, then project |
+| Quantity  | Keep at least                     | All apply. One part can count for more than one rule                 |
+
+- A systems rule or a quantity rule is "must" or "prefer". "Prefer" never excludes a system.
+- A limit applies to each part that touches the zone. A choice and a quantity apply to containers that are fully in the zone.
+- The allowed systems are a rule. A surface does not have a system property. The number of systems is not limited.
+- "Keep at least" has a count **in total** or **in each drawer**. "In each drawer" is only for a project or a group.
+- Each quantity rule shows how it was met. For "six in total" on three drawers, the user sees 2 + 2 + 2 or 3 + 2 + 1, selects it, and sees those parts in each drawer.
+
+### Settings of a placed part
+
+A setting belongs to one placed part and is not a rule. There is no single "locked" state.
+
+| Setting        | Meaning                                                      |
 | -------------- | ------------------------------------------------------------ |
-| Fixed position | The part stays at this place                                 |
+| Fixed position | The part stays at this place: "prefer" or "must"             |
 | Fixed size     | Automatic fill cannot replace the part with a different size |
 | Fixed surface  | The part stays in this drawer, but can move in it            |
 | Keep together  | The selected parts stay next to each other                   |
 
-The user can also add a container with their own dimensions, without a catalog part.
+- A move by hand sets the position to "prefer". The user can change it to "must".
+- A refill moves neither of them. A later optimizer can propose to move a "prefer" part, but not a "must" part.
+- The user can add a container with their own dimensions, without a catalog part.
 
-### Reasons for a gap
+## Empty space
 
-| Reason    | Meaning                                                                       |
-| --------- | ----------------------------------------------------------------------------- |
-| Clearance | Space that a part or the drawer needs, for example a tolerance                |
-| Reserved  | An obstruction from the user                                                  |
-| Off grid  | No allowed part fits, because the space is outside the full cells of the grid |
-| Too small | No part of the allowed systems fits here                                      |
-| Free      | A part can go here                                                            |
+The app calculates empty space. It has the same geometry as a zone, but it has no ID, no name, and no rules.
 
-Parts and gaps together cover 100% of each surface.
+| Reason    | On the screen | Meaning                                                                       |
+| --------- | ------------- | ----------------------------------------------------------------------------- |
+| Reserved  | Blocked       | A height limit lets no allowed part go here                                   |
+| Clearance | Clearance     | Space that a part or the drawer needs, for example a tolerance                |
+| Free      | Free          | A part can go here                                                            |
+| Off grid  | Off grid      | No allowed part fits, because the space is outside the full cells of the grid |
+| Too small | Too small     | No part of the allowed systems fits here                                      |
+
+Parts and empty space together cover 100% of each surface.
+A base does not count as a part here, because the bins occupy the same area above it.
 Each empty region has one reason, so there is no space without an explanation.
-Reserved, free, and wasted space must look different.
+Blocked, free, and wasted space must look different.
 Wasted space is off grid or too small.
 
-### Colors
+## Colors
 
-A part has two independent colors:
+A placed part has two independent colors:
 
 - The size color is for the drawing only. All parts of the same size have the same size color.
 - The part color is the real color of the object. The user sets it, and the BOM includes it.
 
 The app does not group parts by their contents.
 
-### Units
+## Units
 
 The user can switch between inches and millimeters at any time.
 The switch changes only the display. The app stores each length in one exact internal unit.
 
-## Rules
+## Behavior
 
-- A change returns the new plan and its effect on each surface and each constraint.
+- A change returns the new plan and its effect on each surface and each rule.
 - The user can add, resize, or remove a surface at any time.
-- The number of systems is not limited. It includes systems that the user buys ready-made, for example dividers.
-- For each rule, the nearest scope wins: area, then surface, then group, then project.
 - The user can see the BOM and the comparison for a surface, a group, or the project.
 - Each change adds an event to the history. The user can undo, or go to the state after any event.
+- A position is relative to the surface, not to the zone, the grid, or the base.
+- The app saves placed parts. It does not calculate them again when it opens a plan.
+- The BOM is always calculated and never saved. The user can export it. A price is known, estimated, or unknown.
+- A BOM link comes from the catalog, or from the user, who can replace it.
+- Filling, dividing, and routing are separate planners. They share surfaces, zones, rules, bases, placed parts, and the BOM.
 
 ### Event history and persistence
 
@@ -138,12 +213,15 @@ Approved decisions for `sm-nagj.4`:
 - Use IndexedDB for MVP persistence instead of browser history. Local storage is too small for 200 events.
 - Share links carry the current plan only, without event history.
 - Future Milestone 4 work will research IndexedDB and user-keyed server-side storage for sync and saved versions.
-- The allowed systems are a constraint. A surface does not have a system property.
-- A placement position is relative to the surface, not to the area or the grid.
-- The app saves placements. It does not calculate them again when it opens a plan.
-- The BOM is always calculated and never saved. The user can export it.
-- A BOM link comes from the catalog, or from the user, who can replace it.
-- Filling, dividing, and routing are separate planners. They share surfaces, obstructions, grids, placements, and the BOM.
+
+## Ready for 3D
+
+3D is not in work. These facts keep the plans of today correct when it comes:
+
+- A surface is one face. A cabinet can have many surfaces: each shelf and each wall is one.
+- Positions use the two directions of the face. Height goes away from the face: up from a drawer, down from a desk, and out from a wall.
+- A later cabinet gives each surface a position and a direction. It does not change the positions on the surface.
+- Two levels of a shelf are two surfaces, not two zones.
 
 ## Code structure
 
@@ -160,11 +238,18 @@ Expect to rewrite most of the current code. The new code must follow these rules
 
 ## Words to replace
 
-| Current word or type                    | Replacement                               |
-| --------------------------------------- | ----------------------------------------- |
-| Space, `SpaceInstance`                  | Surface                                   |
-| `SpaceTemplate`                         | SurfaceShape                              |
-| Obstacle, dead zone                     | Obstruction                               |
-| Bin, `BinSpec`, `PlacedBin`             | Part and Placement. A bin is a container. |
-| Shopping list, parts list               | BOM                                       |
-| `count`, `constraintsBySpace`, `system` | Removed                                   |
+| Current word or type                                | Replacement                                          |
+| --------------------------------------------------- | ---------------------------------------------------- |
+| Space, `SpaceInstance`                              | Surface                                              |
+| `SpaceTemplate`                                     | SurfaceShape                                         |
+| Area, `Area`                                        | Zone. An area is only a measurement, such as 350 cm² |
+| Obstacle, dead zone, reserved region, `Obstruction` | Zone with a maximum height                           |
+| Placement, box, `BinSpec`, `PlacedBin`              | Part and PlacedPart                                  |
+| `GridInstallation`                                  | LayoutGrid and Base                                  |
+| `GridTile`                                          | Part of a base                                       |
+| Constraint, `Constraint`                            | Rule. For one placed part: setting                   |
+| Shopping list, parts list                           | BOM                                                  |
+| `BomRow`, BOM line                                  | BomItem. A row is only for the CSV export            |
+| Divide an area                                      | Split a zone. A divider is a physical wall           |
+| Lock                                                | The name of the setting, for example fixed position  |
+| `count`, `constraintsBySpace`, `system`             | Removed                                              |

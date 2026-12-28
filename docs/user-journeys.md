@@ -29,19 +29,9 @@ Its license is AGPL-3.0, so use its ideas but do not copy its code.
 
 ## Words
 
-The [domain model](domain-model.md) defines the terms for code, beads, and design documents.
-The user sees simpler words:
-
-| Domain term                              | Word that the user sees                              |
-| ---------------------------------------- | ---------------------------------------------------- |
-| Surface                                  | Drawer, counter, or desk                             |
-| Hard constraint                          | Fixed position, fixed size, or keep at least (count) |
-| Soft constraint                          | Prefer                                               |
-| Obstruction                              | Reserve                                              |
-| BOM                                      | BOM                                                  |
-| Hard constraints that cannot all be true | Does not fit, with the reason                        |
-
+The [domain model](domain-model.md) defines each term and the word for it on the screen.
 Do not show "surface", "constraint", "hard", or "soft" to the user.
+If rules cannot all be true, the app shows "Does not fit" with the reason.
 
 The drawing is the main tool. Forms support it.
 
@@ -61,14 +51,14 @@ This is the core journey.
 1. The user enters the width, depth, and height of the drawer.
 2. The app compares the systems for that drawer: use of space, capacity, and capabilities.
 3. The user selects a system and sees a full suggested layout.
-4. The user swaps, moves, adds, or locks boxes, and reserves regions. The app refills the space around the locked boxes.
+4. The user swaps, moves, or adds bins, and blocks zones where nothing can go. The app refills the space around the bins that the user changed or fixed.
 5. If something does not fit, the app shows where and why.
 6. The user gets the BOM. Each part has its dimensions and, where possible, a link to a store or to a tool that makes the printable file.
 
 ### 2. Plan a chest as one group
 
 1. The user creates a group for the chest and says that it has three drawers of the same size.
-2. The user sets constraints for all drawers, for example one preferred system.
+2. The user sets rules for all drawers, for example one preferred system, or at least six small bins in total or in each drawer. The user selects a rule and sees which bins meet it in each drawer.
 3. Each drawer gets its own layout. The user can copy a layout from one drawer to another.
 4. A size correction updates all linked drawers.
 5. The BOM shows the total for the chest, and the list for each drawer. The user can export it, for example as CSV.
@@ -83,13 +73,13 @@ This is the core journey.
 6. The user opens the BOM on the phone in the store or at the printer.
 
 Target devices are modern iPhones, modern Pixel phones, and desktop browsers.
-On the phone, the user can make small changes, for example swap or lock a box.
+On the phone, the user can make small changes, for example swap a bin or fix its position.
 
 ### 4. Combine systems in one drawer
 
 This journey comes after journeys 1 to 3.
 
-1. The user divides a drawer into areas and gives each area a different system.
+1. The user makes zones in a drawer and gives each zone a different system.
 2. The user combines a divider system, for example [Neogrid](https://www.handsonkatie.com/neogrid), with a bin system.
 3. The output includes a print list and a cut list for sheet material.
 
@@ -98,7 +88,7 @@ This journey comes after journeys 1 to 3.
 The first real case is the owner's Jarvis standing desk (sm-34xl).
 It has the same priority as the chest.
 
-1. The user enters the size of the desk and reserves the regions of the frame bars.
+1. The user enters the size of the desk and blocks the zones of the frame bars.
 2. The user puts an openGrid grid on the underside.
 3. The user places devices with holders.
 4. The user draws cable routes between the devices, and the app selects the channels.
@@ -110,18 +100,18 @@ Select the part set before the catalog work starts (sm-34xl.1).
 
 ## Milestones
 
-| Milestone            | Contents                                                                                                                                                                                                                                                  |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. One drawer        | Journey 1, and a shared link that never replaces other plans                                                                                                                                                                                              |
-| 2a. The chest        | Journey 2, and areas with their own constraints in one system                                                                                                                                                                                             |
-| 2b. Phone to desktop | Journey 3                                                                                                                                                                                                                                                 |
-| 3. Mixed systems     | Journey 4, and physical dividers                                                                                                                                                                                                                          |
-| Desk                 | Journey 5. It starts after the shared core of milestone 1 and can run in parallel with 2a and 2b                                                                                                                                                          |
-| 4. Later             | Photo as a background to trace (sm-eh4l), sign-in and sync, saved versions, automatic photo recognition, full design on the phone, outlines that are not rectangles, explanation of constraints that conflict, notes on a box (for example embossed text) |
+| Milestone            | Contents                                                                                                                                                                                                                                            |
+| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. One drawer        | Journey 1, and a shared link that never replaces other plans                                                                                                                                                                                        |
+| 2a. The chest        | Journey 2, and zones with their own rules in one system                                                                                                                                                                                             |
+| 2b. Phone to desktop | Journey 3                                                                                                                                                                                                                                           |
+| 3. Mixed systems     | Journey 4, and physical dividers                                                                                                                                                                                                                    |
+| Desk                 | Journey 5. It starts after the shared core of milestone 1 and can run in parallel with 2a and 2b                                                                                                                                                    |
+| 4. Later             | Photo as a background to trace (sm-eh4l), sign-in and sync, saved versions, automatic photo recognition, full design on the phone, outlines that are not rectangles, explanation of rules that conflict, notes on a bin (for example embossed text) |
 
-The data model must include areas from milestone 1, also when the user cannot see them.
+The data model must include zones and bases from milestone 1, also when the user sees only one zone.
 
-The shared core is the surface, obstruction, grid, placement, and parts list, with saved plans.
+The shared core is the surface, zone, grid, base, placed part, and BOM, with saved plans.
 Complete it first, because the chest and the desk both use it.
 
 ## Out of scope
