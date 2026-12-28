@@ -19,6 +19,7 @@
       "@storagemaxxing/domain/*": ["packages/domain/src/*.ts"],
       "@storagemaxxing/geometry/*": ["packages/geometry/src/*.ts"],
       "@storagemaxxing/packer/*": ["packages/packer/src/*.ts"],
+      "@storagemaxxing/project-file/*": ["packages/project-file/src/*.ts"],
       "@storagemaxxing/store/*": ["packages/store/src/*.ts"]
     },
     "resolveJsonModule": true,

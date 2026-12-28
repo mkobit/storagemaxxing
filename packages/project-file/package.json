@@ -1,0 +1,15 @@
+{
+  "name": "@storagemaxxing/project-file",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@storagemaxxing/domain": "workspace:*",
+    "@storagemaxxing/geometry": "workspace:*",
+    "fflate": "^0.8.4",
+    "zod": "^4.6.7"
+  }
+}

@@ -110,6 +110,16 @@
         "@bufbuild/protoc-gen-es": "^2.17.0",
       },
     },
+    "packages/project-file": {
+      "name": "@storagemaxxing/project-file",
+      "version": "0.0.0",
+      "dependencies": {
+        "@storagemaxxing/domain": "workspace:*",
+        "@storagemaxxing/geometry": "workspace:*",
+        "fflate": "^0.8.4",
+        "zod": "^4.6.7",
+      },
+    },
     "packages/store": {
       "name": "@storagemaxxing/store",
       "version": "0.0.0",
@@ -507,6 +517,8 @@
 
     "@storagemaxxing/packer": ["@storagemaxxing/packer@workspace:packages/packer"],
 
+    "@storagemaxxing/project-file": ["@storagemaxxing/project-file@workspace:packages/project-file"],
+
     "@storagemaxxing/store": ["@storagemaxxing/store@workspace:packages/store"],
 
     "@storagemaxxing/web": ["@storagemaxxing/web@workspace:apps/web"],
@@ -830,6 +842,8 @@
     "fd-package-json": ["fd-package-json@2.0.0", "", { "dependencies": { "walk-up-path": "^4.0.0" } }, "sha512-jKmm9YtsNXN789RS/0mSzOC1NUq9mkVd65vbSSVsKdjGvYXBuE4oWe2QOEoFeRmJg+lPuZxpmrfFclNhoRMneQ=="],
 
     "fdir": ["fdir@6.5.0", "", { "peerDependencies": { "picomatch": "^3 || ^4" }, "optionalPeers": ["picomatch"] }, "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg=="],
+
+    "fflate": ["fflate@0.8.4", "", {}, "sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ=="],
 
     "file-entry-cache": ["file-entry-cache@11.1.5", "", { "dependencies": { "flat-cache": "^6.1.23" } }, "sha512-+PFTHITI08JIGhnNpGNI8T8inUpgZfk3GNEqfT9R2zZV2iFXg3CvqzSl/uEhs7TSGujYRELEANyDvS8Fj7+S7Q=="],
 
