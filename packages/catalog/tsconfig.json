@@ -3,6 +3,7 @@
     "baseUrl": ".",
     "ignoreDeprecations": "6.0",
     "paths": {
+      "@storagemaxxing/domain/*": ["../../packages/domain/src/*"],
       "@storagemaxxing/geometry/*": ["../../packages/geometry/src/*"]
     }
   },
