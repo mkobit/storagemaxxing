@@ -55,6 +55,6 @@ resolveSpecPrice
 
 ## Import Rules
 
-- **May import from**: `geometry/`, `domain/`, `catalog/`, `project-file/`
+- **May import from**: `geometry/`, `domain/`, `catalog/`, `project-file/`, `fill/`, `bom/`
 - **Must not import from**: `packer/`, `store/`, `web/`
 - **Other rules**: Types must be JSON serializable. Zod schemas must live alongside the types they validate. Use opaque/branded types for all ID strings to prevent cross-assignment.

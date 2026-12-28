@@ -71,6 +71,15 @@
         "zod": "^4.6.7",
       },
     },
+    "packages/bom": {
+      "name": "@storagemaxxing/bom",
+      "version": "0.0.0",
+      "dependencies": {
+        "@storagemaxxing/catalog": "workspace:*",
+        "@storagemaxxing/domain": "workspace:*",
+        "@storagemaxxing/geometry": "workspace:*",
+      },
+    },
     "packages/catalog": {
       "name": "@storagemaxxing/catalog",
       "version": "0.0.0",
@@ -509,6 +518,8 @@
     "@standard-schema/spec": ["@standard-schema/spec@1.1.0", "", {}, "sha512-l2aFy5jALhniG5HgqrD6jXLi/rUWrKvqN/qJx6yoJsgKhblVd+iqqU4RCXavm/jPityDo5TCvKMnpjKnOriy0w=="],
 
     "@storagemaxxing/assembly": ["@storagemaxxing/assembly@workspace:packages/assembly"],
+
+    "@storagemaxxing/bom": ["@storagemaxxing/bom@workspace:packages/bom"],
 
     "@storagemaxxing/catalog": ["@storagemaxxing/catalog@workspace:packages/catalog"],
 

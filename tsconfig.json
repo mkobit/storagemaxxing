@@ -15,8 +15,10 @@
     "noImplicitAny": true,
     "paths": {
       "@storagemaxxing/assembly/*": ["packages/assembly/src/*.ts"],
+      "@storagemaxxing/bom/*": ["packages/bom/src/*.ts"],
       "@storagemaxxing/catalog/*": ["packages/catalog/src/*.ts"],
       "@storagemaxxing/domain/*": ["packages/domain/src/*.ts"],
+      "@storagemaxxing/fill/*": ["packages/fill/src/*.ts"],
       "@storagemaxxing/geometry/*": ["packages/geometry/src/*.ts"],
       "@storagemaxxing/packer/*": ["packages/packer/src/*.ts"],
       "@storagemaxxing/project-file/*": ["packages/project-file/src/*.ts"],

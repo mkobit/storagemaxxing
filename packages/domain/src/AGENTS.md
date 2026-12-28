@@ -212,5 +212,5 @@ validateProject
 ## Import Rules
 
 - **May import from**: `geometry/`
-- **Must not import from**: `project-file/`, `catalog/`, `assembly/`, `packer/`, `store/`, `web/`
+- **Must not import from**: `project-file/`, `catalog/`, `fill/`, `bom/`, `assembly/`, `packer/`, `store/`, `web/`
 - **Other rules**: Strictly functional and immutable. No React, no browser APIs, no throwing, no loops, no barrel `index.ts`.
