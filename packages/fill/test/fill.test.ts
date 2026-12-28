@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
+  gridId,
+  gridInstallationId,
   groupId,
   keepTogetherGroupId,
   partId,
@@ -8,6 +10,7 @@ import {
 } from "@storagemaxxing/domain/Ids";
 import { HexColorSchema } from "@storagemaxxing/domain/Colors";
 import type { ConflictReason } from "@storagemaxxing/domain/Effects";
+import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
 import type { Placement } from "@storagemaxxing/domain/Placement";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { surfaceScope } from "@storagemaxxing/domain/Scope";
@@ -402,4 +405,117 @@ test("does not overlap a custom box that a new grid makes larger", () => {
   expect(added.length).toBeGreaterThan(0);
   expect(overlapsAny(custom, added)).toBe(false);
   expect(fill(apply(project, result))).toEqual(result);
+});
+
+describe("grids on a refill", () => {
+  const drawer = { width: 420, depth: 336, height: 60 };
+  const gridfinity = chest({ ...drawer, constraints: [only("gridfinity")] });
+  const gridsOf = (result: SurfaceFill) =>
+    result.gridInstallations.map((grid) => String(grid.gridId));
+  const withGrid = (
+    project: Project,
+    change: (grid: GridInstallation) => GridInstallation,
+  ): Project => ({
+    ...project,
+    surfaces: project.surfaces.map((surface) => ({
+      ...surface,
+      layout: {
+        ...surface.layout,
+        gridInstallations: surface.layout.gridInstallations.map(change),
+      },
+    })),
+  });
+
+  test("replaces the automatic grid when the allowed system changes", () => {
+    const saved = apply(gridfinity, fill(gridfinity));
+    const changed = { ...saved, constraints: [only("opengrid")] };
+    const result = fill(changed, "t", true);
+    expect(result.placements.length).toBeGreaterThan(0);
+    expect(result.gridInstallations).toHaveLength(1);
+    expect(gridsOf(result)).toEqual(gridsOf(fill(changed, "u", true)));
+    expect(gridsOf(result)).not.toEqual(gridsOf(fill(gridfinity)));
+  });
+
+  test("removes the automatic grid when no box uses it", () => {
+    const saved = apply(gridfinity, fill(gridfinity));
+    const result = fill({ ...saved, constraints: [only("schaller")] });
+    expect(result.gridInstallations).toEqual([]);
+  });
+
+  test("keeps a grid of the user", () => {
+    const mine: GridInstallation = {
+      id: gridInstallationId("mine"),
+      origin: "user",
+      gridId: gridId("gridfinity"),
+      extent: rectMm(10, 10, 84, 84),
+      splitStrategy: { kind: "none" },
+    };
+    const project = apply(gridfinity, {
+      ...fill(gridfinity),
+      placements: [],
+      gridInstallations: [mine],
+    });
+    expect(fill(project).gridInstallations).toEqual([mine]);
+    expect(
+      fill({ ...project, constraints: [only("schaller")] }).gridInstallations,
+    ).toEqual([mine]);
+  });
+
+  test("grows with the drawer when a kept box is on it", () => {
+    const placements = [userBox("mine", "gridfinity-1x1x1", 84, 42)];
+    const constraints = [only("gridfinity")];
+    const small = chest({ ...drawer, placements, constraints });
+    const first = fill(small);
+    const large = chest({ ...drawer, width: 630, placements, constraints });
+    const saved = apply(small, first).surfaces[0];
+    const result = fill({
+      ...large,
+      surfaces: [{ ...saved, areas: large.surfaces[0].areas }],
+    });
+    expect(result.gridInstallations.map((grid) => grid.extent)).toEqual([
+      rectMm(0, 0, 630, 336),
+    ]);
+    expect(result.gridInstallations[0].id).toBe(first.gridInstallations[0].id);
+    expect(cellsOf(result)).toBe(15 * 8);
+  });
+
+  test("gives a kept box its grid when fill adds no box to the grid", () => {
+    const result = fill(
+      chest({
+        ...drawer,
+        placements: [userBox("mine", "gridfinity-1x1x1", 0, 0)],
+        constraints: [only("schaller")],
+      }),
+    );
+    expect(gridsOf(result)).toEqual(gridsOf(fill(gridfinity)));
+  });
+
+  test("keeps the tile and the split of an automatic grid", () => {
+    const tilePartId = partId("my-baseplate");
+    const splitStrategy = {
+      kind: "uniformGrid",
+      maxTileCellsX: 5,
+      maxTileCellsY: 4,
+    } as const;
+    const saved = withGrid(apply(gridfinity, fill(gridfinity)), (grid) => ({
+      ...grid,
+      tilePartId,
+      splitStrategy,
+    }));
+    const result = fill(saved, "t");
+    expect(result.gridInstallations).toEqual(
+      saved.surfaces[0].layout.gridInstallations,
+    );
+  });
+
+  test("does not rebuild a grid with a custom split", () => {
+    const saved = withGrid(apply(gridfinity, fill(gridfinity)), (grid) => ({
+      ...grid,
+      splitStrategy: { kind: "custom", tileExtents: [grid.extent] },
+    }));
+    const result = fill({ ...saved, constraints: [only("schaller")] }, "t");
+    expect(result.gridInstallations).toEqual(
+      saved.surfaces[0].layout.gridInstallations,
+    );
+  });
 });

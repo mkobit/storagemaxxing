@@ -231,6 +231,7 @@ describe("GridInstallation", () => {
     });
     const install: GridInstallation = GridInstallationSchema.parse({
       id: gridInstallationId("gi-1"),
+      origin: "user",
       gridId: gridId("opengrid-28"),
       extent,
       tilePartId: partId("opengrid-tile-6x6"),
@@ -242,6 +243,7 @@ describe("GridInstallation", () => {
 
     const customSplit = GridInstallationSchema.parse({
       id: gridInstallationId("gi-2"),
+      origin: "auto",
       gridId: gridId("gridfinity-42"),
       extent,
       splitStrategy: {

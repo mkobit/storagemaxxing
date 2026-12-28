@@ -1,5 +1,6 @@
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { Gap } from "@storagemaxxing/domain/Gap";
+import { isGridKeptOnRefill } from "@storagemaxxing/domain/GridInstallation";
 import type { SurfaceId } from "@storagemaxxing/domain/Ids";
 import { isKeptOnRefill } from "@storagemaxxing/domain/Placement";
 import {
@@ -65,6 +66,9 @@ const fillSurfaces = (
         input,
         replaced: original.layout.placements.filter(
           (placement) => !isKeptOnRefill(placement),
+        ),
+        replacedGrids: original.layout.gridInstallations.filter(
+          (grid) => !isGridKeptOnRefill(grid),
         ),
         taken: new Set([...idsOf(project), ...idsOf(progress.project)]),
       });

@@ -193,6 +193,7 @@ export const installation = (
   extra: Partial<GridInstallation> = {},
 ): GridInstallation => ({
   id: gridInstallationId("install"),
+  origin: "auto",
   gridId: gridId("grid"),
   extent: um(0, 0, cellsX * 28_000, cellsY * 28_000),
   tilePartId: partId("tile"),

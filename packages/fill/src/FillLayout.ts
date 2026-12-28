@@ -1,3 +1,4 @@
+import { findPartById } from "@storagemaxxing/catalog/catalogLookup";
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { Gap } from "@storagemaxxing/domain/Gap";
 import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
@@ -17,7 +18,7 @@ import type { Project } from "@storagemaxxing/domain/Project";
 import { isSameData } from "@storagemaxxing/domain/SameData";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { allowedContainers } from "./AllowedParts";
-import { toFillBox, toFillRect } from "./Boxes";
+import { boxesOverlap, toFillBox, toFillRect } from "./Boxes";
 import { boxConflicts } from "./Conflicts";
 import type { FillCatalog, FillSettings } from "./FillInput";
 import { gapsOf } from "./Gaps";
@@ -27,7 +28,7 @@ import {
   type ResolvedBox,
   type UnresolvedPlacement,
 } from "./KeptBoxes";
-import type { PlanGrid } from "./Lattice";
+import { latticesFor, type PlanGrid } from "./Lattice";
 import { newIds } from "./NewIds";
 import { createPackState, packArea } from "./Pack";
 import { variantsOf } from "./PartVariant";
@@ -54,6 +55,8 @@ export type FillRequest = {
   };
   /** The boxes that the refill replaces, for their IDs. */
   readonly replaced: readonly Placement[];
+  /** The grids that the refill builds again, for their IDs and tiles. */
+  readonly replacedGrids: readonly GridInstallation[];
   /** All IDs that a new box or grid must not have. */
   readonly taken: ReadonlySet<string>;
 };
@@ -73,12 +76,39 @@ const toPlacement = (spot: Spot, id: string): CatalogPlacement => ({
   constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
 });
 
+/** The grids of an area, with a grid for each kept box in it that needs one. */
+const gridsForKept = (
+  { catalog }: FillRequest["input"],
+  kept: readonly ResolvedBox[],
+  grids: readonly PlanGrid[],
+  area: FillArea,
+): readonly PlanGrid[] =>
+  kept
+    .filter((box) => boxesOverlap(box.nominal, area.box))
+    .flatMap(({ placement }) => {
+      const part =
+        placement.kind === "catalog"
+          ? findPartById(catalog.parts, placement.partId)
+          : undefined;
+      return part?.kind === "container"
+        ? variantsOf(part, catalog.grids).slice(0, 1)
+        : [];
+    })
+    .reduce<readonly PlanGrid[]>((current, { cells }) => {
+      if (cells === null) return current;
+      const added = latticesFor(cells, area.box, current).flatMap(
+        (lattice) => lattice.added ?? [],
+      );
+      return [...current, ...added];
+    }, grids);
+
 const fillArea = (
   { project, model, input }: FillRequest,
   kept: readonly ResolvedBox[],
   filled: Filled,
   area: FillArea,
 ): Filled => {
+  const grids = gridsForKept(input, kept, filled.grids, area);
   const parts = allowedContainers(project, model, area.id, input);
   const variants = parts.flatMap((part) =>
     variantsOf(part, input.catalog.grids),
@@ -87,7 +117,7 @@ const fillArea = (
   const state = createPackState(
     area.box,
     model.barriers,
-    { boxes: kept.map((box) => box.nominal), grids: filled.grids },
+    { boxes: kept.map((box) => box.nominal), grids },
     variants,
   );
   const placed = filled.spots.map((spot) => toPlacement(spot, "pending"));
@@ -133,18 +163,29 @@ const newPlacements = (
   }));
 };
 
+/** A new grid at the corner of an equal old grid is the old grid, resized. */
 const newInstallations = (
-  { model, taken, input }: FillRequest,
+  { model, taken, input, replacedGrids }: FillRequest,
   grids: readonly PlanGrid[],
 ): readonly GridInstallation[] => {
   const added = grids.slice(model.surface.layout.gridInstallations.length);
   const ids = newIds(`${input.settings.idSeed}-g`, added.length, taken);
-  return added.map(({ gridId, extent }, index) => ({
-    id: gridInstallationId(ids[index]),
-    gridId,
-    extent: toFillRect(extent),
-    splitStrategy: { kind: "none" },
-  }));
+  return added.map(({ gridId, extent }, index): GridInstallation => {
+    const old = replacedGrids.find(
+      (grid) =>
+        grid.gridId === gridId &&
+        grid.extent.x === extent.x0 &&
+        grid.extent.y === extent.y0,
+    );
+    return {
+      id: gridInstallationId(ids[index]),
+      origin: "auto",
+      gridId,
+      splitStrategy: { kind: "none" },
+      ...old,
+      extent: toFillRect(extent),
+    };
+  });
 };
 
 const planGrids = (

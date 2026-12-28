@@ -11,8 +11,8 @@ It does not divide areas, route channels, apply holder plug clearance, optimize,
 - The entry points are `fillSurface`, `fillScope`, `surfaceGaps` (in `Fill.ts`), and `compareSystems` (in `Compare.ts`).
 - A refill keeps each box for which `isKeptOnRefill` is true, unchanged. Problems of kept boxes are effects, not repairs.
 - The mix rule: for each system in the order of preference, put one box of each size from the largest to the smallest, and repeat until no box fits. For one size, the tallest part goes first.
-- An area gets a new grid only when a box uses it. The grid starts at the corner of the area. One area does not get two overlapping grids.
-- Fill keeps each installed grid. Comparison removes the grids of other systems that no kept box uses.
+- An area gets a new grid only when a box uses it, also when that box is a kept box. The grid starts at the corner of the area. One area does not get two overlapping grids.
+- Fill keeps each grid for which `isGridKeptOnRefill` is true, and builds the other grids again. Comparison also removes the grids of other systems that no kept box uses.
 - Gap reasons come from maximal empty rectangles (`splitFree`), not from a division into strips.
 - `FillBox` is the internal rectangle. It avoids schema validation in the inner loops.
 

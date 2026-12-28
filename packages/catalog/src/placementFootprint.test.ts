@@ -38,6 +38,7 @@ const custom = (rotation: 0 | 90): Placement => ({
 
 const grid = (id: string, width: number): GridInstallation => ({
   id: gridInstallationId(`${id}-${width}`),
+  origin: "auto",
   gridId: gridId(id),
   extent: rect(0, 0, width, 84_000),
   splitStrategy: { kind: "none" },

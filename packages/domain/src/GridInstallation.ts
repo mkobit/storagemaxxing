@@ -5,6 +5,7 @@ import {
 } from "@storagemaxxing/geometry/Micrometres";
 import { OutlineSchema, type Rect } from "@storagemaxxing/geometry/Outline";
 import { GridIdSchema, GridInstallationIdSchema, PartIdSchema } from "./Ids";
+import { OriginSchema } from "./Origin";
 
 /** Exact 2D coordinate in integer {@link Micrometres}, relative to a surface origin. */
 export const UmPointSchema = z
@@ -48,6 +49,8 @@ export type PrintBedSplitStrategy = z.infer<typeof PrintBedSplitStrategySchema>;
 export const GridInstallationSchema = z
   .object({
     id: GridInstallationIdSchema,
+    /** `auto`: from fill. `user`: added, moved, or resized by the user. */
+    origin: OriginSchema,
     gridId: GridIdSchema,
     /** Relative to the surface. */
     extent: GridRectSchema,
@@ -57,3 +60,13 @@ export const GridInstallationSchema = z
   .readonly();
 
 export type GridInstallation = z.infer<typeof GridInstallationSchema>;
+
+/**
+ * Fill builds the other grids again. A custom split has tiles for one extent,
+ * so its grid cannot change.
+ */
+export const isGridKeptOnRefill = ({
+  origin,
+  splitStrategy,
+}: GridInstallation): boolean =>
+  origin === "user" || splitStrategy.kind === "custom";

@@ -92,6 +92,7 @@ Obstruction
 ObstructionId
 ObstructionIdSchema
 ObstructionSchema
+OriginSchema
 ParamValue
 ParamValueSchema
 PartColor
@@ -179,6 +180,7 @@ hasUniqueEventIds
 isCatalogPlacement
 isCursorInRange
 isCustomPlacement
+isGridKeptOnRefill
 isKeptOnRefill
 isSameData
 isSystemAllowed
