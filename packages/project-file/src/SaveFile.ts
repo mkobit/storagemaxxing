@@ -1,13 +1,17 @@
 import { EventSchema, type Event } from "@storagemaxxing/domain/Event";
-import { ProjectSchema, type Project } from "@storagemaxxing/domain/Project";
-import { z } from "zod";
 import {
   capHistory,
   EMPTY_HISTORY,
   hasUniqueEventIds,
   isCursorInRange,
   type PlanHistory,
-} from "./History";
+} from "@storagemaxxing/domain/History";
+import { ProjectSchema, type Project } from "@storagemaxxing/domain/Project";
+import {
+  validateProject,
+  type ProjectIssue,
+} from "@storagemaxxing/domain/ProjectValidation";
+import { z } from "zod";
 import type { JsonRecord } from "./Json";
 import { CURRENT_SCHEMA_VERSION } from "./Migration";
 import { readPlanDocument, type PlanReadError } from "./PlanDocument";
@@ -28,6 +32,8 @@ export type SaveFileLoadResult =
       readonly plan: Project;
       readonly history: PlanHistory;
       readonly historyStatus: HistoryStatus;
+      /** Empty when the plan is consistent. */
+      readonly issues: readonly ProjectIssue[];
     }
   | { readonly ok: false; readonly error: PlanReadError };
 
@@ -106,11 +112,18 @@ const readHistory = ({ events, cursor }: JsonRecord): HistoryRead => {
 
 /**
  * Load a save file. `plan` is read as saved; events are never replayed. A bad
- * history does not block the plan: `historyStatus` reports the loss.
+ * history does not block the plan: `historyStatus` reports the loss. An
+ * inconsistent plan also loads, so that the user can reach it: `issues` lists
+ * the problems, and the caller must check them before it relies on a reference.
  */
 export const parseSaveFile = (json: string): SaveFileLoadResult => {
   const read = readPlanDocument(json);
   return read.ok
-    ? { ok: true, plan: read.plan, ...readHistory(read.document) }
+    ? {
+        ok: true,
+        plan: read.plan,
+        issues: validateProject(read.plan),
+        ...readHistory(read.document),
+      }
     : read;
 };

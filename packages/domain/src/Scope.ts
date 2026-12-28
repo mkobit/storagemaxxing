@@ -111,40 +111,20 @@ export const scopeMatchesContext = (
   }
 };
 
-/** Sort comparator ordering nearest scope first (`area < surface < group < project`). */
-export const compareScopesByPrecedence = (a: Scope, b: Scope): number =>
-  scopeRank(a) - scopeRank(b);
-
-/** Return the single highest-precedence item matching `context`, or `null`. */
+/**
+ * Return the nearest-scope item that matches `context`, or `null`. At the same
+ * scope, the later item wins.
+ */
 export const resolveNearestScoped = <T extends { readonly scope: Scope }>(
   items: readonly T[],
   context: ScopeContext,
-): T | null => {
-  const matching = items
-    .filter((item) => scopeMatchesContext(item.scope, context))
-    .toSorted((a, b) => compareScopesByPrecedence(a.scope, b.scope));
-  return matching[0] ?? null;
-};
-
-/**
- * Group matching items by `keyOf` and keep the nearest-scope winner for each key.
- * For ties at the same scope level, the later item in `items` wins.
- */
-export const resolveRulesByKey = <T extends { readonly scope: Scope }>(
-  items: readonly T[],
-  context: ScopeContext,
-  keyOf: (item: T) => string,
-): ReadonlyMap<string, T> =>
+): T | null =>
   items
     .filter((item) => scopeMatchesContext(item.scope, context))
-    .reduce<ReadonlyMap<string, T>>((acc, item) => {
-      const key = keyOf(item);
-      const current = acc.get(key);
-      if (
-        current === undefined ||
-        scopeRank(item.scope) <= scopeRank(current.scope)
-      ) {
-        return new Map([...acc, [key, item]]);
-      }
-      return acc;
-    }, new Map<string, T>());
+    .reduce<T | null>(
+      (best, item) =>
+        best === null || scopeRank(item.scope) <= scopeRank(best.scope)
+          ? item
+          : best,
+      null,
+    );

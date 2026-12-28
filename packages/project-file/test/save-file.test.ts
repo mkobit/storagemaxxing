@@ -1,4 +1,6 @@
 import { describe, expect, test } from "bun:test";
+import { partId } from "@storagemaxxing/domain/Ids";
+import { diffProjects } from "@storagemaxxing/domain/ProjectSlice";
 import {
   parseSaveFile,
   serializeSaveFile,
@@ -6,7 +8,7 @@ import {
   type HistoryStatus,
   type SaveFileWriteError,
 } from "../src/SaveFile";
-import type { PlanHistory } from "../src/History";
+import type { PlanHistory } from "@storagemaxxing/domain/History";
 import { chestProject, renameEvent, renameEvents } from "./fixtures";
 
 const plan = chestProject();
@@ -39,6 +41,7 @@ describe("save and load", () => {
       plan,
       history: { events: renameEvents(3), cursor: 2 },
       historyStatus: { kind: "complete" },
+      issues: [],
     });
   });
 
@@ -106,7 +109,59 @@ describe("unusable history", () => {
       plan,
       history: { events: [], cursor: 0 },
       historyStatus,
+      issues: [],
     });
+  });
+});
+
+describe("entity deltas", () => {
+  test("an event with added, removed, and linked entities survives a load", () => {
+    const next = {
+      ...plan,
+      surfaces: plan.surfaces.slice(1),
+      partLinks: { [partId("schaller-1x2")]: "https://example.com/bin" },
+    };
+    const events = [{ ...renameEvent(0), delta: diffProjects(plan, next) }];
+    const saved = serializeSaveFile(next, { events, cursor: 1 });
+    const loaded = saved.ok && parseSaveFile(saved.json);
+    expect(loaded && loaded.ok && loaded.history.events).toEqual(events);
+  });
+});
+
+describe("part links", () => {
+  test("a replaced link survives save and load", () => {
+    const linked = {
+      ...plan,
+      partLinks: { [partId("schaller-1x2")]: "https://example.com/bin" },
+    };
+    const saved = serializeSaveFile(linked, { events: [], cursor: 0 });
+    const loaded = saved.ok && parseSaveFile(saved.json);
+    expect(loaded && loaded.ok && loaded.plan.partLinks).toEqual(
+      linked.partLinks,
+    );
+  });
+
+  test("a link that is not http is not read", () => {
+    const json = documentWith({
+      plan: { ...plan, partLinks: { bin: "javascript:alert(1)" } },
+    });
+    expect(parseSaveFile(json)).toEqual({ ok: false, error: "invalid-plan" });
+  });
+});
+
+describe("inconsistent plans", () => {
+  test("a saved plan with a missing reference still loads and says so", () => {
+    const broken = { ...plan, groups: [] };
+    const saved = serializeSaveFile(broken, { events: [], cursor: 0 });
+    const loaded = saved.ok && parseSaveFile(saved.json);
+    expect(loaded && loaded.ok && loaded.plan).toEqual(broken);
+    expect(loaded && loaded.ok && loaded.issues).toEqual(
+      broken.surfaces.map((surface) => ({
+        kind: "missing-group",
+        surfaceId: surface.id,
+        groupId: surface.groupId,
+      })),
+    );
   });
 });
 

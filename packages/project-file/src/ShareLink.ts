@@ -1,4 +1,8 @@
 import { ProjectSchema, type Project } from "@storagemaxxing/domain/Project";
+import {
+  validateProject,
+  type ProjectIssue,
+} from "@storagemaxxing/domain/ProjectValidation";
 import { deflateSync, inflateSync } from "fflate";
 import { base64UrlToBytes, bytesToBase64Url } from "./Base64Url";
 import { canonicalJson } from "./Json";
@@ -14,28 +18,35 @@ const MAX_SHARE_DOCUMENT_BYTES = 1_048_576;
 
 const PAYLOAD = /^([1-9]\d*)\.(.*)$/s;
 
+type InconsistentPlan = {
+  readonly ok: false;
+  readonly error: "inconsistent-plan";
+  readonly issues: readonly ProjectIssue[];
+};
+
 export type ShareEncodeResult =
   | { readonly ok: true; readonly payload: string }
-  | { readonly ok: false; readonly error: "invalid-plan" | "too-large" };
+  | { readonly ok: false; readonly error: "invalid-plan" | "too-large" }
+  | InconsistentPlan;
 
 export type ShareDecodeError = PlanReadError | "invalid-encoding" | "too-large";
 
 export type ShareDecodeResult =
   | { readonly ok: true; readonly plan: Project }
-  | { readonly ok: false; readonly error: ShareDecodeError };
+  | { readonly ok: false; readonly error: ShareDecodeError }
+  | InconsistentPlan;
 
-/**
- * Encode the current plan, without history, as `<version>.<base64url>` of
- * deflated canonical JSON. The caller puts the payload in a URL.
- */
-export const encodeSharePayload = (plan: Project): ShareEncodeResult => {
-  const parsed = ProjectSchema.safeParse(plan);
-  if (!parsed.success) return { ok: false, error: "invalid-plan" };
+/** A link carries only a consistent plan, in both directions. */
+const checkPlan = (plan: Project): InconsistentPlan | null => {
+  const issues = validateProject(plan);
+  return issues.length === 0
+    ? null
+    : { ok: false, error: "inconsistent-plan", issues };
+};
+
+const compress = (plan: Project): ShareEncodeResult => {
   const bytes = new TextEncoder().encode(
-    canonicalJson({
-      schemaVersion: CURRENT_SCHEMA_VERSION,
-      plan: parsed.data,
-    }),
+    canonicalJson({ schemaVersion: CURRENT_SCHEMA_VERSION, plan }),
   );
   if (bytes.length > MAX_SHARE_DOCUMENT_BYTES) {
     return { ok: false, error: "too-large" };
@@ -45,6 +56,16 @@ export const encodeSharePayload = (plan: Project): ShareEncodeResult => {
   return payload.length > MAX_SHARE_PAYLOAD_LENGTH
     ? { ok: false, error: "too-large" }
     : { ok: true, payload };
+};
+
+/**
+ * Encode the current plan, without history, as `<version>.<base64url>` of
+ * deflated canonical JSON. The caller puts the payload in a URL.
+ */
+export const encodeSharePayload = (plan: Project): ShareEncodeResult => {
+  const parsed = ProjectSchema.safeParse(plan);
+  if (!parsed.success) return { ok: false, error: "invalid-plan" };
+  return checkPlan(parsed.data) ?? compress(parsed.data);
 };
 
 type InflateResult =
@@ -76,7 +97,8 @@ const decodeData = (encoded: string): ShareDecodeResult => {
   const inflated = inflateText(data);
   if (!inflated.ok) return inflated;
   const read = readPlanDocument(inflated.text);
-  return read.ok ? { ok: true, plan: read.plan } : read;
+  if (!read.ok) return read;
+  return checkPlan(read.plan) ?? { ok: true, plan: read.plan };
 };
 
 /** Decode a payload from an untrusted link. */

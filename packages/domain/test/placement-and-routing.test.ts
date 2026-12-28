@@ -18,6 +18,7 @@ import {
 import {
   cableRouteId,
   connectionId,
+  dividerId,
   gridId,
   gridInstallationId,
   keepTogetherGroupId,
@@ -87,6 +88,7 @@ describe("Placement discriminated union and constraints", () => {
       CatalogPlacementSchema.parse({
         kind: "catalog",
         id: placementId("pl-1"),
+        origin: "auto",
         partId: partId("gridfinity-bin-2x3"),
         params: {
           heightUnits: paramVal,
@@ -117,6 +119,7 @@ describe("Placement discriminated union and constraints", () => {
       CustomPlacementSchema.parse({
         kind: "custom",
         id: placementId("pl-custom"),
+        origin: "user",
         width: mmToUm(100),
         depth: mmToUm(50),
         height: mmToUm(40),
@@ -146,6 +149,7 @@ describe("Placement discriminated union and constraints", () => {
     const holder = PlacementSchema.parse({
       kind: "catalog",
       id: placementId("pl-psu"),
+      origin: "user",
       partId: partId("psu-holder"),
       position: createUmPoint(mmToUm(20), mmToUm(20)),
       rotation: 0,
@@ -155,11 +159,25 @@ describe("Placement discriminated union and constraints", () => {
     expect(getHolderClearanceZone(holder)).toEqual(clearance);
   });
 
+  test("requires an origin", () => {
+    expect(
+      PlacementSchema.safeParse({
+        kind: "catalog",
+        id: placementId("pl-1"),
+        partId: partId("bin"),
+        position: createUmPoint(mmToUm(0), mmToUm(0)),
+        rotation: 0,
+        constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+      }).success,
+    ).toBe(false);
+  });
+
   test("rejects catalog placement without partId and custom placement with non-positive dimension", () => {
     expect(() =>
       PlacementSchema.parse({
         kind: "catalog",
         id: placementId("bad-1"),
+        origin: "auto",
         position: createUmPoint(mmToUm(0), mmToUm(0)),
         rotation: 0,
         constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
@@ -169,6 +187,7 @@ describe("Placement discriminated union and constraints", () => {
       PlacementSchema.parse({
         kind: "custom",
         id: placementId("bad-2"),
+        origin: "auto",
         width: mmToUm(0),
         depth: mmToUm(50),
         height: mmToUm(40),
@@ -183,12 +202,15 @@ describe("Placement discriminated union and constraints", () => {
 describe("Divider segment geometry", () => {
   test("validates non-zero length and rejects degenerate zero-length segment", () => {
     const valid = DividerSegmentSchema.parse({
+      id: dividerId("d-1"),
+      partId: partId("neogrid"),
       start: createUmPoint(mmToUm(0), mmToUm(100)),
       end: createUmPoint(mmToUm(300), mmToUm(100)),
       thickness: mmToUm(4),
       height: mmToUm(80),
     });
     const zeroLength = DividerSegmentSchema.parse({
+      id: dividerId("d-2"),
       start: createUmPoint(mmToUm(100), mmToUm(100)),
       end: createUmPoint(mmToUm(100), mmToUm(100)),
       thickness: mmToUm(4),
@@ -200,7 +222,7 @@ describe("Divider segment geometry", () => {
 });
 
 describe("GridInstallation", () => {
-  test("retains gridId, position, extent, optional tilePartId, and split strategy", () => {
+  test("retains gridId, extent, optional tilePartId, and split strategy", () => {
     const extent = createRect(mmToUm(0), mmToUm(0), mmToUm(336), mmToUm(224));
     const strategy: PrintBedSplitStrategy = PrintBedSplitStrategySchema.parse({
       kind: "uniformGrid",
@@ -210,7 +232,6 @@ describe("GridInstallation", () => {
     const install: GridInstallation = GridInstallationSchema.parse({
       id: gridInstallationId("gi-1"),
       gridId: gridId("opengrid-28"),
-      position: createUmPoint(mmToUm(0), mmToUm(0)),
       extent,
       tilePartId: partId("opengrid-tile-6x6"),
       splitStrategy: strategy,
@@ -222,7 +243,6 @@ describe("GridInstallation", () => {
     const customSplit = GridInstallationSchema.parse({
       id: gridInstallationId("gi-2"),
       gridId: gridId("gridfinity-42"),
-      position: createUmPoint(mmToUm(10), mmToUm(10)),
       extent,
       splitStrategy: {
         kind: "custom",

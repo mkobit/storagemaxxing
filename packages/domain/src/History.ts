@@ -1,4 +1,4 @@
-import type { Event } from "@storagemaxxing/domain/Event";
+import type { Event } from "./Event";
 
 /** Largest number of events that a saved history keeps. */
 export const MAX_HISTORY_EVENTS = 200;
@@ -39,3 +39,12 @@ export const capHistory = (history: PlanHistory): PlanHistory => {
     cursor: history.cursor - dropped,
   };
 };
+
+/**
+ * Add a new change: drop the undone tail, add the event, and apply the cap.
+ */
+export const appendEvent = (history: PlanHistory, event: Event): PlanHistory =>
+  capHistory({
+    events: [...history.events.slice(0, history.cursor), event],
+    cursor: history.cursor + 1,
+  });

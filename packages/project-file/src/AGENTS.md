@@ -8,7 +8,8 @@ This package reads and writes plans: the versioned save file, the share-link pay
 
 - A save file is `{ schemaVersion, plan, events, cursor }`. A load reads `plan` as saved and never replays `events`.
 - `cursor` is the number of events that are applied to the plan, from `0` to `events.length`.
-- The history keeps at most 200 events. The oldest applied events go first. If the cursor is less than the number of events to drop, the rest goes from the newest end.
+- The history type, its cursor, and the limit of 200 events are in `domain/`.
+- `parseSaveFile` loads an inconsistent plan and returns the `issues` of `validateProject`, so that a saved plan stays reachable. The share functions refuse an inconsistent plan with `inconsistent-plan` and the issues.
 - An unknown field is a failed read, so that the next save cannot lose data. A change to the domain schemas needs a new `schemaVersion` and a migration step.
 - A share payload is `1.<base64url>` of deflated JSON `{ schemaVersion, plan }`.
 - `fflate` does the compression. It is synchronous, has no dependencies, gives the same bytes on each platform, and can inflate into a buffer of fixed size. `CompressionStream` is asynchronous and its output depends on the browser.
@@ -17,7 +18,6 @@ This package reads and writes plans: the versioned save file, the share-link pay
 
 ```ts-exports
 CURRENT_SCHEMA_VERSION
-EMPTY_HISTORY
 HistoryDropReason
 HistoryStatus
 ImportChoice
@@ -26,9 +26,7 @@ ImportOption
 ImportResult
 JsonParseResult
 JsonRecord
-MAX_HISTORY_EVENTS
 PlanDocumentResult
-PlanHistory
 PlanReadError
 SaveFileLoadResult
 SaveFileWriteError
@@ -41,11 +39,8 @@ applyImport
 base64UrlToBytes
 bytesToBase64Url
 canonicalJson
-capHistory
 decodeSharePayload
 encodeSharePayload
-hasUniqueEventIds
-isCursorInRange
 isJsonRecord
 listImportOptions
 migrateDocument

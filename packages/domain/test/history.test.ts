@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
+  appendEvent,
   capHistory,
   isCursorInRange,
   MAX_HISTORY_EVENTS,
+  type PlanHistory,
 } from "../src/History";
-import { renameEvents } from "./fixtures";
+import { renameEvent, renameEvents } from "./fixtures";
 
 describe("cursor", () => {
   test.each([
@@ -48,5 +50,34 @@ describe("cap", () => {
     expect<unknown>([events[0].id, events[199].id, capped.cursor]).toEqual([
       ...expected,
     ]);
+  });
+});
+
+describe("append", () => {
+  const ids = (history: PlanHistory) => history.events.map((event) => event.id);
+
+  test.each([
+    ["at the end", 3, ["event-0", "event-1", "event-2", "event-9"], 4],
+    ["after an undo, drops the undone tail", 1, ["event-0", "event-9"], 2],
+    ["after all events are undone", 0, ["event-9"], 1],
+  ])("%s", (_label, cursor, expected, newCursor) => {
+    const history = { events: renameEvents(3), cursor };
+    const next = appendEvent(history, renameEvent(9));
+    expect<unknown>(ids(next)).toEqual(expected);
+    expect(next.cursor).toBe(newCursor);
+    expect(history.events).toHaveLength(3);
+  });
+
+  test("drops the oldest event at the cap", () => {
+    const next = appendEvent(
+      { events: renameEvents(200), cursor: 200 },
+      renameEvent(200),
+    );
+    expect(next.events).toHaveLength(200);
+    expect<unknown>([next.events[0].id, next.events[199].id]).toEqual([
+      "event-1",
+      "event-200",
+    ]);
+    expect(next.cursor).toBe(200);
   });
 });

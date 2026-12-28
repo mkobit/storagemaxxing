@@ -13,7 +13,8 @@ import {
   SurfaceShapeSchema,
   type DisplayUnit,
 } from "./Planning";
-import type { ScopeContext } from "./Scope";
+import { PartLinksSchema } from "./PartLinks";
+import { scopeMatchesContext, type Scope, type ScopeContext } from "./Scope";
 
 /** Root planning aggregate holding groups, shapes, surfaces, and scoped constraints. */
 export const ProjectSchema = z
@@ -25,6 +26,8 @@ export const ProjectSchema = z
     surfaceShapes: z.array(SurfaceShapeSchema).readonly(),
     surfaces: z.array(SurfaceSchema).readonly(),
     constraints: z.array(ConstraintSchema).readonly(),
+    /** Links that the user put in place of catalog links. */
+    partLinks: PartLinksSchema,
   })
   .readonly();
 
@@ -43,7 +46,24 @@ export const createEmptyProject = (
   surfaceShapes: [],
   surfaces: [],
   constraints: [],
+  partLinks: {},
 });
+
+/** Surfaces that `scope` covers, in project order. */
+export const listScopeSurfaces = (
+  project: Project,
+  scope: Scope,
+): readonly Project["surfaces"][number][] =>
+  project.surfaces.filter((surface) =>
+    scopeMatchesContext(scope, {
+      projectId: project.id,
+      groupId: surface.groupId,
+      surfaceId: surface.id,
+      areaId: surface.areas.find(
+        (area) => scope.kind === "area" && area.id === scope.areaId,
+      )?.id,
+    }),
+  );
 
 /** Build the {@link ScopeContext} for a surface (and optional area) within `project`. */
 export const findSurfaceScopeContext = (

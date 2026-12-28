@@ -14,19 +14,16 @@ import {
 import {
   areaScope,
   AreaScopeSchema,
-  compareScopesByPrecedence,
   groupScope,
   GroupScopeSchema,
   projectScope,
   ProjectScopeSchema,
   resolveNearestScoped,
-  resolveRulesByKey,
   SCOPE_PRECEDENCE,
   scopeMatchesContext,
   scopeRank,
   surfaceScope,
   SurfaceScopeSchema,
-  type Scope,
   type ScopeContext,
   type ScopeKind,
 } from "../src/Scope";
@@ -39,7 +36,6 @@ import {
   KeepAtLeastRuleSchema,
   resolveAllowedSystems,
   resolveEffectiveConstraints,
-  resolveKeepAtLeastRules,
   type Constraint,
   type ConstraintRule,
   type ConstraintStrength,
@@ -105,22 +101,6 @@ describe("Scope precedence and matching", () => {
     );
   });
 
-  test("compareScopesByPrecedence sorts nearest scope first", () => {
-    const scopes: readonly Scope[] = [
-      projectScope(proj),
-      groupScope(grp),
-      areaScope(surf, areaFront),
-      surfaceScope(surf),
-    ];
-    const sorted = scopes.toSorted(compareScopesByPrecedence);
-    expect(sorted.map((s) => s.kind)).toEqual([
-      "area",
-      "surface",
-      "group",
-      "project",
-    ]);
-  });
-
   test("scopeMatchesContext rejects mismatched or missing ancestor fields", () => {
     expect(scopeMatchesContext(projectScope(proj), fullContext)).toBe(true);
     expect(scopeMatchesContext(groupScope(grp), fullContext)).toBe(true);
@@ -159,19 +139,6 @@ describe("Scope precedence and matching", () => {
     expect(
       resolveNearestScoped(items, { projectId: projectId("unknown") }),
     ).toBeNull();
-  });
-
-  test("resolveRulesByKey picks nearest scope independently per key", () => {
-    const items = [
-      { key: "k1", value: "project", scope: projectScope(proj) },
-      { key: "k2", value: "project", scope: projectScope(proj) },
-      { key: "k1", value: "surface", scope: surfaceScope(surf) },
-      { key: "k2", value: "group", scope: groupScope(grp) },
-      { key: "k1", value: "area", scope: areaScope(surf, areaFront) },
-    ];
-    const resolved = resolveRulesByKey(items, fullContext, (i) => i.key);
-    expect(resolved.get("k1")?.value).toBe("area");
-    expect(resolved.get("k2")?.value).toBe("group");
   });
 });
 
@@ -215,7 +182,7 @@ describe("Constraints resolution", () => {
     }),
   ];
 
-  test("allowedSystems resolves by nearest scope: area > surface > group > project", () => {
+  test("hard allowedSystems resolves by nearest scope: area > surface > group > project", () => {
     expect(resolveAllowedSystems(constraints, fullContext)).toEqual([sysAkro]);
     expect(
       resolveAllowedSystems(constraints, {
@@ -223,7 +190,7 @@ describe("Constraints resolution", () => {
         groupId: grp,
         surfaceId: surf,
       }),
-    ).toEqual([sysSchaller]);
+    ).toEqual([sysGridfinity, sysSchaller]);
     expect(
       resolveAllowedSystems(constraints, { projectId: proj, groupId: grp }),
     ).toEqual([sysGridfinity, sysSchaller]);
@@ -239,13 +206,6 @@ describe("Constraints resolution", () => {
     expect(isSystemAllowed(constraints, fullContext, sysGridfinity)).toBe(
       false,
     );
-  });
-
-  test("resolveKeepAtLeastRules uses nearest scope per partId", () => {
-    const keepRules = resolveKeepAtLeastRules(constraints, fullContext);
-    expect(keepRules).toHaveLength(1);
-    expect(keepRules[0]?.id).toBe(constraintId("c-keep-surf"));
-    expect(keepRules[0]?.strength).toBe("hard");
   });
 
   test("resolveEffectiveConstraints filters strictly to matching scopes", () => {
