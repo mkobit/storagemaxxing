@@ -2,7 +2,7 @@
 
 ## Status
 
-This is the result of the discussions with the owner from 2026-12-25 to 2026-12-28 (sm-nagj.1, sm-l9t3.1, sm-nagj.7).
+This is the result of the discussions with the owner from 2026-12-25 to 2026-12-28 (sm-nagj.1, sm-l9t3.1, sm-nagj.7, sm-nagj.8).
 It defines the words for code, beads, design documents, and the screen. No other document has a second word list.
 It describes the wanted model. The code still uses some old names: see [words to replace](#words-to-replace).
 A choice marked **provisional** is not confirmed by the owner.
@@ -11,23 +11,25 @@ A choice marked **provisional** is not confirmed by the owner.
 
 Use one word for one concept. These terms are sufficient for drawers, counters, and bins.
 
-| Code         | On the screen                 | Meaning                                                                 | Example                    |
-| ------------ | ----------------------------- | ----------------------------------------------------------------------- | -------------------------- |
-| `Project`    | Project                       | Everything that the user plans and saves together                       | Home                       |
-| `Group`      | Its name                      | A named set of surfaces. A surface is in zero or one group              | STORKLINTA chest, kitchen  |
-| `Surface`    | Drawer, counter, desk         | One flat face with an outline and a clear height in front of it         | Drawer 1                   |
-| `Zone`       | Zone, or its name             | A named region of a surface that has its own rules                      | Front left, drawer slide   |
-| `Layout`     | Layout                        | The arrangement on one surface. Each surface has one                    |                            |
-| `System`     | Its name                      | A family of parts                                                       | Gridfinity, Schaller       |
-| `Part`       | Product name                  | A catalog entry for something to buy, print, or cut                     | Schaller 1×2 bin           |
-| `PlacedPart` | Bin, custom container, holder | One part at one position in a layout                                    | The bin at the front left  |
-| `Grid`       | Grid                          | A spacing pattern. It is not a physical object                          | 42 mm, 28 mm               |
-| `Base`       | Baseplate, board              | An optional physical layer that parts sit on or attach to               | Gridfinity baseplate       |
-| `Mount`      | Mounting                      | One permitted way for a part to sit: loose, on a grid, or on a base     | A bin on a baseplate       |
-| `Rule`       | Rule                          | A limit, a choice, or a quantity for a project, group, surface, or zone | Prefer Gridfinity          |
-| `Gap`        | Empty space                   | A calculated region that no part occupies, with one reason              | Off grid                   |
-| `BomItem`    | Part and quantity             | One thing to buy, print, or cut, with its count                         | 12 × Schaller 1×2 bin, red |
-| `Event`      | Change                        | One change to the project, with its effect on each surface              | Moved a bin                |
+| Code            | On the screen                 | Meaning                                                                 | Example                     |
+| --------------- | ----------------------------- | ----------------------------------------------------------------------- | --------------------------- |
+| `Project`       | Project                       | Everything that the user plans and saves together                       | Home                        |
+| `Group`         | Its name                      | A named set of surfaces. A surface is in zero or one group              | STORKLINTA chest, kitchen   |
+| `Surface`       | Drawer, counter, desk         | One flat face with an outline and a clear height in front of it         | Drawer 1                    |
+| `Zone`          | Zone, or its name             | A named region of a surface that has its own rules                      | Front left, drawer slide    |
+| `Layout`        | Layout                        | The arrangement on one surface. Each surface has one                    |                             |
+| `System`        | Its name                      | A family of parts                                                       | Gridfinity, Schaller        |
+| `Part`          | Product name                  | A catalog entry for something to buy, print, or cut                     | Schaller 1×2 bin            |
+| `Pack`          | Pack                          | A product that contains a fixed number of one or more parts             | A pack of 25 drawer bins    |
+| `InventoryItem` | Inventory                     | A pack or a part that the project can use, with its count               | 2 packs, or 6 boxes at home |
+| `PlacedPart`    | Bin, custom container, holder | One part at one position in a layout                                    | The bin at the front left   |
+| `Grid`          | Grid                          | A spacing pattern. It is not a physical object                          | 42 mm, 28 mm                |
+| `Base`          | Baseplate, board              | An optional physical layer that parts sit on or attach to               | Gridfinity baseplate        |
+| `Mount`         | Mounting                      | One permitted way for a part to sit: loose, on a grid, or on a base     | A bin on a baseplate        |
+| `Rule`          | Rule                          | A limit, a choice, or a quantity for a project, group, surface, or zone | Prefer Gridfinity           |
+| `Gap`           | Empty space                   | A calculated region that no part occupies, with one reason              | Off grid                    |
+| `BomItem`       | Part and quantity             | One thing to buy, print, or cut, with its count                         | 12 × Schaller 1×2 bin, red  |
+| `Event`         | Change                        | One change to the project, with its effect on each surface              | Moved a bin                 |
 
 A part has a kind: container, divider, channel, or holder.
 "Bin" is a familiar word for a container. Use it on the screen, but not for a different kind of part.
@@ -55,6 +57,7 @@ classDiagram
   Project "1" *-- "many" Surface
   Project "1" *-- "many" SurfaceShape
   Project "1" *-- "many" Rule
+  Project "1" *-- "many" InventoryItem
   Project "1" *-- "many" Event : has history
   Group "0..1" o-- "many" Surface
   Surface "many" --> "1" SurfaceShape : has size from
@@ -69,13 +72,16 @@ classDiagram
   PlacedPart "many" --> "0..1" Part
   PlacedPart "many" --> "1" Mount
   System "1" *-- "many" Part
+  System "1" *-- "many" Pack
+  Pack "many" --> "1..*" Part : contains
+  InventoryItem "many" --> "1" Pack : or a part
   Part "1" *-- "1..*" Mount : permits
   Rule "many" --> "1" Scope : applies to
 ```
 
-- **Saved:** projects, groups, surfaces, shapes, zones, rules, grids in a layout, bases, placed parts, and events.
-- **Calculated:** empty space, BOM items, tiles, conflicts, the height offset of a base, and the result of each rule.
-- **Catalog:** systems, parts, grids, and mounts. The user cannot edit them.
+- **Saved:** projects, groups, surfaces, shapes, zones, rules, grids in a layout, bases, placed parts, inventory items, imported systems, and events.
+- **Calculated:** empty space, BOM items, tiles, conflicts, the height offset of a base, left-over parts, and the result of each rule.
+- **Catalog:** systems, parts, packs, grids, and mounts. The user cannot edit the built-in catalog, but can import a system into a project.
 
 `SurfaceShape` is the outline and the clear height that surfaces of the same size share.
 It is not an object on the screen. When the user resizes a drawer that shares its size, the app asks: all of them, or only this one.
@@ -131,6 +137,50 @@ Drawer
 - The user can slide a grid with its base, for example to move the off-grid strip from the back to the front. The bins on it stay in their cells.
 - There are no bases on bases and no stacked bins.
 
+### Parts that do not fill their cells
+
+A part on a grid uses full cells, also when its body is smaller.
+For example, an adapter with a body of 3.5 × 3.5 cells uses 4 × 4 cells.
+On a grid of 6 × 6 cells, an L-shaped region with a width of 2 cells stays free for other parts.
+The strip between the body and the edge of its cells is off grid, except for the normal clearance of the part.
+
+- A catalog part and a custom container both have a body size and a size in cells.
+- Fill puts a part only where one of its mounts permits it, so it does not put a loose box on the cells of a grid. Loose bins go into a different zone of the same drawer.
+- This result must come from the mounts in the data. Do not write a special case for loose parts or for one system, because a user can later want to put a loose box there.
+
+## Packs and inventory
+
+A user can try a product before they buy it, or plan with containers that they have.
+The inventory is the list of what the project can use. All drawers share it.
+
+| The user has or considers      | In the inventory                             |
+| ------------------------------ | -------------------------------------------- |
+| Two orders of different packs  | One item for each pack                       |
+| Two of the same pack           | One item with a count of 2                   |
+| Food containers from a kitchen | One item for each size, with its count       |
+| Bins to print                  | Nothing. A part has no limit without an item |
+
+- A product that the user imports is a system with its parts and its packs. It has no special type.
+- A part in the inventory has a maximum: the sum of its items. A part that is not in the inventory has no limit.
+- An inventory item does not select a system. A rule, for example "use SpaceHacks", does that.
+- An item says if the user has it or may buy it. The BOM lists only what the user must buy, in complete packs.
+- The inventory is not a rule. A rule says what the user wants, and the inventory says what exists. If a rule asks for more parts than the inventory has, the rule is not met and the app gives the reason.
+- Left-over parts are the parts of the inventory that are not in a layout. The app shows their number for each size.
+- If the user adds more parts by hand than the inventory has, the parts stay and the app shows how many are missing.
+- Two parts from different products stay different parts, also when they have the same listed size.
+
+### Real sizes and tolerance
+
+A listed size is often not the real size, and a small difference can remove a full column of bins.
+There is no separate setting for a buffer. Two things that exist already are sufficient:
+
+- The user corrects the size of an imported part after they measure one. All bins of that part change.
+- The user blocks a strip at the edge of the drawer, which is a zone with a maximum height of 0.
+
+Example: two packs have 50 bins with listed sizes from 3 × 3 to 9 × 6 in, for three drawers of 24 × 15 3/4 in.
+All 50 fit, because eight bins of 3 in are exactly 24 in.
+With a blocked strip of 1 mm at the right edge, 35 fit.
+
 ## Rules
 
 | Rule type | Rules                             | If more than one applies                                             |
@@ -165,13 +215,13 @@ A setting belongs to one placed part and is not a rule. There is no single "lock
 
 The app calculates empty space. It has the same geometry as a zone, but it has no ID, no name, and no rules.
 
-| Reason    | On the screen | Meaning                                                                       |
-| --------- | ------------- | ----------------------------------------------------------------------------- |
-| Reserved  | Blocked       | A height limit lets no allowed part go here                                   |
-| Clearance | Clearance     | Space that a part or the drawer needs, for example a tolerance                |
-| Free      | Free          | A part can go here                                                            |
-| Off grid  | Off grid      | No allowed part fits, because the space is outside the full cells of the grid |
-| Too small | Too small     | No part of the allowed systems fits here                                      |
+| Reason    | On the screen | Meaning                                                                                                                   |
+| --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| Reserved  | Blocked       | A height limit lets no allowed part go here                                                                               |
+| Clearance | Clearance     | Space that a part needs around it, from the catalog                                                                       |
+| Free      | Free          | A part can go here                                                                                                        |
+| Off grid  | Off grid      | No allowed part fits, because the space is outside the full cells of the grid, or a part uses only a portion of its cells |
+| Too small | Too small     | No part of the allowed systems fits here                                                                                  |
 
 Parts and empty space together cover 100% of each surface.
 A base does not count as a part here, because the bins occupy the same area above it.
@@ -255,5 +305,7 @@ Expect to rewrite most of the current code. The new code must follow these rules
 | Shopping list, parts list                           | BOM                                                  |
 | `BomRow`, BOM line                                  | BomItem. A row is only for the CSV export            |
 | Divide an area                                      | Split a zone. A divider is a physical wall           |
+| Supply, stock, kit, set                             | Inventory or pack                                    |
+| Buffer                                              | The real size of a part, or a blocked zone           |
 | Lock                                                | The name of the setting, for example fixed position  |
 | `count`, `constraintsBySpace`, `system`             | Removed                                              |

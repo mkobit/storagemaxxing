@@ -193,7 +193,7 @@ flowchart TD
 
 ## Corrections after the term review
 
-The owner reviewed the terms on 2026-12-28 (sm-nagj.7).
+The owner reviewed the terms on 2026-12-28 (sm-nagj.7, sm-nagj.8).
 The [domain model](domain-model.md) has the result, and it is correct if another section of this document does not agree.
 The other sections and the code still use the old names until the follow-up beads change them.
 Make these changes before `apps/web` saves a plan with the new packages, because each one changes the saved data:
@@ -207,6 +207,20 @@ Make these changes before `apps/web` saves a plan with the new packages, because
 | `bom`          | Calculate tiles only for a base. Leave out the cells in a blocked region. A grid without a base has no warning                                                                                                                                                                                                                                                                                                                          |
 | `project-file` | Change the schema for snapshots, events, and shared links together                                                                                                                                                                                                                                                                                                                                                                      |
 | `store`        | Give the result of each rule, and test that supports and rules survive save, load, and undo                                                                                                                                                                                                                                                                                                                                             |
+
+The inventory needs these changes, also before `apps/web` saves a plan:
+
+| Package        | Change                                                                                                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog`      | A system can have packs. A container has a size in cells that can be larger than its body, also when it is custom                                                 |
+| `domain`       | A project saves its inventory items and its imported systems                                                                                                      |
+| `project-file` | Read the import document: systems with parts and packs, inventory, and surfaces. Include the inventory and the imported systems in a saved plan and a shared link |
+| `commands`     | Import a document, change an inventory item, and correct the size of an imported part. Each one is one event                                                      |
+| `fill`         | Use no more of a part than the inventory has, across all surfaces. Report the left-over parts. This extends the present fill and needs no solver                  |
+| `bom`          | Count complete packs, without what the user has, and list the unused parts                                                                                        |
+
+`domain` and `project-file` cannot import `catalog`, but a project must save its imported systems.
+Move the schemas of a system, a part, and a pack to `domain`. `catalog` keeps the built-in data and the lookups.
 
 ## Corrections after the design review
 

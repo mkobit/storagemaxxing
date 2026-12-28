@@ -7,25 +7,27 @@ Design the objects first, then the screens that contain them.
 ## The product
 
 A person measures a drawer and asks: which storage system fits best here, and what do I buy or print?
-The app shows a layout, compares systems, and makes a list of parts.
+The person can also try a pack from a store, or containers that they have, before they buy anything.
+The app shows a layout, what fits, what is left over, and makes a list of parts.
 The drawing is the main tool. The app is one workspace, not a sequence of steps.
 
 ## The objects
 
-| Object       | What it is                                                                   |
-| ------------ | ---------------------------------------------------------------------------- |
-| Project      | Everything that the user plans together                                      |
-| Group        | A chest or a room. A drawer can be in no group                               |
-| Drawer       | One flat face with a height. It can also be a counter or a desk              |
-| Zone         | A region of a drawer with its own rules. A zone can be inside another zone   |
-| Base         | A baseplate or a board below the bins. It is optional                        |
-| Bin          | One part at one position in the drawer                                       |
-| Empty space  | A region without a bin. The app calculates it and gives one reason           |
-| Rule         | A limit, a choice, or a quantity for a project, a group, a drawer, or a zone |
-| System       | A family of parts, for example Gridfinity, Schaller, Akro-Mils, or openGrid  |
-| Catalog part | A product that the user can add                                              |
-| BOM item     | One thing to buy, print, or cut, with its count                              |
-| Change       | One entry in the history                                                     |
+| Object         | What it is                                                                                 |
+| -------------- | ------------------------------------------------------------------------------------------ |
+| Project        | Everything that the user plans together                                                    |
+| Group          | A chest or a room. A drawer can be in no group                                             |
+| Drawer         | One flat face with a height. It can also be a counter or a desk                            |
+| Zone           | A region of a drawer with its own rules. A zone can be inside another zone                 |
+| Base           | A baseplate or a board below the bins. It is optional                                      |
+| Bin            | One part at one position in the drawer                                                     |
+| Empty space    | A region without a bin. The app calculates it and gives one reason                         |
+| Rule           | A limit, a choice, or a quantity for a project, a group, a drawer, or a zone               |
+| System         | A family of parts, for example Gridfinity, Schaller, Akro-Mils, or openGrid                |
+| Catalog part   | A product that the user can add                                                            |
+| Inventory item | A pack or a part that the project can use, with its count. All drawers share the inventory |
+| BOM item       | One thing to buy, print, or cut, with its count                                            |
+| Change         | One entry in the history                                                                   |
 
 ## How each design uses the objects
 
@@ -44,6 +46,14 @@ The drawing is the main tool. The app is one workspace, not a sequence of steps.
 - These are settings of a bin and not rules: pinned, fixed size, fixed drawer, and keep together. Do not show one lock.
 - A bin on a base belongs to the base. When the user slides the base, its bins move with it and stay in their cells.
 
+## Inventory
+
+- A pack has a fixed number of bins in one or more sizes. The user can have several packs, and also single containers.
+- For each size, show how many are placed and how many are left over. The user can drag a left-over bin into a drawer.
+- Say "have" or "may buy". A size from a store listing says "listed size", and the user can correct it.
+- A system without an inventory item has no limit, for example bins to print.
+- There is no buffer setting. The user corrects the size of a bin, or blocks a strip at the edge of the drawer.
+
 ## A bin on the drawing
 
 - Draw each bin to scale. A bin of 3 × 3 cells is larger than a bin of 2 × 3 cells.
@@ -58,6 +68,7 @@ The drawing is the main tool. The app is one workspace, not a sequence of steps.
 - The fill color of a bin shows its size. Bins of the same size have the same color.
 - The part color is the real color of the object. Show it as a small swatch. It can be clear.
 - The reasons for empty space are: free, clearance, off grid, too small, and blocked. Free, blocked, and wasted space must look different. Off grid and too small are wasted space.
+- A bin on a grid uses full cells. If its body is smaller, the rest of its cells is off grid.
 - Clearance is the small space around each bin. It is not a strip at the edge of the drawer.
 - Bins and empty space together are 100% of the drawer. A base is not counted.
 
