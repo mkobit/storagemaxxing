@@ -17,6 +17,8 @@ const DAG_ORDER = [
   "domain",
   "catalog",
   "project-file",
+  "fill",
+  "bom",
   "assembly",
   "packer",
   "store",
