@@ -44,12 +44,12 @@ export const PrintBedSplitStrategySchema = z.discriminatedUnion("kind", [
 
 export type PrintBedSplitStrategy = z.infer<typeof PrintBedSplitStrategySchema>;
 
-/** Optional grid mounted at a position and extent on a surface. */
+/** Optional grid mounted on a rectangle of a surface. */
 export const GridInstallationSchema = z
   .object({
     id: GridInstallationIdSchema,
     gridId: GridIdSchema,
-    position: UmPointSchema,
+    /** Relative to the surface. */
     extent: GridRectSchema,
     tilePartId: PartIdSchema.optional(),
     splitStrategy: PrintBedSplitStrategySchema,

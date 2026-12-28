@@ -93,7 +93,7 @@ The user can also add a container with their own dimensions, without a catalog p
 | --------- | ----------------------------------------------------------------------------- |
 | Clearance | Space that a part or the drawer needs, for example a tolerance                |
 | Reserved  | An obstruction from the user                                                  |
-| Off grid  | The surface is not a multiple of the grid pitch, so a strip stays at the edge |
+| Off grid  | No allowed part fits, because the space is outside the full cells of the grid |
 | Too small | No part of the allowed systems fits here                                      |
 | Free      | A part can go here                                                            |
 
@@ -134,7 +134,7 @@ Approved decisions for `sm-nagj.4`:
 - Cap saved history at 200 events.
 - Keep unique event IDs and a `parentId` field on each event so the schema is ready for future tree history without building branching UI now.
 - Each event carries a compact `{ before, after }` snapshot-delta on affected slices so undo, redo, and jump-to-event work after reload without replaying from event 0.
-- Use local storage or IndexedDB for MVP persistence instead of browser history.
+- Use IndexedDB for MVP persistence instead of browser history. Local storage is too small for 200 events.
 - Share links carry the current plan only, without event history.
 - Future Milestone 4 work will research IndexedDB and user-keyed server-side storage for sync and saved versions.
 - The allowed systems are a constraint. A surface does not have a system property.

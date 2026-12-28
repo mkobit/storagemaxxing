@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { partId } from "@storagemaxxing/domain/Ids";
 import { deflateSync, strToU8 } from "fflate";
 import {
   decodeSharePayload,
@@ -22,6 +23,14 @@ describe("share payload", () => {
     expect(decodeSharePayload(encode(plan))).toEqual({ ok: true, plan });
   });
 
+  test("round-trips a replaced part link", () => {
+    const plan = {
+      ...chestProject(),
+      partLinks: { [partId("schaller-1x2")]: "https://example.com/bin" },
+    };
+    expect(decodeSharePayload(encode(plan))).toEqual({ ok: true, plan });
+  });
+
   test("round-trips non-ASCII names", () => {
     const plan = chestProject("home", "Werkstatt Ø 工具 🧰 \ud800", 1);
     const decoded = decodeSharePayload(encode(plan));
@@ -36,6 +45,7 @@ describe("share payload", () => {
     const plan = chestProject();
     const reversed = {
       constraints: plan.constraints,
+      partLinks: plan.partLinks,
       surfaces: plan.surfaces,
       surfaceShapes: plan.surfaceShapes,
       groups: plan.groups,
@@ -84,6 +94,40 @@ describe("untrusted payload", () => {
 
   test.each(cases)("rejects %s", (_label, payload, error) => {
     expect(decodeSharePayload(payload)).toEqual({ ok: false, error });
+  });
+
+  const broken = { ...chestProject("home", "Home", 1), groups: [] };
+  const inconsistent = {
+    ok: false,
+    error: "inconsistent-plan",
+    issues: broken.surfaces.map((surface) => ({
+      kind: "missing-group",
+      surfaceId: surface.id,
+      groupId: surface.groupId,
+    })),
+  };
+
+  test("returns the issues of an inconsistent plan", () => {
+    const payload = payloadOf(
+      JSON.stringify({ schemaVersion: 1, plan: broken }),
+    );
+    expect<unknown>(decodeSharePayload(payload)).toEqual(inconsistent);
+  });
+
+  test("does not make a link for an inconsistent plan", () => {
+    expect<unknown>(encodeSharePayload(broken)).toEqual(inconsistent);
+  });
+
+  test("rejects a part link that is not http", () => {
+    const plan = {
+      ...chestProject(),
+      partLinks: { bin: "javascript:alert(1)" },
+    };
+    const payload = payloadOf(JSON.stringify({ schemaVersion: 1, plan }));
+    expect(decodeSharePayload(payload)).toEqual({
+      ok: false,
+      error: "invalid-plan",
+    });
   });
 
   test("does not make a link that it would refuse to read", () => {

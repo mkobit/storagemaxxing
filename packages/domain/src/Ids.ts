@@ -72,6 +72,11 @@ export type CableRouteId = z.infer<typeof CableRouteIdSchema>;
 export const cableRouteId = (value: string): CableRouteId =>
   CableRouteIdSchema.parse(value);
 
+export const DividerIdSchema = nonEmptyId.brand("DividerId");
+export type DividerId = z.infer<typeof DividerIdSchema>;
+export const dividerId = (value: string): DividerId =>
+  DividerIdSchema.parse(value);
+
 export const EventIdSchema = nonEmptyId.brand("EventId");
 export type EventId = z.infer<typeof EventIdSchema>;
 export const eventId = (value: string): EventId => EventIdSchema.parse(value);

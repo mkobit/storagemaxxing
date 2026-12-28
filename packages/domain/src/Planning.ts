@@ -100,12 +100,14 @@ export const SurfaceSchema = z
 
 export type Surface = z.infer<typeof SurfaceSchema>;
 
-/** Surfaces that belong together (for example, one piece of furniture or one room). */
+/**
+ * Surfaces that belong together (for example, one piece of furniture or one
+ * room). {@link Surface} `groupId` is the only record of membership.
+ */
 export const GroupSchema = z
   .object({
     id: GroupIdSchema,
     name: z.string().min(1),
-    surfaceIds: z.array(SurfaceIdSchema).readonly(),
   })
   .readonly();
 

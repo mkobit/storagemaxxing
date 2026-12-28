@@ -2,20 +2,18 @@ import { describe, expect, test } from "bun:test";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { createRect } from "@storagemaxxing/geometry/Outline";
 import {
-  applyProjectSlice,
   ConstraintEffectSchema,
-  ConstraintEffectStatusSchema,
-  EventDeltaSchema,
-  EventSchema,
-  ProjectSliceSchema,
   SurfaceEffectSchema,
   type ConstraintEffect,
-  type ConstraintEffectStatus,
-  type Event,
+  type SurfaceEffect,
+} from "../src/Effects";
+import { EventDeltaSchema, EventSchema, type Event } from "../src/Event";
+import {
+  applyProjectSlice,
+  ProjectSliceSchema,
   type ProjectSlice,
   type SnapshotDelta,
-  type SurfaceEffect,
-} from "../src/Event";
+} from "../src/ProjectSlice";
 import {
   GAP_REASON_PRECEDENCE,
   gapReasonRank,
@@ -48,18 +46,18 @@ import {
 import { createEmptyProject } from "../src/Project";
 
 describe("Gap precedence", () => {
-  test("strict precedence is reserved > clearance > off-grid > too-small > free", () => {
+  test("strict precedence is reserved > clearance > free > off-grid > too-small", () => {
     expect(GAP_REASON_PRECEDENCE).toEqual([
       "reserved",
       "clearance",
+      "free",
       "off-grid",
       "too-small",
-      "free",
     ]);
     expect(gapReasonRank("reserved")).toBeLessThan(gapReasonRank("clearance"));
-    expect(gapReasonRank("clearance")).toBeLessThan(gapReasonRank("off-grid"));
+    expect(gapReasonRank("clearance")).toBeLessThan(gapReasonRank("free"));
     expect(gapReasonRank("off-grid")).toBeLessThan(gapReasonRank("too-small"));
-    expect(gapReasonRank("too-small")).toBeLessThan(gapReasonRank("free"));
+    expect(gapReasonRank("free")).toBeLessThan(gapReasonRank("off-grid"));
 
     expect(
       resolveGapPrecedence(["free", "too-small", "off-grid", "clearance"]),
@@ -67,7 +65,8 @@ describe("Gap precedence", () => {
     expect(resolveGapPrecedence(["free", "reserved", "clearance"])).toBe(
       "reserved",
     );
-    expect(resolveGapPrecedence([])).toBe("free");
+    expect(resolveGapPrecedence(["off-grid", "free"])).toBe("free");
+    expect(resolveGapPrecedence([])).toBe("too-small");
   });
 
   test("identifies wasted gaps as off-grid or too-small only", () => {
@@ -98,7 +97,6 @@ describe("Planning hierarchy", () => {
     const group: Group = GroupSchema.parse({
       id: groupId("grp-1"),
       name: "Chest",
-      surfaceIds: [surfaceId("s-1")],
     });
     const obstruction: Obstruction = ObstructionSchema.parse({
       id: obstructionId("obs-1"),
@@ -141,17 +139,17 @@ describe("Event snapshot-delta and effects", () => {
     });
     const surfaceEffect: SurfaceEffect = SurfaceEffectSchema.parse({
       surfaceId: surfaceId("s-1"),
+      change: "changed",
       placementsAdded: 1,
       placementsRemoved: 0,
       placementsMoved: 2,
       gapAreaChanged: true,
     });
-    const status: ConstraintEffectStatus =
-      ConstraintEffectStatusSchema.parse("conflict");
     const constraintEffect: ConstraintEffect = ConstraintEffectSchema.parse({
-      constraintId: constraintId("c-1"),
-      status,
-      reason: "keepTogether conflicted with fixedPosition",
+      target: { kind: "rule", constraintId: constraintId("c-1") },
+      status: "conflict",
+      reason: "not-adjacent",
+      placementIds: [],
     });
     const ev: Event = EventSchema.parse({
       id: eventId("ev-2"),

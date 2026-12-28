@@ -9,6 +9,7 @@ import {
 import { PartColorSchema } from "./Colors";
 import { UmPointSchema } from "./GridInstallation";
 import {
+  DividerIdSchema,
   KeepTogetherGroupIdSchema,
   PartIdSchema,
   PlacementIdSchema,
@@ -69,8 +70,18 @@ export const DEFAULT_PLACEMENT_CONSTRAINTS: PlacementConstraints = {
   fixedSurface: false,
 };
 
+/** `auto`: from fill. `user`: added, moved, rotated, or swapped by the user. */
+const PlacementOriginSchema = z.enum(["auto", "user"]);
+
+export type PlacementOrigin = z.infer<typeof PlacementOriginSchema>;
+
 const SharedPlacementFields = {
   id: PlacementIdSchema,
+  origin: PlacementOriginSchema,
+  /**
+   * Minimum corner of the rotated nominal footprint (body plus clearance),
+   * relative to the surface.
+   */
   position: UmPointSchema,
   rotation: RotationQuarterTurnsSchema,
   label: z.string().min(1).optional(),
@@ -115,6 +126,8 @@ export type Placement = z.infer<typeof PlacementSchema>;
 /** Linear wall segment geometry for divider parts. */
 export const DividerSegmentSchema = z
   .object({
+    id: DividerIdSchema,
+    partId: PartIdSchema.optional(),
     start: UmPointSchema,
     end: UmPointSchema,
     thickness: PositiveUmSchema,
@@ -131,6 +144,21 @@ export const isCatalogPlacement = (
 export const isCustomPlacement = (
   placement: Placement,
 ): placement is CustomPlacement => placement.kind === "custom";
+
+/** True when a refill must keep the placement as it is. */
+export const isKeptOnRefill = (placement: Placement): boolean => {
+  const { fixedPosition, fixedSize, fixedSurface, keepTogether } =
+    placement.constraints;
+  return [
+    placement.origin === "user",
+    fixedPosition,
+    fixedSize,
+    fixedSurface,
+    keepTogether !== undefined,
+    placement.label !== undefined,
+    placement.partColor !== undefined,
+  ].includes(true);
+};
 
 /** Return the holder plug clearance zone when present, separate from part body geometry. */
 export const getHolderClearanceZone = (placement: Placement): Outline | null =>

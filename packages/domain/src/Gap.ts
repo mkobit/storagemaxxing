@@ -3,14 +3,14 @@ import { OutlineSchema } from "@storagemaxxing/geometry/Outline";
 
 /**
  * Strict precedence order for overlapping empty-region classifications:
- * `reserved > clearance > off-grid > too-small > free`.
+ * `reserved > clearance > free > off-grid > too-small`.
  */
 export const GAP_REASON_PRECEDENCE = [
   "reserved",
   "clearance",
+  "free",
   "off-grid",
   "too-small",
-  "free",
 ] as const;
 
 export const GapReasonSchema = z.enum(GAP_REASON_PRECEDENCE);
@@ -27,7 +27,7 @@ export const GapSchema = z
 
 export type Gap = z.infer<typeof GapSchema>;
 
-/** Lower rank means higher precedence (`reserved = 0` .. `free = 4`). */
+/** Lower rank means higher precedence (`reserved = 0` .. `too-small = 4`). */
 export const gapReasonRank = (reason: GapReason): number =>
   GAP_REASON_PRECEDENCE.indexOf(reason);
 
@@ -38,7 +38,7 @@ export const resolveGapPrecedence = (
   reasons.reduce<GapReason>(
     (best, candidate) =>
       gapReasonRank(candidate) < gapReasonRank(best) ? candidate : best,
-    "free",
+    "too-small",
   );
 
 /** True when a gap reason represents wasted space (`off-grid` or `too-small`). */

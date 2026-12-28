@@ -36,6 +36,7 @@ const outline = createRect(
 const placement = (surface: number, index: number): Placement => ({
   kind: "catalog",
   id: placementId(`placement-${surface}-${index}`),
+  origin: "auto",
   partId: partId(`schaller-${(index % 4) + 1}x2`),
   position: {
     x: micrometres((index % 6) * 101_600),
@@ -71,7 +72,6 @@ export const chestProject = (
     {
       id: groupId("chest"),
       name: "STORKLINTA chest",
-      surfaceIds: [1, 2, 3].map((n) => surfaceId(`drawer-${n}`)),
     },
   ],
   surfaceShapes: [

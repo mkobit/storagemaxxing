@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { projectId } from "@storagemaxxing/domain/Ids";
-import { resolveKeepAtLeastRules } from "@storagemaxxing/domain/Constraints";
+import { listKeepAtLeastTotals } from "@storagemaxxing/domain/Constraints";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { applyImport, listImportOptions } from "../src/ProjectImport";
 import { chestProject } from "./fixtures";
@@ -11,7 +11,9 @@ const garage = chestProject("garage", "Garage", 1);
 const saved: readonly Project[] = Object.freeze([home, office, garage]);
 
 const activeRules = (project: Project) =>
-  resolveKeepAtLeastRules(project.constraints, { projectId: project.id });
+  listKeepAtLeastTotals(project.constraints).filter(
+    (c) => c.scope.kind === "project" && c.scope.projectId === project.id,
+  );
 
 describe("options", () => {
   test("offers a new project and one update for each saved project", () => {
