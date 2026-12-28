@@ -21,7 +21,6 @@ The drawing is the main tool. The app is one workspace, not a sequence of steps.
 | Zone           | A region of a drawer with its own rules. A zone can be inside another zone                 |
 | Base           | A baseplate or a board below the bins. It is optional                                      |
 | Bin            | One part at one position in the drawer                                                     |
-| Empty space    | A region without a bin. The app calculates it and gives one reason                         |
 | Rule           | A limit, a choice, or a quantity for a project, a group, a drawer, or a zone               |
 | System         | A family of parts, for example Gridfinity, Schaller, Akro-Mils, or openGrid                |
 | Catalog part   | A product that the user can add                                                            |
@@ -29,11 +28,16 @@ The drawing is the main tool. The app is one workspace, not a sequence of steps.
 | BOM item       | One thing to buy, print, or cut, with its count                                            |
 | Change         | One entry in the history                                                                   |
 
+The core is drawer, zone, rule, base, catalog part, and bin.
+A catalog part is the type of a bin. All bins of one type have the same size and system. Each bin has its own position, pin, label, and real color.
+Empty space is not an object. It is what is left in a zone after the bins are placed.
+
 ## How each design uses the objects
 
 - An object looks the same and has the same actions in each place where it appears: in the drawing, in a list, and in the details.
 - Show the most important item of an object first. The object map has the order.
 - Put the actions of an object on the object, and show them when the user selects it. Do not show all buttons at the same time.
+- In the details, hide each line that has no value or that says "no".
 - A nested object is a link: from a drawer the user can go to its zones, and from a rule to the bins that meet it.
 - Use only the objects, the actions, and the states in this guide and in the object map. If a screen needs a new one, ask.
 
@@ -44,7 +48,7 @@ The drawing is the main tool. The app is one workspace, not a sequence of steps.
 - A rule is "must" or "prefer", and it is "met" or "not met". A height limit and "leave open" have no "must" or "prefer".
 - "Keep at least" counts in total or in each drawer. When the user selects the rule, show the split, for example 2 + 2 + 2, and mark those bins in each drawer.
 - These are settings of a bin and not rules: pinned, fixed size, fixed drawer, and keep together. Do not show one lock.
-- A bin on a base belongs to the base. When the user slides the base, its bins move with it and stay in their cells.
+- A bin on a base belongs to the base. When the user slides the base, its bins move with it and stay in their cells. A pinned bin moves too, because it is pinned to the base.
 
 ## Inventory
 
@@ -59,15 +63,17 @@ The drawing is the main tool. The app is one workspace, not a sequence of steps.
 
 - Draw each bin to scale. A bin of 3 × 3 cells is larger than a bin of 2 × 3 cells.
 - Show its size in cells first, for example 3 × 3. Show its real size separately, for example 125.5 × 125.5 mm. A bin without a grid has only its real size.
-- Show less on a small bin. A bin of 1 × 1 cell shows only its size. A large bin also shows its label, its real size, its system icon, and its part color.
+- Show less on a small bin. A bin of 1 × 1 cell shows only its size and its color chip. A large bin also shows its label, its real size, and its system icon.
 - The system icon shows which system the bin comes from. One zone can mix systems. Use a simple shape for each system, and not the logo of a maker.
 - A drag moves the bin and does not pin it. A separate action pins it, and then it shows a pin.
 - On the bin: move, rotate, swap, and remove. All other actions are in the details.
 
 ## Color and empty space
 
-- The fill color of a bin shows its size. Bins of the same size have the same color.
-- The part color is the real color of the object. Show it as a small swatch. It can be clear.
+- A bin has a white body and a colored border. The border color shows its type: bins of the same size have the same border color.
+- The part color is the real color of the object. Show it only as a small chip with a swatch and a name, for example "Black", "Clear", or a color that the user named, such as "Shop red".
+- Bins of the same type can have different part colors. A bin without a part color has no chip.
+- A zone and a drawer show their use, for example 80% bins, 15% free, and 5% off grid. A click on a free place selects the zone and lets the user add a bin there.
 - The reasons for empty space are: free, clearance, off grid, too small, and blocked. Free, blocked, and wasted space must look different. Off grid and too small are wasted space.
 - A bin on a grid uses full cells. If its body is smaller, the rest of its cells is off grid.
 - Clearance is the small space around each bin. It is not a strip at the edge of the drawer.
