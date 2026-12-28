@@ -36,14 +36,16 @@ A part has a kind: container, divider, channel, or holder.
 
 These words are reserved now, so that nobody uses them for something else. Do not build them before their milestone.
 
-| Term               | Meaning                                                      |
-| ------------------ | ------------------------------------------------------------ |
-| Divider            | A physical wall. It is a part                                |
-| Compartment        | An enclosure that dividers and the edges of the surface make |
-| Holder, device     | The part that holds the equipment, and the equipment         |
-| Channel            | A part with ports that guides cables                         |
-| Cable, cable route | A cable with two ends, and the path that it follows          |
-| Port, connection   | A connection point, and a joint between two ports            |
+| Term               | Meaning                                                                                                                |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------- |
+| Divider            | A physical wall. It is a part                                                                                          |
+| Compartment        | An enclosure that dividers and the edges of the surface make                                                           |
+| Holder, device     | The part that holds the equipment, and the equipment                                                                   |
+| Channel            | A part with ports that guides cables                                                                                   |
+| Cable, cable route | A cable with two ends, and the path that it follows                                                                    |
+| Alignment          | A relation that holds one edge of a part on a line: the edge of the surface, the edge of another part, or a guide line |
+| Guide line         | A line that the user draws to align parts. It is not a part                                                            |
+| Port, connection   | A connection point, and a joint between two ports                                                                      |
 
 ## Structure
 
@@ -126,6 +128,7 @@ Drawer
 - The height offset comes from the catalog and is not saved. A bin can go into the baseplate, so the offset can be less than the thickness of the plate.
 - A height limit is measured from the surface, so it applies to the base and to the parts on it.
 - If the user removes a base, its zones stay and sit on the surface. A part that needs the base stays visible with a conflict.
+- The user can slide a grid with its base, for example to move the off-grid strip from the back to the front. The bins on it stay in their cells.
 - There are no bases on bases and no stacked bins.
 
 ## Rules
@@ -153,7 +156,8 @@ A setting belongs to one placed part and is not a rule. There is no single "lock
 | Fixed surface  | The part stays in this drawer, but can move in it            |
 | Keep together  | The selected parts stay next to each other                   |
 
-- A move by hand sets the position to "prefer". The user can change it to "must".
+- A move by hand sets the position to "prefer". It does not pin the part. The user pins it with a separate action, for example a double-click or a pin button, and that sets "must". The screen says "Pinned".
+- A pin holds a part on its cell of the grid. If the part is loose, the pin holds it on the surface.
 - A refill moves neither of them. A later optimizer can propose to move a "prefer" part, but not a "must" part.
 - The user can add a container with their own dimensions, without a catalog part.
 
@@ -180,7 +184,7 @@ Wasted space is off grid or too small.
 A placed part has two independent colors:
 
 - The size color is for the drawing only. All parts of the same size have the same size color.
-- The part color is the real color of the object. The user sets it, and the BOM includes it.
+- The part color is the real color of the object, and the BOM includes it. The user selects it from the colors that the product is sold in, or sets it for a printed or custom part. It can be clear.
 
 The app does not group parts by their contents.
 
@@ -195,7 +199,7 @@ The switch changes only the display. The app stores each length in one exact int
 - The user can add, resize, or remove a surface at any time.
 - The user can see the BOM and the comparison for a surface, a group, or the project.
 - Each change adds an event to the history. The user can undo, or go to the state after any event.
-- A position is relative to the surface, not to the zone, the grid, or the base.
+- A part on a grid saves its cell on that grid. If the user slides the grid or its base, the parts and the zones on it move with it. A loose part saves its position on the surface.
 - The app saves placed parts. It does not calculate them again when it opens a plan.
 - The BOM is always calculated and never saved. The user can export it. A price is known, estimated, or unknown.
 - A BOM link comes from the catalog, or from the user, who can replace it.

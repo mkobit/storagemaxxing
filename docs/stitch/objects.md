@@ -41,12 +41,22 @@ The drawing is the main tool. The app is one workspace, not a sequence of steps.
 - When a zone uses Gridfinity, the app adds a baseplate. Show the zone and its base together, without a panel for layers. The user can change the type of baseplate, set the largest tile, or select "align only".
 - A rule is "must" or "prefer", and it is "met" or "not met". A height limit and "leave open" have no "must" or "prefer".
 - "Keep at least" counts in total or in each drawer. When the user selects the rule, show the split, for example 2 + 2 + 2, and mark those bins in each drawer.
-- These are settings of a bin and not rules: its position (free, prefer, or must), fixed size, fixed drawer, and keep together. Do not show one lock.
+- These are settings of a bin and not rules: pinned, fixed size, fixed drawer, and keep together. Do not show one lock.
+- A bin on a base belongs to the base. When the user slides the base, its bins move with it and stay in their cells.
+
+## A bin on the drawing
+
+- Draw each bin to scale. A bin of 3 × 3 cells is larger than a bin of 2 × 3 cells.
+- Show its size in cells first, for example 3 × 3. Show its real size separately, for example 125.5 × 125.5 mm. A bin without a grid has only its real size.
+- Show less on a small bin. A bin of 1 × 1 cell shows only its size. A large bin also shows its label, its real size, its system icon, and its part color.
+- The system icon shows which system the bin comes from. One zone can mix systems. Use a simple shape for each system, and not the logo of a maker.
+- A drag moves the bin and does not pin it. A separate action pins it, and then it shows a pin.
+- On the bin: move, rotate, swap, and remove. All other actions are in the details.
 
 ## Color and empty space
 
 - The fill color of a bin shows its size. Bins of the same size have the same color.
-- The part color is the real color of the object. Show it as a small swatch.
+- The part color is the real color of the object. Show it as a small swatch. It can be clear.
 - The reasons for empty space are: free, clearance, off grid, too small, and blocked. Free, blocked, and wasted space must look different. Off grid and too small are wasted space.
 - Clearance is the small space around each bin. It is not a strip at the edge of the drawer.
 - Bins and empty space together are 100% of the drawer. A base is not counted.
@@ -77,4 +87,4 @@ Use this drawer, so that the numbers agree. Do not calculate new totals.
 - Steps that the user must complete in sequence.
 - The grid or the system as a part of the project dimensions.
 - "Generate BOM" as a main action, or a permanent BOM panel.
-- Stacked bins, 3D views, cable channels, dividers, or an optimize action. These come later or are out of scope.
+- Stacked bins, 3D views, cable channels, dividers, alignment lines, a real color preview, or an optimize action. These come later or are out of scope.
