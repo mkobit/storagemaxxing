@@ -21,7 +21,7 @@
       body {
         margin: 0;
         padding: 40px;
-        width: 2120px;
+        width: 2290px;
         background: #f6f7f9;
         color: var(--ink);
         font:
@@ -114,7 +114,7 @@
       }
       .map {
         display: grid;
-        grid-template-columns: repeat(12, 1fr);
+        grid-template-columns: repeat(13, 1fr);
         gap: 12px;
         align-items: start;
       }
@@ -140,7 +140,7 @@
         line-height: 1.25;
       }
       .col header {
-        min-height: 82px;
+        min-height: 98px;
         padding: 9px;
         background: var(--object);
         border: 3px solid var(--ink);
@@ -522,6 +522,7 @@
         <p class="core">Name</p>
         <p class="nest">0–many groups</p>
         <p class="nest">0–many drawers</p>
+        <p class="nest">0–many inventory items</p>
         <p class="nest">0–many rules</p>
         <p class="nest">0–many changes</p>
         <p class="data">Units: in or mm</p>
@@ -667,6 +668,24 @@
         <p class="nest">0–many bins that meet it, for each drawer</p>
       </section>
       <section class="col">
+        <div class="ctas">
+          <p class="cta">Change the count</p>
+          <p class="cta">Correct a size</p>
+          <p class="cta">Drag a left-over bin into a drawer</p>
+          <p class="cta">Remove</p>
+        </div>
+        <header>
+          <h3>Inventory item</h3>
+          <p>A pack or a part you can use</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="data">Count</p>
+        <p class="data">Placed and left over, for each size</p>
+        <p class="data">Have or may buy</p>
+        <p class="nest">1 pack or 1 catalog part</p>
+        <p class="data">Size: listed or measured</p>
+      </section>
+      <section class="col">
         <div class="ctas"><p class="cta">Use here</p></div>
         <header>
           <h3>System</h3>
@@ -676,6 +695,7 @@
         <p class="data">Result for the selected drawer or group</p>
         <p class="data">Print or buy</p>
         <p class="nest">1–many catalog parts</p>
+        <p class="nest">0–many packs</p>
       </section>
       <section class="col">
         <div class="ctas">

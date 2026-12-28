@@ -2,7 +2,7 @@
 
 ## Status
 
-This is the result of the discussions with the owner on 2026-12-25 and 2026-12-26 (sm-nagj.1, sm-l9t3.1).
+This is the result of the discussions with the owner from 2026-12-25 to 2026-12-28 (sm-nagj.1, sm-l9t3.1, sm-nagj.8).
 It replaces the five journeys from sm-vj2v.
 It describes the wanted product, not the current app.
 See the [UI inventory](ui-inventory.md) for what the app does today.
@@ -18,6 +18,7 @@ The first real case is the owner's IKEA STORKLINTA chest: three drawers of the s
 When I have a space to organize, I want to measure it, see what each organizer system can do in it, and adjust a suggested layout, so that I buy or print only parts that fit.
 
 The user starts from the space and the containers that fit in it, not from a list of things to store.
+A pack or a set of boxes that the user has is a list of containers, so it agrees with this rule.
 
 ## Why this app exists
 
@@ -98,16 +99,36 @@ The owner wants Underware 2.0. Its source uses a 25 mm grid by default and has n
 "Underware for openGrid" is a different set of parts for the 28 mm grid.
 Select the part set before the catalog work starts (sm-34xl.1).
 
+### 6. Try containers before you buy them
+
+This journey shows the promise of the app in the shortest time, so it is in milestone 1 with journey 1.
+The user found a product, for example a pack of 25 drawer bins, or has containers at home.
+The question is: how do these fit in my drawers?
+
+1. The user gives the store page and a prompt from the app to their own AI. The AI makes a document in the import format of the app. The app does not read the store page.
+2. The user pastes the document, and sets the number of packs. The app shows the parts, their counts, and that the sizes come from a listing.
+3. The user enters the drawers, or the document has them.
+4. The app fills the drawers immediately, and shows how many bins fit, how many are left over for each size, and the used area of each drawer.
+5. The user drags a left-over bin into a drawer, moves a bin to a different drawer, or swaps a size. The app refills the space around these bins.
+6. The user corrects a size, or blocks a strip at the edge, and sees the new result.
+7. The user compares: one pack, two packs, a different pack, or Gridfinity.
+8. The BOM shows how many packs to buy and which bins stay unused.
+
+The same journey must work with a few calls from an AI agent, with the same import document (sm-mol-0nyf).
+The user sees each change of the agent in the drawing and can undo it.
+
+Grid systems, mixed systems, and later stacking add to this journey. They do not replace it.
+
 ## Milestones
 
-| Milestone            | Contents                                                                                                                                                                                                                                            |
-| -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1. One drawer        | Journey 1, and a shared link that never replaces other plans                                                                                                                                                                                        |
-| 2a. The chest        | Journey 2, and zones with their own rules in one system                                                                                                                                                                                             |
-| 2b. Phone to desktop | Journey 3                                                                                                                                                                                                                                           |
-| 3. Mixed systems     | Journey 4, and physical dividers                                                                                                                                                                                                                    |
-| Desk                 | Journey 5. It starts after the shared core of milestone 1 and can run in parallel with 2a and 2b                                                                                                                                                    |
-| 4. Later             | Photo as a background to trace (sm-eh4l), sign-in and sync, saved versions, automatic photo recognition, full design on the phone, outlines that are not rectangles, explanation of rules that conflict, notes on a bin (for example embossed text) |
+| Milestone            | Contents                                                                                                                                                                                                                                                          |
+| -------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. One drawer        | Journeys 1 and 6, and a shared link that never replaces other plans                                                                                                                                                                                               |
+| 2a. The chest        | Journey 2, and zones with their own rules in one system                                                                                                                                                                                                           |
+| 2b. Phone to desktop | Journey 3                                                                                                                                                                                                                                                         |
+| 3. Mixed systems     | Journey 4, and physical dividers                                                                                                                                                                                                                                  |
+| Desk                 | Journey 5. It starts after the shared core of milestone 1 and can run in parallel with 2a and 2b                                                                                                                                                                  |
+| 4. Later             | Photo as a background to trace (sm-eh4l), sign-in and sync, saved versions, automatic photo recognition, full design on the phone, outlines that are not rectangles, explanation of rules that conflict, notes on a bin (for example embossed text), stacked bins |
 
 The data model must include zones and bases from milestone 1, also when the user sees only one zone.
 
@@ -117,7 +138,7 @@ Complete it first, because the chest and the desk both use it.
 ## Out of scope
 
 - Printable files (STL, STEP, 3MF) and bin design. The app links to tools that make them.
-- Stacking. Height is only a limit on what fits.
+- A store, a price tracker, and automatic reading of store pages.
 - Pegboard and wall-mounted storage.
 
 ## Current end-to-end tests
