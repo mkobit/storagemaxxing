@@ -11,45 +11,38 @@ import * as jsoncParser from "jsonc-eslint-parser";
 import globals from "globals";
 import { fixupPluginRules } from "@eslint/compat";
 import eslintComments from "@eslint-community/eslint-plugin-eslint-comments";
-
-const DAG_ORDER = [
-  "geometry",
-  "domain",
-  "catalog",
-  "project-file",
-  "fill",
-  "bom",
-  "commands",
-  "assembly",
-  "packer",
-  "store",
-  "web",
-] as const;
+import { PACKAGE_IMPORTS } from "./packageImports";
 
 const INDEX_IMPORT_PATTERN = {
   group: ["**/index", "**/index.ts", "**/index.tsx"],
 } as const;
 
-// Lint-enforced package DAG per openspec/specs/monorepo-topology:
-// each package may import only @storagemaxxing/* packages strictly below it.
-const dagBoundaries = DAG_ORDER.slice(0, -1).map((pkg, i) => ({
-  files: [`packages/${pkg}/src/**/*.{ts,tsx}`],
-  ignores: ["**/*.test.ts", "**/*.test.tsx"],
-  rules: {
-    "no-restricted-imports": [
-      "error",
-      {
-        patterns: [
-          INDEX_IMPORT_PATTERN,
-          ...DAG_ORDER.slice(i + 1).map((upper) => ({
-            group: [`@storagemaxxing/${upper}`, `@storagemaxxing/${upper}/*`],
-            message: `packages/${pkg} may not import @storagemaxxing/${upper}: violates the monorepo DAG ${DAG_ORDER.join(" -> ")} (see openspec/specs/monorepo-topology).`,
-          })),
-        ],
-      },
-    ],
-  } as any,
-}));
+// Each package may import only the @storagemaxxing/* packages that
+// packageImports.ts permits.
+const WORKSPACES = [...Object.keys(PACKAGE_IMPORTS), "web"];
+
+const packageBoundaries = Object.entries(PACKAGE_IMPORTS).map(
+  ([pkg, allowed]) => ({
+    files: [`packages/${pkg}/src/**/*.{ts,tsx}`],
+    ignores: ["**/*.test.ts", "**/*.test.tsx"],
+    rules: {
+      "no-restricted-imports": [
+        "error",
+        {
+          patterns: [
+            INDEX_IMPORT_PATTERN,
+            ...WORKSPACES.filter(
+              (other) => other !== pkg && !allowed.includes(other),
+            ).map((other) => ({
+              group: [`@storagemaxxing/${other}`, `@storagemaxxing/${other}/*`],
+              message: `packages/${pkg} may not import @storagemaxxing/${other} (see packageImports.ts and docs/core-architecture.md).`,
+            })),
+          ],
+        },
+      ],
+    } as any,
+  }),
+);
 
 export default tseslint.config(
   {
@@ -136,7 +129,7 @@ export default tseslint.config(
       "eslint-comments/require-description": "error",
     },
   },
-  ...dagBoundaries,
+  ...packageBoundaries,
   {
     // Ban barrel FILES at creation, not just barrel imports (which
     // no-restricted-imports at INDEX_IMPORT_PATTERN already blocks). A new

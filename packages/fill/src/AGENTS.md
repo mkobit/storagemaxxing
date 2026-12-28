@@ -85,6 +85,6 @@ withoutReplaced
 
 ## Import Rules
 
-- **May import from**: `geometry/`, `domain/`, `catalog/`, `project-file/`
-- **Must not import from**: `bom/`, `commands/`, `assembly/`, `packer/`, `store/`, `web/`
-- **Other rules**: Import only from `geometry/`, `domain/`, and `catalog/`. The linear lint order permits `project-file/`, but the architecture does not. Strictly functional and immutable. No React, no browser APIs, no random values, no clock, no thrown errors, no barrel `index.ts`.
+- **May import from**: `geometry/`, `domain/`, `catalog/`
+- **Must not import from**: `project-file/`, `bom/`, `commands/`, `assembly/`, `packer/`, `store/`, `web/`
+- **Other rules**: Strictly functional and immutable. No React, no browser APIs, no random values, no clock, no thrown errors, no barrel `index.ts`.

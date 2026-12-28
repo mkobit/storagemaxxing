@@ -145,6 +145,6 @@ toPackInput
 
 ## Import Rules
 
-- **May import from**: `geometry/`, `domain/`, `catalog/`, `project-file/`, `fill/`, `bom/`, `commands/`, `assembly/`
-- **Must not import from**: `store/`, `web/`
+- **May import from**: `geometry/`, `catalog/`, `assembly/`
+- **Must not import from**: `domain/`, `project-file/`, `fill/`, `bom/`, `commands/`, `store/`, `web/`
 - **Other rules**: Must be 100% pure functions. No classes. No state. Outputs must be entirely deterministic based on inputs.

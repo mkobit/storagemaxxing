@@ -53,6 +53,6 @@ serializeSaveFile
 
 ## Import Rules
 
-- **May import from**: `geometry/`, `domain/`, `catalog/`
-- **Must not import from**: `fill/`, `bom/`, `commands/`, `assembly/`, `packer/`, `store/`, `web/`
-- **Other rules**: Import only from `geometry/` and `domain/`. The linear lint order permits `catalog/`, but the architecture does not. Strictly functional and immutable. No React, no browser storage or location APIs, no thrown errors, no barrel `index.ts`.
+- **May import from**: `geometry/`, `domain/`
+- **Must not import from**: `catalog/`, `fill/`, `bom/`, `commands/`, `assembly/`, `packer/`, `store/`, `web/`
+- **Other rules**: Strictly functional and immutable. No React, no browser storage or location APIs, no thrown errors, no barrel `index.ts`.
