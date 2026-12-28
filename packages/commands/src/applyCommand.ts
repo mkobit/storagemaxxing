@@ -4,6 +4,7 @@ import type { Project } from "@storagemaxxing/domain/Project";
 import { diffProjects } from "@storagemaxxing/domain/ProjectSlice";
 import { validateProject } from "@storagemaxxing/domain/ProjectValidation";
 import { isSameData } from "@storagemaxxing/domain/SameData";
+import { areaHandlers } from "./areaHandlers";
 import { boxHandlers } from "./boxHandlers";
 import type {
   CommandByKind,
@@ -29,6 +30,7 @@ import { surfaceHandlers } from "./surfaceHandlers";
 const HANDLERS: CommandHandlers = {
   ...surfaceHandlers,
   ...copyLayoutHandler,
+  ...areaHandlers,
   ...groupHandlers,
   ...obstructionHandlers,
   ...gridHandlers,

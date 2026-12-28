@@ -312,6 +312,33 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     displayUnit: one(27, ["mm", "in"] as const),
   }),
   refill: () => ({ kind: "refill", scope: HOME }),
+  divideArea: ({ surface, one, number }) => ({
+    kind: "divideArea",
+    surfaceId: surface.id,
+    areaId: one(28, surface.areas).id,
+    across: one(29, ["width", "depth"] as const),
+    at: mmToUm(number(30, 1, 100)),
+    name: "Part",
+  }),
+  moveAreaEdge: ({ surface, one, number }) => ({
+    kind: "moveAreaEdge",
+    surfaceId: surface.id,
+    areaId: one(28, surface.areas).id,
+    side: one(29, ["left", "right", "front", "back"] as const),
+    to: mmToUm(number(30, 1, 100)),
+  }),
+  joinAreas: ({ surface, one }) => ({
+    kind: "joinAreas",
+    surfaceId: surface.id,
+    keepAreaId: one(28, surface.areas).id,
+    removeAreaId: one(29, surface.areas).id,
+  }),
+  renameArea: ({ surface, one }) => ({
+    kind: "renameArea",
+    surfaceId: surface.id,
+    areaId: one(28, surface.areas).id,
+    name: one(29, ["Front", "Small parts"]),
+  }),
   setGridTile: (world) => ({
     kind: "setGridTile",
     ...gridTarget(world),

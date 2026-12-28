@@ -5,6 +5,7 @@ import {
   ConstraintStrengthSchema,
 } from "@storagemaxxing/domain/Constraints";
 import {
+  AreaIdSchema,
   ConstraintIdSchema,
   GridInstallationIdSchema,
   GroupIdSchema,
@@ -155,6 +156,47 @@ const surfaceCommands = [
       kind: z.literal("copyLayout"),
       fromSurfaceId: SurfaceIdSchema,
       toSurfaceIds: z.array(SurfaceIdSchema).min(1).readonly(),
+    })
+    .readonly(),
+] as const;
+
+const areaTarget = { surfaceId: SurfaceIdSchema, areaId: AreaIdSchema };
+
+const areaCommands = [
+  z
+    .object({
+      kind: z.literal("divideArea"),
+      ...areaTarget,
+      /** `width`: a left and a right part. `depth`: a front and a back part. */
+      across: z.enum(["width", "depth"]),
+      /** The new edge, relative to the surface. */
+      at: CoordinateSchema,
+      /** The name of the right or the back part. */
+      name: NameSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("moveAreaEdge"),
+      ...areaTarget,
+      side: z.enum(["left", "right", "front", "back"]),
+      /** Relative to the surface. */
+      to: CoordinateSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("joinAreas"),
+      surfaceId: SurfaceIdSchema,
+      keepAreaId: AreaIdSchema,
+      removeAreaId: AreaIdSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("renameArea"),
+      ...areaTarget,
+      name: NameSchema,
     })
     .readonly(),
 ] as const;
@@ -378,6 +420,7 @@ const projectCommands = [
 /** Each change that the UI or a tool can make to a plan. */
 export const PlanCommandSchema = z.discriminatedUnion("kind", [
   ...surfaceCommands,
+  ...areaCommands,
   ...groupCommands,
   ...obstructionCommands,
   ...gridCommands,
