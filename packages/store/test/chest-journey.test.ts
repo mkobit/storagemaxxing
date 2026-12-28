@@ -198,7 +198,7 @@ test("plan a chest of three drawers from an empty project to a saved plan", asyn
   expect(tab.actions.redo().kind).toBe("changed");
   expect(projectOf(tab)).toEqual(copied);
 
-  // The BOM of the chest has each box, and the sum of its drawers.
+  // The BOM of the chest has each box, with one row for each size of bin.
   expect(bomBoxCount(tab)).toBe(boxCount(tab));
   expect(
     VIEWS.bomCsv(projectOf(tab), chestScope(tab)).split("\n").length,

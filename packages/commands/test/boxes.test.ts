@@ -196,11 +196,11 @@ describe("move, rotate, and swap", () => {
     const { plan } = run(labeled, {
       kind: "swapBox",
       placementId: ONE,
-      part: part("gridfinity-1x2x1"),
+      part: part("gridfinity-3x1x1"),
     });
     expect(boxOf(plan, "one")).toEqual({
       ...boxOf(labeled, "one"),
-      partId: partId("gridfinity-1x2x1"),
+      partId: partId("gridfinity-3x1x1"),
     } as Placement);
     const custom = run(plan, {
       kind: "swapBox",
@@ -296,7 +296,7 @@ describe("placement constraints", () => {
     const swap = (to: ReturnType<typeof part | typeof customPart>) =>
       ({ kind: "swapBox", placementId: ONE, part: to }) as const;
     const expected = { reason: "fixed-size", placementId: ONE } as never;
-    refused(swap(part("gridfinity-1x2x1")), expected, fixed);
+    refused(swap(part("gridfinity-3x1x1")), expected, fixed);
     refused(swap(part("gridfinity-1x1x2")), expected, fixed);
     refused(swap(customPart(41.5, 41.4, 7)), expected, fixed);
     expect(
