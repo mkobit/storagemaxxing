@@ -6,6 +6,7 @@ import {
 } from "@storagemaxxing/domain/Constraints";
 import {
   ConstraintIdSchema,
+  GridInstallationIdSchema,
   GroupIdSchema,
   ObstructionIdSchema,
   PartIdSchema,
@@ -212,6 +213,39 @@ const obstructionCommands = [
     .readonly(),
 ] as const;
 
+const gridTarget = {
+  surfaceId: SurfaceIdSchema,
+  installationId: GridInstallationIdSchema,
+};
+
+const TileCellsSchema = z.number().int().positive().max(1000);
+
+const gridCommands = [
+  z
+    .object({
+      kind: z.literal("setGridTile"),
+      ...gridTarget,
+      tilePartId: PartIdSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("setGridSplit"),
+      ...gridTarget,
+      split: z.discriminatedUnion("kind", [
+        z.object({ kind: z.literal("none") }).readonly(),
+        z
+          .object({
+            kind: z.literal("uniformGrid"),
+            maxTileCellsX: TileCellsSchema,
+            maxTileCellsY: TileCellsSchema,
+          })
+          .readonly(),
+      ]),
+    })
+    .readonly(),
+] as const;
+
 const boxCommands = [
   z
     .object({
@@ -346,6 +380,7 @@ export const PlanCommandSchema = z.discriminatedUnion("kind", [
   ...surfaceCommands,
   ...groupCommands,
   ...obstructionCommands,
+  ...gridCommands,
   ...boxCommands,
   ...ruleCommands,
   ...projectCommands,

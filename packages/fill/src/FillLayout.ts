@@ -5,6 +5,7 @@ import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
 import {
   gridInstallationId,
   placementId,
+  type GridId,
   type SurfaceId,
 } from "@storagemaxxing/domain/Ids";
 import {
@@ -163,6 +164,15 @@ const newPlacements = (
   }));
 };
 
+/** The tile for a grid when there is no choice, or nothing. */
+const defaultTile = (
+  { gridTiles }: FillCatalog,
+  gridId: GridId,
+): Pick<GridInstallation, "tilePartId"> => {
+  const tiles = gridTiles.filter((tile) => tile.gridId === gridId);
+  return tiles.length === 1 ? { tilePartId: tiles[0].id } : {};
+};
+
 /** A new grid at the corner of an equal old grid is the old grid, resized. */
 const newInstallations = (
   { model, taken, input, replacedGrids }: FillRequest,
@@ -181,6 +191,7 @@ const newInstallations = (
       id: gridInstallationId(ids[index]),
       origin: "auto",
       gridId,
+      ...defaultTile(input.catalog, gridId),
       splitStrategy: { kind: "none" },
       ...old,
       extent: toFillRect(extent),

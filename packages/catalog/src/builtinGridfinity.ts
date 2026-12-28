@@ -1,9 +1,15 @@
-import { mmToUm, mulUm, subUm } from "@storagemaxxing/geometry/Micrometres";
+import {
+  micrometres,
+  mmToUm,
+  mulUm,
+  subUm,
+} from "@storagemaxxing/geometry/Micrometres";
 import type { Attribution } from "./Attribution";
 import type { CatalogLink } from "./CatalogLink";
 import { clearanceFromTotal } from "./Clearance";
 import { GridSchema, type Grid } from "./Grid";
 import { GRID_COMBINATIONS } from "./gridCombinations";
+import { GridTileSchema, type GridTile } from "./GridTile";
 import { ContainerPartSchema, type Part } from "./Part";
 import { SystemSchema, type System } from "./System";
 
@@ -43,6 +49,27 @@ export const GRIDFINITY_SYSTEM: System = SystemSchema.parse({
   hardware: [],
   links: LINKS,
 });
+
+/**
+ * The thin style of Gridfinity Rebuilt. Its height is `BASEPLATE_HEIGHT` in
+ * `src/core/gridfinity-baseplate.scad`. Magnets and screws make it higher.
+ */
+export const GRIDFINITY_TILES: readonly GridTile[] = [
+  GridTileSchema.parse({
+    kind: "gridTile",
+    id: "gridfinity-baseplate-thin",
+    systemId: GRIDFINITY_SYSTEM.id,
+    name: "Gridfinity baseplate, thin",
+    attribution: ATTRIBUTION,
+    evidence: { footprint: "verified", height: "verified" },
+    clearancePerSide: micrometres(0),
+    params: {},
+    hardware: [],
+    links: LINKS,
+    gridId: GRIDFINITY_GRID.id,
+    thickness: mmToUm(5),
+  }),
+];
 
 const bodyLength = (cells: number) =>
   subUm(mulUm(PITCH, cells), TOTAL_FIT_TOLERANCE);

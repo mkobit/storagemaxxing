@@ -217,6 +217,7 @@ The items marked **provisional** are choices of the agent that the owner has not
 - `GridInstallation` has only an `extent`, relative to the surface. It has no second position.
 - **Provisional:** fill puts a new grid at the corner of the area, so an off-grid strip is at the right side and the back.
 - **Provisional:** each `GridInstallation` has an `origin`, as a `Placement` has. A refill keeps a grid of the user and a grid with a custom split. It builds the other grids again, so a change of system or drawer size also changes the grid. A grid that stays at the same corner keeps its ID, tile, and split. A kept box that needs a grid always gets one, if no other grid is in its way.
+- **Provisional:** a new grid gets the tile of the catalog if there is only one for that grid, for example the thin Gridfinity baseplate. For openGrid the user selects a board. Without a split, the BOM shows one tile for the complete grid.
 
 ### Rules
 

@@ -10,7 +10,13 @@ import type { ProjectIssue } from "@storagemaxxing/domain/ProjectValidation";
 import type { Scope } from "@storagemaxxing/domain/Scope";
 
 export type TargetEntity =
-  "surface" | "surfaceShape" | "group" | "obstruction" | "placement" | "rule";
+  | "surface"
+  | "surfaceShape"
+  | "group"
+  | "obstruction"
+  | "gridInstallation"
+  | "placement"
+  | "rule";
 
 type FailureDetail =
   /** The data does not agree with `PlanCommandSchema`. */
@@ -32,6 +38,7 @@ type FailureDetail =
   | { readonly reason: "unknown-part"; readonly partId: PartId }
   | { readonly reason: "unknown-system"; readonly systemId: SystemId }
   | { readonly reason: "not-a-container"; readonly partId: PartId }
+  | { readonly reason: "tile-of-other-grid"; readonly partId: PartId }
   | {
       readonly reason: "invalid-params";
       readonly errors: readonly ParamError[];

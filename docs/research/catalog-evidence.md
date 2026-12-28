@@ -173,7 +173,8 @@ The accessory types satisfy the software contract, while physical dimensions rem
 
 S4 contains magnet and screw-hole options and a configurable stacking lip.
 Those are evidence of optional features in that CAD design, not universal installation requirements for every catalog entry.
-The built-in catalog does not identify a baseplate or mounting variant.
+The built-in catalog has one baseplate, the thin style, with a height of 5 mm (`BASEPLATE_HEIGHT` in `src/core/gridfinity-baseplate.scad` of S4, checked on 2026-12-28).
+It has no weighted, magnet, or screw variant.
 No entry establishes whether a particular print is freestanding, fixed to a surface, or safe for a load.
 The source price of zero does not establish zero printing or purchase cost.
 
