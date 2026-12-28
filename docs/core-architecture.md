@@ -4,7 +4,7 @@
 
 This document defines the core package architecture for `sm-nagj.2`.
 It turns [domain-model.md](./domain-model.md), [user-journeys.md](./user-journeys.md), the event history decisions (`sm-nagj.4`), the catalog research (`sm-34xl.1`), and the model spike findings (`sm-nagj.6`) into one build plan.
-Do not start `sm-td24` implementation beads or retire documents from `sm-nagj.5` until the owner approves this design.
+The owner approved it on 2026-12-26 (#610). Read [the corrections after the design review](#corrections-after-the-design-review) before you use a package section.
 
 ## Approved decisions (`sm-nagj.4`)
 
@@ -169,7 +169,7 @@ flowchart TD
 
 - **Purpose:** Persistence and client state adapter wrapping `packages/commands`, `packages/project-file`, `packages/fill`, and `packages/bom`.
 - **Key types and rules:**
-  - Reads and writes versioned snapshots + event history to IndexedDB (or local storage fallback) for MVP.
+  - Reads and writes versioned snapshots + event history to IndexedDB, in a new database that is separate from the data of the old app.
   - Never erases existing projects during import or schema migration.
   - Exposes calculated BOM, gap-classification, and system-comparison views through explicit dependencies on `packages/bom` and `packages/fill`.
 - **Limits:** Only this layer (and `apps/web`) touches browser persistence APIs. No React components, no packing math.
@@ -190,6 +190,74 @@ flowchart TD
 | 10  | `Divider` is a linear wall segment, not a box                                                  | `packages/domain`, `packages/catalog`                   | `Divider` kind with segment geometry (`start`, `end`, `thickness`, `height`)                                                       |
 | 11  | `Holder` plug clearance extends outside part body                                              | `packages/domain`, `packages/fill`                      | Separate `plugClearance` zone checked for collision and counted as `clearance` gap area, not part area                             |
 | 12  | Catalog tolerance convention is inconsistent (`gridfinity.ts` total vs `akromils.ts` per side) | `packages/catalog`                                      | Standardize on explicit `clearancePerSide` across every catalog part and grid definition                                           |
+
+## Corrections after the design review
+
+An independent review on 2026-12-28 tested this design with concrete cases (sm-td24.9).
+If this section and another section do not agree, this section is correct.
+The items marked **provisional** are choices of the agent that the owner has not confirmed.
+
+### Boxes and refill
+
+- Each `Placement` has an `origin`: `auto` for a box from fill, or `user` for a box that the user added, moved, rotated, or swapped.
+- A refill keeps each box that has the origin `user`, a placement constraint, a label, or a part color. It replaces only the other boxes. **Provisional:** an edit of the user survives a refill without a lock.
+- Fill does not change a box that it keeps, and it does not move a box to another surface.
+- Boxes that the refill keeps can overlap each other, cover an obstruction, or go past the surface. They stay, and the result reports a conflict.
+- **Provisional:** each command that changes a surface, a rule, or a box refills the affected surfaces.
+
+### IDs and time
+
+- Pure functions do not make random IDs or read the clock. The caller gives each command an `eventId`, a `timestamp`, and an `idSeed`.
+- Fill keeps the ID of an old box if the part, parameters, position, and rotation are the same. It makes other IDs from the seed. A seed gives short IDs, because long IDs make a shared link about three times longer.
+
+### Position and footprint
+
+- `Placement.position` is the minimum corner of the rotated nominal footprint, which is the body plus its clearance.
+- Collision and "keep together" use the nominal footprint. Used area is the body. The difference is a clearance gap.
+- `GridInstallation` has only an `extent`, relative to the surface. It has no second position.
+- **Provisional:** fill puts a new grid at the corner of the surface, so an off-grid strip is at the right side and the back.
+
+### Rules
+
+- Hard and soft rules are resolved separately. A hard allowed-systems rule sets which systems are possible. A soft rule only sets which of them fill tries first. It never excludes a system.
+- If two rules of the same kind and strength have the same scope, the later one wins.
+- **Provisional:** "keep at least" is a total for its scope. A rule for a chest means a total for the chest, and not a number for each drawer. Fill supplies the drawers in their order.
+
+### Reasons for a gap
+
+Find these regions on the complete empty region, before you divide it into rectangles. A division into strips can hide a space that fits a box.
+
+1. **Reserved:** an obstruction blocks all allowed parts. Where height limits overlap, the lowest limit applies. If a low part can go there, the region is not reserved.
+2. **Clearance:** the clearance of a part or a holder.
+3. **Free:** an allowed part can go there, on its grid if it needs one.
+4. **Off grid:** no allowed part can go there, and the region is outside the full cells of the grid.
+5. **Too small:** all other space.
+
+### Areas and surfaces
+
+- The areas of a surface do not overlap, and together they cover the surface. **Provisional:** a part is in one area and cannot cross its edge.
+- A single area always has the outline of the shape. After a resize, areas and grids are cut or extended. A kept box that is outside the surface stays and is reported.
+- `Surface.groupId` is the only record of membership. A group does not have a list of surfaces. The order in the project is the order of the drawers.
+- `validateProject` reports duplicate IDs, missing references, and incorrect areas. It is pure and does not repair data.
+
+### Effects and events
+
+- The target of a constraint effect is a scoped rule, a placement with one constraint, or a keep-together group. The effect has a reason code, the surface, the placements, and, if it is known, the region.
+- A surface effect also says if the surface was added, removed, or resized.
+- An event slice contains only the entities that changed, by ID, and the order if the order changed. A value of `null` means that the entity did not exist.
+- With one changed drawer of 28 boxes in each event, 200 events use about 2.6 MB. Save to IndexedDB only. Local storage is too small.
+- The history type, its cursor, and the limit of 200 events are in `packages/domain`, because `commands` and `project-file` both use them.
+
+### BOM and comparison
+
+- `Project.partLinks` holds the links that the user replaced.
+- A grid tile has one BOM row for each tile size. A custom container has a row with its dimensions and an unknown price.
+- Comparison also returns the approximate capacity, the used height, and the capabilities. For the comparison, the compared system replaces the allowed-systems rule. Kept boxes from other systems stay and are counted separately.
+- **Provisional:** fill and comparison do not use `illustrative` parts unless the caller asks for them. All current openGrid bins are illustrative.
+
+### Later milestones
+
+Holder clearance and channel hardware start with the desk. Divider hardware and cut lists start with milestone 3. The types stay, but `fill` and `bom` do not implement them now.
 
 ## Engineering rules
 
