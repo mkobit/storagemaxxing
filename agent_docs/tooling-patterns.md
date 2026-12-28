@@ -4,6 +4,7 @@
 
 - One package: `bun test packages/<name>` from the repository root.
 - Web unit tests: `bun --cwd apps/web test src`. A root `bun test` does not load the happy-dom setup that these tests need.
+- Coverage gate: `bun run test:coverage`. `mise run check` and the CI `test` job run it. The threshold is for each file, in `bunfig.toml` and `apps/web/bunfig.toml`.
 - Web end-to-end tests: `bun run test:e2e`. They use `Bun.WebView`, not Playwright.
 
 ## Servers

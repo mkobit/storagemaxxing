@@ -101,9 +101,7 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Test
-        run: |
-          bun test packages ./.agents/hooks --coverage
-          bun --cwd apps/web test src scripts --coverage
+        run: bun run test:coverage
 
   build-storybook:
     runs-on: ubuntu-latest
