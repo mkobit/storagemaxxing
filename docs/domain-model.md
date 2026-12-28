@@ -27,6 +27,23 @@ Each part sits in a zone. The drawer itself is the outermost zone, also when the
 Before you add a new concept or a new user setting, try to make it from these primitives. For example, a tolerance at the wall is a blocked zone.
 "Constraint" is the name of the family. In code and on the screen, use the name of the specific kind, for example rule or pinned.
 
+### The core objects
+
+Six objects make a plan. This selection is **provisional**.
+
+| Object | What it has                                         | How it relates to the others                                                    |
+| ------ | --------------------------------------------------- | ------------------------------------------------------------------------------- |
+| Drawer | Width, depth, height                                | It is the outermost zone                                                        |
+| Zone   | Position, size                                      | It is in a drawer or in another zone. It can have rules                         |
+| Rule   | What must stay true, must or prefer, met or not met | It applies to a zone, a drawer, a group, or the project                         |
+| Base   | Type, grid, largest tile                            | It is in a zone, and bins sit on it. It is optional                             |
+| Part   | Size, system, how it mounts, price                  | It is the type of a bin. The inventory can limit how many bins of it are placed |
+| Bin    | Position, rotation, pin, real color, label          | It is one copy of a part. It sits on a base, on a grid, or directly on a drawer |
+
+What is the same for all bins of one type belongs to the part. What can be different for each bin belongs to the bin.
+The other objects support these six. A project and a group contain drawers. A system and a pack contain parts.
+Empty space, the BOM, and left-over parts are results. The user does not make them.
+
 ### When a constraint breaks
 
 | What happens                                                    | Result                                                                                                                                    | Example                                                      |
@@ -44,25 +61,25 @@ A hard constraint is a limit, an inventory count, or anything that is "must".
 
 Use one word for one concept. These terms are sufficient for drawers, counters, and bins.
 
-| Code            | On the screen                 | Meaning                                                                 | Example                     |
-| --------------- | ----------------------------- | ----------------------------------------------------------------------- | --------------------------- |
-| `Project`       | Project                       | Everything that the user plans and saves together                       | Home                        |
-| `Group`         | Its name                      | A named set of surfaces. A surface is in zero or one group              | STORKLINTA chest, kitchen   |
-| `Surface`       | Drawer, counter, desk         | One flat face with an outline and a clear height in front of it         | Drawer 1                    |
-| `Zone`          | Zone, or its name             | A named region of a surface that has its own rules                      | Front left, drawer slide    |
-| `Layout`        | Layout                        | The arrangement on one surface. Each surface has one                    |                             |
-| `System`        | Its name                      | A family of parts                                                       | Gridfinity, Schaller        |
-| `Part`          | Product name                  | A catalog entry for something to buy, print, or cut                     | Schaller 1×2 bin            |
-| `Pack`          | Pack                          | A product that contains a fixed number of one or more parts             | A pack of 25 drawer bins    |
-| `InventoryItem` | Inventory                     | A pack or a part that the project can use, with its count               | 2 packs, or 6 boxes at home |
-| `PlacedPart`    | Bin, custom container, holder | One part at one position in a layout                                    | The bin at the front left   |
-| `Grid`          | Grid                          | A spacing pattern. It is not a physical object                          | 42 mm, 28 mm                |
-| `Base`          | Baseplate, board              | An optional physical layer that parts sit on or attach to               | Gridfinity baseplate        |
-| `Mount`         | Mounting                      | One permitted way for a part to sit: loose, on a grid, or on a base     | A bin on a baseplate        |
-| `Rule`          | Rule                          | A limit, a choice, or a quantity for a project, group, surface, or zone | Prefer Gridfinity           |
-| `Gap`           | Empty space                   | A calculated region that no part occupies, with one reason              | Off grid                    |
-| `BomItem`       | Part and quantity             | One thing to buy, print, or cut, with its count                         | 12 × Schaller 1×2 bin, red  |
-| `Event`         | Change                        | One change to the project, with its effect on each surface              | Moved a bin                 |
+| Code            | On the screen                 | Meaning                                                                  | Example                     |
+| --------------- | ----------------------------- | ------------------------------------------------------------------------ | --------------------------- |
+| `Project`       | Project                       | Everything that the user plans and saves together                        | Home                        |
+| `Group`         | Its name                      | A named set of surfaces. A surface is in zero or one group               | STORKLINTA chest, kitchen   |
+| `Surface`       | Drawer, counter, desk         | One flat face with an outline and a clear height in front of it          | Drawer 1                    |
+| `Zone`          | Zone, or its name             | A named region of a surface that has its own rules                       | Front left, drawer slide    |
+| `Layout`        | Layout                        | The arrangement on one surface. Each surface has one                     |                             |
+| `System`        | Its name                      | A family of parts                                                        | Gridfinity, Schaller        |
+| `Part`          | Product name                  | A catalog entry for something to buy, print, or cut                      | Schaller 1×2 bin            |
+| `Pack`          | Pack                          | A product that contains a fixed number of one or more parts              | A pack of 25 drawer bins    |
+| `InventoryItem` | Inventory                     | A pack or a part that the project can use, with its count                | 2 packs, or 6 boxes at home |
+| `PlacedPart`    | Bin, custom container, holder | One part at one position in a layout                                     | The bin at the front left   |
+| `Grid`          | Grid                          | A spacing pattern. It is not a physical object                           | 42 mm, 28 mm                |
+| `Base`          | Baseplate, board              | An optional physical layer that parts sit on or attach to                | Gridfinity baseplate        |
+| `Mount`         | Mounting                      | One permitted way for a part to sit: loose, on a grid, or on a base      | A bin on a baseplate        |
+| `Rule`          | Rule                          | A limit, a choice, or a quantity for a project, group, surface, or zone  | Prefer Gridfinity           |
+| `Gap`           | Empty space                   | A result, not an object: a region that no part occupies, with one reason | Off grid                    |
+| `BomItem`       | Part and quantity             | One thing to buy, print, or cut, with its count                          | 12 × Schaller 1×2 bin, red  |
+| `Event`         | Change                        | One change to the project, with its effect on each surface               | Moved a bin                 |
 
 A part has a kind: container, divider, channel, or holder.
 "Bin" is a familiar word for a container. Use it on the screen, but not for a different kind of part.
@@ -242,13 +259,16 @@ A setting belongs to one placed part and is not a rule. There is no single "lock
 | Keep together  | The selected parts stay next to each other                   |
 
 - A move by hand sets the position to "prefer". It does not pin the part. The user pins it with a separate action, for example a double-click or a pin button, and that sets "must". The screen says "Pinned".
-- A pin holds a part on its cell of the grid. If the part is loose, the pin holds it on the surface.
+- A pin holds a part on its base or its grid, in the same cell. It does not hold the part in the zone or the drawer, so a pinned part moves when the user slides its base. If the part is loose, the pin holds it on the surface.
 - A refill moves neither of them. A later optimizer can propose to move a "prefer" part, but not a "must" part.
 - The user can add a container with their own dimensions, without a catalog part.
 
 ## Empty space
 
-The app calculates empty space. It has the same geometry as a zone, but it has no ID, no name, and no rules.
+A zone is a place that the user defines, with rules. Empty space is what is left in a zone after the parts are placed.
+It is a result of the zone and not an object: the user cannot make it, name it, select it, or edit it.
+The app calculates it for each surface and each zone, for example "80% bins, 15% free, 5% off grid".
+A click on a free place selects the zone there, and the user can add a bin at that place.
 
 | Reason    | On the screen | Meaning                                                                                                                   |
 | --------- | ------------- | ------------------------------------------------------------------------------------------------------------------------- |
@@ -268,8 +288,12 @@ Wasted space is off grid or too small.
 
 A placed part has two independent colors:
 
-- The size color is for the drawing only. All parts of the same size have the same size color.
-- The part color is the real color of the object, and the BOM includes it. The user selects it from the colors that the product is sold in, or sets it for a printed or custom part. It can be clear.
+- The type color is for the drawing only, and it is the color of the border. All parts of the same size have the same type color.
+- The part color is the real color of the object, and it shows as a chip with a name, for example "Clear". The user selects it from the colors that the product is sold in, or sets it for a printed or custom part. The user can name a color in the project, for example "Shop red".
+
+Each placed part has its own part color, so two bins of the same type can have different colors.
+The user can set it for one or many bins at any time. It can stay empty until the user prints or buys the part.
+The BOM counts each color separately: eight bins of 1 × 1 can be five black and three clear.
 
 The app does not group parts by their contents.
 
