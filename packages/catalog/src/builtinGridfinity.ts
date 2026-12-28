@@ -1,0 +1,74 @@
+import { mmToUm, mulUm, subUm } from "@storagemaxxing/geometry/Micrometres";
+import type { Attribution } from "./Attribution";
+import type { CatalogLink } from "./CatalogLink";
+import { clearanceFromTotal } from "./Clearance";
+import { GridSchema, type Grid } from "./Grid";
+import { GRID_COMBINATIONS } from "./gridCombinations";
+import { ContainerPartSchema, type Part } from "./Part";
+import { SystemSchema, type System } from "./System";
+
+const ATTRIBUTION: Attribution = {
+  author: "Zack Freedman (system), Kenneth Hodson (Gridfinity Rebuilt CAD)",
+  sourceUrl: "https://github.com/kennetek/gridfinity-rebuilt-openscad",
+  license: "MIT",
+};
+
+const LINKS: readonly CatalogLink[] = [
+  {
+    kind: "generator",
+    label: "Gridfinity Rebuilt",
+    url: "https://github.com/kennetek/gridfinity-rebuilt-openscad",
+  },
+];
+
+const PITCH = mmToUm(42);
+const HEIGHT_UNIT = mmToUm(7);
+/** The source states one total gap for each axis: 42 mm cell, 41.5 mm base. */
+const TOTAL_FIT_TOLERANCE = mmToUm(0.5);
+
+export const GRIDFINITY_GRID: Grid = GridSchema.parse({
+  id: "gridfinity",
+  name: "Gridfinity 42 mm",
+  pitch: PITCH,
+  pitchEvidence: "verified",
+  clearancePerSide: clearanceFromTotal(TOTAL_FIT_TOLERANCE),
+  attribution: ATTRIBUTION,
+});
+
+export const GRIDFINITY_SYSTEM: System = SystemSchema.parse({
+  id: "gridfinity",
+  name: "Gridfinity",
+  attribution: ATTRIBUTION,
+  gridIds: [GRIDFINITY_GRID.id],
+  hardware: [],
+  links: LINKS,
+});
+
+const bodyLength = (cells: number) =>
+  subUm(mulUm(PITCH, cells), TOTAL_FIT_TOLERANCE);
+
+export const GRIDFINITY_PARTS: readonly Part[] = GRID_COMBINATIONS.map(
+  ({ cellsX, cellsY, heightUnits }) =>
+    ContainerPartSchema.parse({
+      kind: "container",
+      id: `gridfinity-${cellsX}x${cellsY}x${heightUnits}`,
+      systemId: GRIDFINITY_SYSTEM.id,
+      name: `Gridfinity ${cellsX}x${cellsY}x${heightUnits}`,
+      attribution: ATTRIBUTION,
+      evidence: {
+        footprint: "verified",
+        height: "unverified",
+        note: "The total height with the stacking lip is not confirmed.",
+      },
+      clearancePerSide: GRIDFINITY_GRID.clearancePerSide,
+      params: {},
+      hardware: [],
+      links: LINKS,
+      size: {
+        width: bodyLength(cellsX),
+        depth: bodyLength(cellsY),
+        height: mulUm(HEIGHT_UNIT, heightUnits),
+      },
+      gridFootprint: { gridId: GRIDFINITY_GRID.id, cellsX, cellsY },
+    }),
+);

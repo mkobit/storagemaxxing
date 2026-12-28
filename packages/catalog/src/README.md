@@ -6,6 +6,16 @@ Defines Zod schemas and TypeScript types for storage systems, parts, and bin spe
 
 ## Interface
 
+- `System`, `Grid`, `Part`, `GridTile` (`System.ts`, `Grid.ts`, `Part.ts`, `GridTile.ts`) — Current catalog schemas. A `Part` is a container, divider, channel, or holder. A grid tile is not a `Part`.
+- `AttributionSchema`, `DimensionEvidenceSchema`, `CatalogLinkSchema`, `CatalogPriceSchema` (`Attribution.ts`, `Evidence.ts`, `CatalogLink.ts`, `CatalogPrice.ts`) — Source, certainty, default links, and price of an entry.
+- `clearanceFromTotal`, `occupiedLength` (`Clearance.ts`) — The `clearancePerSide` convention.
+- `ParamSpecsSchema`, `validateParams` (`ParamSpec.ts`, `validateParams.ts`) — Parameter specs and validation of `Placement.params`.
+- `HardwareRuleSchema` (`HardwareRule.ts`) — Adjacency-hardware rules as data.
+- `BUILTIN_SYSTEMS`, `BUILTIN_GRIDS`, `BUILTIN_PARTS`, `BUILTIN_GRID_TILES` (`builtinCatalog.ts`) — Built-in data.
+- `findSystemById`, `findGridById`, `findPartById`, `findGridTileById`, `partsForSystems` (`catalogLookup.ts`) — Pure lookups.
+
+The entries below are the legacy interface.
+
 - `PartIdSchema`, `createBasePartSchema` (`BasePart.ts`) — Branded `'PartId'` Zod string schema and base part object schema factory.
 - `createPartDimensionsSchema` (`PartDimensions.ts`) — Generic dimensions schema factory (`width`, `height`, `depth`).
 - `StorageSystemSchema`, `StorageSystem` (`StorageSystem.ts`) — Storage system enum (`'schaller' | 'gridfinity' | 'akromils' | 'opengrid' | 'custom'`).
