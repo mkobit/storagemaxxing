@@ -14,6 +14,7 @@ import {
   PartIdSchema,
   PlacementIdSchema,
 } from "./Ids";
+import { OriginSchema } from "./Origin";
 
 const PositiveUmSchema = MicrometresSchema.refine((v) => v > 0, {
   message: "Dimension must be positive",
@@ -71,13 +72,11 @@ export const DEFAULT_PLACEMENT_CONSTRAINTS: PlacementConstraints = {
 };
 
 /** `auto`: from fill. `user`: added, moved, rotated, or swapped by the user. */
-const PlacementOriginSchema = z.enum(["auto", "user"]);
-
-export type PlacementOrigin = z.infer<typeof PlacementOriginSchema>;
+export type PlacementOrigin = z.infer<typeof OriginSchema>;
 
 const SharedPlacementFields = {
   id: PlacementIdSchema,
-  origin: PlacementOriginSchema,
+  origin: OriginSchema,
   /**
    * Minimum corner of the rotated nominal footprint (body plus clearance),
    * relative to the surface.

@@ -215,7 +215,8 @@ The items marked **provisional** are choices of the agent that the owner has not
 - `Placement.position` is the minimum corner of the rotated nominal footprint, which is the body plus its clearance.
 - Collision and "keep together" use the nominal footprint. Used area is the body. The difference is a clearance gap.
 - `GridInstallation` has only an `extent`, relative to the surface. It has no second position.
-- **Provisional:** fill puts a new grid at the corner of the surface, so an off-grid strip is at the right side and the back.
+- **Provisional:** fill puts a new grid at the corner of the area, so an off-grid strip is at the right side and the back.
+- **Provisional:** each `GridInstallation` has an `origin`, as a `Placement` has. A refill keeps a grid of the user and a grid with a custom split. It builds the other grids again, so a change of system or drawer size also changes the grid. A grid that stays at the same corner keeps its ID, tile, and split. A kept box that needs a grid always gets one, if no other grid is in its way.
 
 ### Rules
 

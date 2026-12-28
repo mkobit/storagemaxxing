@@ -1,3 +1,4 @@
+import { isGridKeptOnRefill } from "@storagemaxxing/domain/GridInstallation";
 import type { AreaId, SurfaceId } from "@storagemaxxing/domain/Ids";
 import { isKeptOnRefill } from "@storagemaxxing/domain/Placement";
 import type { Surface } from "@storagemaxxing/domain/Planning";
@@ -69,7 +70,7 @@ export const areaContext = (
   areaId,
 });
 
-/** `project` without the boxes that a refill of these surfaces replaces. */
+/** `project` without the boxes and grids that a refill of these surfaces replaces. */
 export const withoutReplaced = (
   project: Project,
   surfaceIds: readonly SurfaceId[],
@@ -82,6 +83,8 @@ export const withoutReplaced = (
           layout: {
             ...surface.layout,
             placements: surface.layout.placements.filter(isKeptOnRefill),
+            gridInstallations:
+              surface.layout.gridInstallations.filter(isGridKeptOnRefill),
           },
         }
       : surface,
