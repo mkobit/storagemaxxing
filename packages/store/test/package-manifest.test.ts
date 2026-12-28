@@ -119,6 +119,7 @@ const PACKAGES = [
   "geometry",
   "domain",
   "catalog",
+  "project-file",
   "assembly",
   "packer",
   "store",
