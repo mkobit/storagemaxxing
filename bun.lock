@@ -97,6 +97,15 @@
         "zod": "^4.6.7",
       },
     },
+    "packages/fill": {
+      "name": "@storagemaxxing/fill",
+      "version": "0.0.0",
+      "dependencies": {
+        "@storagemaxxing/catalog": "workspace:*",
+        "@storagemaxxing/domain": "workspace:*",
+        "@storagemaxxing/geometry": "workspace:*",
+      },
+    },
     "packages/geometry": {
       "name": "@storagemaxxing/geometry",
       "version": "0.0.0",
@@ -524,6 +533,8 @@
     "@storagemaxxing/catalog": ["@storagemaxxing/catalog@workspace:packages/catalog"],
 
     "@storagemaxxing/domain": ["@storagemaxxing/domain@workspace:packages/domain"],
+
+    "@storagemaxxing/fill": ["@storagemaxxing/fill@workspace:packages/fill"],
 
     "@storagemaxxing/geometry": ["@storagemaxxing/geometry@workspace:packages/geometry"],
 

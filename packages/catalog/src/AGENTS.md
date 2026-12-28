@@ -36,6 +36,7 @@ DividerPart
 DividerPartSchema
 EvidenceStatus
 EvidenceStatusSchema
+FootprintCatalog
 GOLDEN_PATH_STARTER_BIN_IDS
 GOLDEN_PATH_SYSTEM
 GRIDFINITY_CATALOG
@@ -72,6 +73,7 @@ ParamValidation
 Part
 PartIdSchema
 PartSchema
+PlacementFootprint
 PositiveLengthSchema
 SCHALLER_CATALOG
 SCHALLER_PARTS
@@ -102,6 +104,7 @@ findPartById
 findSystemById
 occupiedLength
 partsForSystems
+placementFootprint
 validateParams
 ```
 

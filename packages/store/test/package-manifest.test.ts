@@ -120,6 +120,7 @@ const PACKAGES = [
   "domain",
   "catalog",
   "project-file",
+  "fill",
   "bom",
   "assembly",
   "packer",
