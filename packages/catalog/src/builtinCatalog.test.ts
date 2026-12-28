@@ -75,6 +75,18 @@ describe("built-in data integrity", () => {
     ).toEqual([]);
   });
 
+  test("a system has one part for each size, in any rotation", () => {
+    const sizes = containers.map(({ systemId: system, size }) =>
+      [
+        system,
+        Math.max(size.width, size.depth),
+        Math.min(size.width, size.depth),
+        size.height,
+      ].join(" "),
+    );
+    expect(unique(sizes)).toBe(true);
+  });
+
   test("has no channel, holder, or divider data", () => {
     expect(BUILTIN_PARTS.every((p) => p.kind === "container")).toBe(true);
   });
@@ -88,9 +100,13 @@ describe("legacy bins convert to containers", () => {
     ["opengrid", OPENGRID_CATALOG],
   ];
 
+  /** The old grid catalogs have a second bin for each rotated footprint. */
+  const isRotatedCopy = (system: string, { actual }: BinSpec): boolean =>
+    ["gridfinity", "opengrid"].includes(system) && actual.w < actual.l;
+
   test.each(legacy)("%s keeps ids and body sizes", (system, bins) => {
     const expected = bins
-      .filter((bin) => bin.kind === "bin")
+      .filter((bin) => bin.kind === "bin" && !isRotatedCopy(system, bin))
       .map((bin) => ({
         id: String(bin.id),
         width: inchesToUm(bin.actual.w),
