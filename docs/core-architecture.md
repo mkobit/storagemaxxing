@@ -24,7 +24,7 @@ The owner approved it on 2026-12-26 (#610). Read [the corrections after the desi
 The core uses eight packages arranged in six layers.
 Each package can import only from packages in lower layers.
 Packages in the same layer do not import from each other and can be built in parallel.
-Update `DAG_ORDER` in `eslint.config.ts` to enforce this exact order.
+`packageImports.ts` lists the imports that each package can use, and `eslint.config.ts` enforces that list.
 
 ```mermaid
 flowchart TD
@@ -266,7 +266,7 @@ Holder clearance and channel hardware start with the desk. Divider hardware and 
 - Do not import React or browser APIs in pure packages (Layers 1–5).
 - Keep modules small, cohesive, and single-purpose. Split a package when it has more than one purpose.
 - Use minimal external libraries (for example Remeda in new packages). Do not add a UI component library.
-- Maintain `packages/<name>/src/AGENTS.md` with its purpose, limits, `## Import Rules`, and `ts-exports` manifest. Update `DAG_ORDER` in `eslint.config.ts` when adding or renaming packages. Run `bun run test` because `packages/store/test/package-manifest.test.ts` checks all three.
+- Maintain `packages/<name>/src/AGENTS.md` with its purpose, limits, `## Import Rules`, and `ts-exports` manifest. Update `packageImports.ts` when you add or rename a package. Run `bun run test` because `packages/store/test/package-manifest.test.ts` checks all three.
 - Follow strict TypeScript and ESLint rules: no `any`, no type assertions, no barrel files, and add new directories to `tsconfig.json` `include`.
 - Write a failing test before production code for domain behavior.
 - **Cutover strategy for existing packages:** `packages/geometry`, `packages/catalog`, and `packages/store` already exist. Stage new modules alongside legacy exports so existing callers stay green during `sm-td24` work. At cutover, delete legacy modules, `packages/assembly`, `packages/packer` (including OR-Tools WASM), and replaced store/UI code in one dedicated cutover PR.

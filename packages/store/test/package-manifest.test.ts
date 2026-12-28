@@ -1,6 +1,7 @@
 import { describe, test, expect } from "bun:test";
 import { readFileSync, readdirSync } from "fs";
 import { resolve, join } from "path";
+import { PACKAGE_IMPORTS } from "../../../packageImports";
 
 const ROOT = resolve(import.meta.dir, "../../..");
 
@@ -39,21 +40,6 @@ const parseAgentsMdExports = (pkgName: string): readonly string[] => {
     .map((l) => l.trim())
     .filter(Boolean)
     .sort();
-};
-
-const parseDagOrder = (): readonly string[] => {
-  const configPath = resolve(ROOT, "eslint.config.ts");
-  const content = readFileSync(configPath, "utf-8");
-  const match = content.match(
-    /const\s+DAG_ORDER\s*=\s*\[([\s\S]*?)\]\s*as\s+const/,
-  );
-  if (!match) {
-    throw new Error("Could not find DAG_ORDER in eslint.config.ts");
-  }
-  return match[1]
-    .split(",")
-    .map((s) => s.replace(/["']/g, "").trim())
-    .filter(Boolean);
 };
 
 const parseImportRules = (
@@ -115,18 +101,7 @@ const parseImportRules = (
   return { mayImport, mustNotImport };
 };
 
-const PACKAGES = [
-  "geometry",
-  "domain",
-  "catalog",
-  "project-file",
-  "fill",
-  "bom",
-  "commands",
-  "assembly",
-  "packer",
-  "store",
-] as const;
+const PACKAGES = Object.keys(PACKAGE_IMPORTS);
 
 describe("D6 — Package Type Ownership Manifest", () => {
   PACKAGES.forEach((pkg) => {
@@ -139,24 +114,41 @@ describe("D6 — Package Type Ownership Manifest", () => {
 });
 
 describe("D6 — Package Import Rules Validation", () => {
-  const dagOrder = parseDagOrder();
+  test("packageImports.ts names each package", () => {
+    const directories = readdirSync(resolve(ROOT, "packages"), {
+      withFileTypes: true,
+    })
+      .filter((entry) => entry.isDirectory())
+      .map((entry) => entry.name);
+    expect([...PACKAGES].sort()).toEqual([...directories].sort());
+  });
+
+  test("packageImports.ts has no cycle", () => {
+    const reaches = (
+      from: string,
+      to: string,
+      seen: readonly string[] = [],
+    ): boolean =>
+      PACKAGE_IMPORTS[from].some(
+        (next) =>
+          next === to ||
+          (!seen.includes(next) && reaches(next, to, [...seen, next])),
+      );
+    expect(PACKAGES.filter((pkg) => reaches(pkg, pkg))).toEqual([]);
+  });
 
   PACKAGES.forEach((pkg) => {
-    test(`${pkg}: AGENTS.md import rules match eslint.config.ts`, () => {
-      const pkgIndex = dagOrder.indexOf(pkg);
-      expect(pkgIndex).toBeGreaterThanOrEqual(0);
-
+    test(`${pkg}: AGENTS.md import rules match packageImports.ts`, () => {
       const { mayImport, mustNotImport } = parseImportRules(pkg);
+      const allowed = PACKAGE_IMPORTS[pkg];
+      expect([...mayImport].sort()).toEqual([...allowed].sort());
 
-      const expectedMay = dagOrder.slice(0, pkgIndex);
-      expect([...mayImport].sort()).toEqual([...expectedMay].sort());
-
-      const expectedMustNot = dagOrder.slice(pkgIndex + 1);
-      if (mustNotImport.length === 1 && mustNotImport[0] === "any") {
-        expect(expectedMustNot.length).toBeGreaterThan(0);
-      } else {
-        expect([...mustNotImport].sort()).toEqual([...expectedMustNot].sort());
-      }
+      const forbidden = [...PACKAGES, "web"].filter(
+        (other) => other !== pkg && !allowed.includes(other),
+      );
+      expect([...mustNotImport].sort()).toEqual(
+        mustNotImport[0] === "any" ? ["any"] : [...forbidden].sort(),
+      );
     });
   });
 });

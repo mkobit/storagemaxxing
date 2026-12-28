@@ -77,6 +77,6 @@ withoutKeepTogether
 
 ## Import Rules
 
-- **May import from**: `geometry/`, `domain/`, `catalog/`, `project-file/`, `fill/`, `bom/`
-- **Must not import from**: `assembly/`, `packer/`, `store/`, `web/`
-- **Other rules**: Import only from `geometry/`, `domain/`, `catalog/`, and `fill/`. Never import from `bom/`, because the BOM is read-only and never saved. The linear lint order permits `project-file/` and `bom/`, but the architecture does not. Strictly functional and immutable. No React, no browser APIs, no random values, no clock, no thrown errors, no barrel `index.ts`.
+- **May import from**: `geometry/`, `domain/`, `catalog/`, `fill/`
+- **Must not import from**: `project-file/`, `bom/`, `assembly/`, `packer/`, `store/`, `web/`
+- **Other rules**: The BOM is read-only and never saved, so this package does not need `bom/`. Strictly functional and immutable. No React, no browser APIs, no random values, no clock, no thrown errors, no barrel `index.ts`.
