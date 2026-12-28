@@ -46,18 +46,18 @@ import {
 import { createEmptyProject } from "../src/Project";
 
 describe("Gap precedence", () => {
-  test("strict precedence is reserved > clearance > off-grid > too-small > free", () => {
+  test("strict precedence is reserved > clearance > free > off-grid > too-small", () => {
     expect(GAP_REASON_PRECEDENCE).toEqual([
       "reserved",
       "clearance",
+      "free",
       "off-grid",
       "too-small",
-      "free",
     ]);
     expect(gapReasonRank("reserved")).toBeLessThan(gapReasonRank("clearance"));
-    expect(gapReasonRank("clearance")).toBeLessThan(gapReasonRank("off-grid"));
+    expect(gapReasonRank("clearance")).toBeLessThan(gapReasonRank("free"));
     expect(gapReasonRank("off-grid")).toBeLessThan(gapReasonRank("too-small"));
-    expect(gapReasonRank("too-small")).toBeLessThan(gapReasonRank("free"));
+    expect(gapReasonRank("free")).toBeLessThan(gapReasonRank("off-grid"));
 
     expect(
       resolveGapPrecedence(["free", "too-small", "off-grid", "clearance"]),
@@ -65,7 +65,8 @@ describe("Gap precedence", () => {
     expect(resolveGapPrecedence(["free", "reserved", "clearance"])).toBe(
       "reserved",
     );
-    expect(resolveGapPrecedence([])).toBe("free");
+    expect(resolveGapPrecedence(["off-grid", "free"])).toBe("free");
+    expect(resolveGapPrecedence([])).toBe("too-small");
   });
 
   test("identifies wasted gaps as off-grid or too-small only", () => {

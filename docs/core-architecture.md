@@ -90,7 +90,7 @@ flowchart TD
   - `Holder`: plug clearance zone stored separately from the physical body rectangle.
   - `Connection` (two-port edge) and `CableRoute` (multi-hop path with bend radius, cable bundle diameter capacity, and typed hops: `device` | `channel` | `openSpan`).
   - `Gap`: reasons (`reserved`, `clearance`, `off-grid`, `too-small`, `free`) with strict precedence order:
-    `reserved > clearance > off-grid > too-small > free`.
+    `reserved > clearance > free > off-grid > too-small`.
     Horizontal strips (`top`, `bottom`) own corner intersections so vertical strips (`left`, `right`) span only the interior height and zero area is ever double-counted.
   - `Event`: unique `id`, optional `parentId`, command name and timestamp, compact `{ before, after }` snapshot-delta of affected state slices, per-surface effects, and per-constraint effects.
 - **Limits:** Pure types, validation, and small invariant helpers. No packing algorithms, no catalog data, no persistence, no React, no browser APIs.
@@ -135,7 +135,7 @@ flowchart TD
 - **Key types and rules:**
   - Respects all four independent placement constraints (`fixedPosition`, `fixedSize`, `fixedSurface`, `keepTogether`).
   - Treats `Holder` plug clearance zones as collision and `clearance` gap regions, not as physical part area.
-  - Partitions every surface into parts and gaps with `0 µm²` unexplained area using the explicit precedence order (`reserved > clearance > off-grid > too-small > free`) and horizontal-owns-corner strip partitioning.
+  - Partitions every surface into parts and gaps with `0 µm²` unexplained area using the explicit precedence order (`reserved > clearance > free > off-grid > too-small`) and horizontal-owns-corner strip partitioning.
   - Recomputes `too-small` vs `free` from the active allowed-system constraints whenever constraints or parts change.
   - Provides pure system-comparison helper returning per-system metrics at `surface`, `group`, or `project` scope: `{ systemId, usedArea, clearanceArea, reservedArea, offGridArea, tooSmallArea, freeArea, partCount, capabilities, conflicts }`.
 - **Limits:** Container fill only. Dividing (`Divider` planners) and cable routing (`Channel` / `CableRoute` planners) will live in separate planner packages later. They will share surfaces, obstructions, grids, placements, and the BOM. No React, no browser APIs, no solver (`theme:solver`).
@@ -184,7 +184,7 @@ flowchart TD
 | 4   | Parametric parts lack placement overrides                                                      | `packages/domain`, `packages/catalog`                   | Opaque `params` on `Placement` (`kind: "catalog"`) validated against typed schema/bounds/defaults in `catalog`                     |
 | 5   | `GridInstallation` references pitch only                                                       | `packages/domain`, `packages/bom`                       | Keeps `gridId`, position, and extent; adds optional tile `partId` and typed print-bed split strategy                               |
 | 6   | Non-rectangular outlines break `Rect` assumptions                                              | `packages/geometry`, `packages/domain`                  | `Outline` discriminated union (`Rect` now, polygon ready) for `SurfaceShape`, `Area`, `Obstruction`, and `Gap`                     |
-| 7   | No gap precedence; corner off-grid strips double-count                                         | `packages/geometry`, `packages/domain`, `packages/fill` | Precedence `reserved > clearance > off-grid > too-small > free` with horizontal strips owning corners                              |
+| 7   | No gap precedence; corner off-grid strips double-count                                         | `packages/geometry`, `packages/domain`, `packages/fill` | Precedence `reserved > clearance > free > off-grid > too-small` with horizontal strips owning corners                              |
 | 8   | `too-small` vs `free` depends on active allowed-system constraints                             | `packages/fill`                                         | Recompute gap classification whenever allowed-system constraints or available parts change                                         |
 | 9   | `keepTogether` semantics are underspecified                                                    | `packages/domain`, `packages/fill`                      | MVP `mode: "adjacent"` (shared edge, 2+ placements); fixed placements and obstructions win on conflict                             |
 | 10  | `Divider` is a linear wall segment, not a box                                                  | `packages/domain`, `packages/catalog`                   | `Divider` kind with segment geometry (`start`, `end`, `thickness`, `height`)                                                       |
