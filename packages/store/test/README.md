@@ -7,6 +7,7 @@ Integration, selector, serialization, installation-constraint, and monorepo arch
 ## Interface
 
 - `apply-space-strategy.test.ts` — Tests `applyStrategyInState` target space updates and shared-template constraint mirroring (no module exports).
+- `chest-journey.test.ts` — Plans a chest of three drawers from an empty project to a saved plan, through the public store only.
 - `golden-path.test.ts` — Tests `selectPackedLayout`, `selectPackingResultsBySpace`, unresolved/missing-template states, and aggregate BOM derivation (no module exports).
 - `layout-installation-constraints.test.ts` — Tests `isBinInstallationAllowed`, `noDrill`/`railPresent` pre-pack filtering, and `maxWeightLbs` overflow reporting (no module exports).
 - `options-mode-strategies.test.ts` — Tests `selectOptionsModeStrategies` across `akromils`, `gridfinity`, `opengrid`, and `schaller` (no module exports).
