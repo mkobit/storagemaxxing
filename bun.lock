@@ -155,12 +155,20 @@
       "version": "0.0.0",
       "dependencies": {
         "@storagemaxxing/assembly": "workspace:*",
+        "@storagemaxxing/bom": "workspace:*",
         "@storagemaxxing/catalog": "workspace:*",
+        "@storagemaxxing/commands": "workspace:*",
+        "@storagemaxxing/domain": "workspace:*",
+        "@storagemaxxing/fill": "workspace:*",
         "@storagemaxxing/geometry": "workspace:*",
         "@storagemaxxing/packer": "workspace:*",
+        "@storagemaxxing/project-file": "workspace:*",
         "idb-keyval": "^6.3.0",
         "zod": "^4.6.7",
         "zustand": "^5.1.0",
+      },
+      "devDependencies": {
+        "fake-indexeddb": "^6.2.9",
       },
     },
   },
@@ -868,6 +876,8 @@
     "esutils": ["esutils@2.0.3", "", {}, "sha512-kVscqXk4OCp68SZ0dkgEKVi6/8ij300KBWTJq32P/dYeWTSwK41WyTxalN1eRmA5Z9UU/LX9D7FWSmV9SAYx6g=="],
 
     "event-target-shim": ["event-target-shim@5.0.1", "", {}, "sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ=="],
+
+    "fake-indexeddb": ["fake-indexeddb@6.2.9", "", {}, "sha512-riYRHgdGy2MzV5yqahreP5RmPUFNSQqQvJo1NfJri+p3OjBE9x1wF4xx1Ibvr47AZEjHOsBUVSLl5ihaGkmEWg=="],
 
     "fast-deep-equal": ["fast-deep-equal@3.1.3", "", {}, "sha512-f3qQ9oQy9j2AhBe/H9VC91wLmKBCCU/gDOnKNAYG5hswO7BLKj09Hc5HYNz9cGI++xlpDCIgDaitVs03ATR84Q=="],
 

@@ -11,6 +11,11 @@ Integration, selector, serialization, installation-constraint, and monorepo arch
 - `layout-installation-constraints.test.ts` — Tests `isBinInstallationAllowed`, `noDrill`/`railPresent` pre-pack filtering, and `maxWeightLbs` overflow reporting (no module exports).
 - `options-mode-strategies.test.ts` — Tests `selectOptionsModeStrategies` across `akromils`, `gridfinity`, `opengrid`, and `schaller` (no module exports).
 - `package-manifest.test.ts` — Enforces D6 `AGENTS.md` `ts-exports` and `## Import Rules` parity against `packageImports.ts` and D7 cross-layer export-name uniqueness across all workspace packages (no module exports).
+- `plan-fixtures.ts` — A fake browser database, deterministic IDs and clock, and direct access to the records for the `plan-*` tests.
+- `plan-import.test.ts` — Tests each import option for save files and shared plans.
+- `plan-persistence.test.ts` — Tests saves, loads, event records, failures, unreadable plans, two tabs, and the data of the old app, with `fake-indexeddb`.
+- `plan-store.test.ts` — Tests the actions and the state of the open plan.
+- `plan-views.test.ts` — Tests that the views equal the pure functions, and the result cache.
 - `sketch-serialization.test.ts` — Tests `serializeSketch` and `parseSketch` round-trips and malformed/invalid input rejection (no module exports).
 - `store.test.ts` — Tests `updateConstraintInState`, `removeConstraintFromState`, and `setTemplateDrillableInState` idempotency (no module exports).
 
@@ -22,7 +27,7 @@ Integration, selector, serialization, installation-constraint, and monorepo arch
 ## Side effects
 
 - `package-manifest.test.ts` synchronously reads repository files via `node:fs` (`readdirSync`, `readFileSync`) across `packages/*/src`, `packages/*/src/AGENTS.md`, and root `eslint.config.ts`.
-- The other six test files are pure in-memory `bun:test` suites with no IndexedDB access.
+- The `plan-*` tests use an in-memory `fake-indexeddb` factory and no global IndexedDB. The other test files have no IndexedDB access.
 
 ## Verification
 
