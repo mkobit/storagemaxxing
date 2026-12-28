@@ -49,6 +49,7 @@ The drawing is the main tool. The app is one workspace, not a sequence of steps.
 ## Inventory
 
 - A pack has a fixed number of bins in one or more sizes. The user can have several packs, and also single containers.
+- The count is a hard limit. The user cannot place bin 26 from a pack of 25.
 - For each size, show how many are placed and how many are left over. The user can drag a left-over bin into a drawer.
 - Say "have" or "may buy". A size from a store listing says "listed size", and the user can correct it.
 - A system without an inventory item has no limit, for example bins to print.
