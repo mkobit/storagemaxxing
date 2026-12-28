@@ -67,6 +67,9 @@ export default tseslint.config(
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  // This preset sets the import resolver to "typescript", which loads
+  // eslint-import-resolver-typescript by name. Without that package,
+  // import/extensions and import/no-cycle report an error for each import.
   importX.flatConfigs.typescript,
   {
     files: ["**/*.{ts,tsx}"],

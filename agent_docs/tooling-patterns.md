@@ -23,6 +23,9 @@ If all end-to-end tests fail at the same time, look for an old process on the po
 
 - Use `bunx`, not `npx`.
 - Pin a command-line tool that agents use, such as `modern-web-guidance`, in the root `devDependencies`. Then every agent gets the same version and no download is necessary.
+- Keep `eslint-import-resolver-typescript`, although no file imports it. The `import-x` TypeScript preset in `eslint.config.ts` loads it by name.
+- Keep `prettier-plugin-packagejson` in `.prettierrc`, although it is not a dependency. `bun fmt` has this plugin built in and uses it to sort the keys of `package.json`.
+- A worktree in `.worktrees/` can load a package from the `node_modules` of the main checkout. A test that a dependency is not necessary must pass in CI, not only in a worktree.
 - After you change a version in `.mise/config.toml`, run `mise lock` before `mise install`. The configuration uses locked mode.
 
 ## CI
