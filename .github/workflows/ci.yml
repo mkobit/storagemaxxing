@@ -34,6 +34,9 @@ jobs:
       - name: Lint
         run: bun run lint:ci
 
+      - name: Lint workflows
+        run: mise run lint-workflows
+
       - name: Format check
         run: bun run format:check
 
