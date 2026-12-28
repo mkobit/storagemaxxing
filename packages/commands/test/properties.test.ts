@@ -3,6 +3,9 @@ import { createPartColor } from "@storagemaxxing/domain/Colors";
 import type { Constraint } from "@storagemaxxing/domain/Constraints";
 import {
   areaId,
+  gridId,
+  gridInstallationId,
+  obstructionId,
   partId,
   placementId,
   type ObstructionId,
@@ -10,7 +13,11 @@ import {
   type SurfaceId,
 } from "@storagemaxxing/domain/Ids";
 import type { Placement } from "@storagemaxxing/domain/Placement";
-import type { Group, Surface } from "@storagemaxxing/domain/Planning";
+import {
+  createEmptyLayout,
+  type Group,
+  type Surface,
+} from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { validateProject } from "@storagemaxxing/domain/ProjectValidation";
 import {
@@ -106,6 +113,12 @@ type Generator = (world: World) => PlanCommand | null;
 const area = ({ number }: World) => ({
   width: mmToUm(number(11, 5, 50)),
   depth: mmToUm(20),
+});
+
+const gridTarget = ({ surface }: { readonly surface: Surface }) => ({
+  surfaceId: surface.id,
+  installationId:
+    surface.layout.gridInstallations[0]?.id ?? gridInstallationId("gone"),
 });
 
 const ruleValue = ({ one }: World) =>
@@ -299,6 +312,20 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     displayUnit: one(27, ["mm", "in"] as const),
   }),
   refill: () => ({ kind: "refill", scope: HOME }),
+  setGridTile: (world) => ({
+    kind: "setGridTile",
+    ...gridTarget(world),
+    tilePartId: partId("gridfinity-baseplate-thin"),
+  }),
+  setGridSplit: ({ number, ...world }) => ({
+    kind: "setGridSplit",
+    ...gridTarget(world),
+    split: {
+      kind: "uniformGrid",
+      maxTileCellsX: number(28, 1, 4),
+      maxTileCellsY: number(29, 1, 4),
+    },
+  }),
 };
 
 const boxMap = (project: Project): ReadonlyMap<string, Placement> =>
@@ -361,7 +388,7 @@ const moved = (result: NavigationResult): Plan => {
   return result.plan;
 };
 
-const base = filled(
+const filledDrawers = filled(
   chest([
     drawer("a", [box("mine", "gridfinity-1x1x1", 84, 42)]),
     drawer("b", [], {
@@ -372,6 +399,33 @@ const base = filled(
     }),
   ]),
 );
+
+/** Not filled yet, so that a refill has work. Its grid has no tile. */
+const emptyDrawer = drawer("c", [], {
+  obstructions: [
+    { id: obstructionId("rail"), name: "Rail", outline: rectMm(0, 0, 126, 5) },
+  ],
+  layout: {
+    ...createEmptyLayout(),
+    gridInstallations: [
+      {
+        id: gridInstallationId("no-tile"),
+        origin: "user",
+        gridId: gridId("gridfinity"),
+        extent: rectMm(0, 0, 126, 84),
+        splitStrategy: { kind: "none" },
+      },
+    ],
+  },
+});
+
+const base: Plan = {
+  ...filledDrawers,
+  project: {
+    ...filledDrawers.project,
+    surfaces: [...filledDrawers.project.surfaces, emptyDrawer],
+  },
+};
 
 type Attempt = {
   readonly step: number;
@@ -393,7 +447,9 @@ const traceOf = (seed: number): Trace =>
     (trace, _, step) => {
       const pick = pickFor(seed * 1000 + step);
       const before = trace.plans[trace.plans.length - 1];
-      const command = GENERATORS[pick.one(0, KINDS)](worldOf(before, pick));
+      const command = GENERATORS[KINDS[(seed * 5 + step * 7) % KINDS.length]](
+        worldOf(before, pick),
+      );
       if (command === null) return trace;
       const result = applyCommand(before, command, context(step));
       return {

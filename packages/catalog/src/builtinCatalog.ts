@@ -3,6 +3,7 @@ import {
   GRIDFINITY_GRID,
   GRIDFINITY_PARTS,
   GRIDFINITY_SYSTEM,
+  GRIDFINITY_TILES,
 } from "./builtinGridfinity";
 import {
   OPENGRID_GRID,
@@ -32,4 +33,7 @@ export const BUILTIN_PARTS: readonly Part[] = [
   ...OPENGRID_PARTS,
 ];
 
-export const BUILTIN_GRID_TILES: readonly GridTile[] = OPENGRID_TILES;
+export const BUILTIN_GRID_TILES: readonly GridTile[] = [
+  ...GRIDFINITY_TILES,
+  ...OPENGRID_TILES,
+];

@@ -12,6 +12,7 @@ import type {
   Draft,
 } from "./CommandHandler";
 import { copyLayoutHandler } from "./copyLayoutHandler";
+import { gridHandlers } from "./gridHandlers";
 import { groupHandlers } from "./groupHandlers";
 import { keepTogetherHandlers } from "./keepTogetherHandlers";
 import { obstructionHandlers } from "./obstructionHandlers";
@@ -30,6 +31,7 @@ const HANDLERS: CommandHandlers = {
   ...copyLayoutHandler,
   ...groupHandlers,
   ...obstructionHandlers,
+  ...gridHandlers,
   ...boxHandlers,
   ...keepTogetherHandlers,
   ...ruleHandlers,

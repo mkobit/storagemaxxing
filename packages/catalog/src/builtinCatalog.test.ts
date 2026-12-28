@@ -199,7 +199,9 @@ describe("evidence and attribution", () => {
   });
 
   test("openGrid boards carry the CC BY 4.0 attribution", () => {
-    BUILTIN_GRID_TILES.forEach((tile) => {
+    BUILTIN_GRID_TILES.filter(
+      (tile) => tile.systemId === systemId("opengrid"),
+    ).forEach((tile) => {
       expect(tile.attribution).toMatchObject({
         author: "David D",
         license: "CC-BY-4.0",
@@ -213,6 +215,19 @@ describe("evidence and attribution", () => {
     );
     expect(licenses.filter((l) => /AGPL|-NC/.test(l))).toEqual([]);
   });
+});
+
+test("Gridfinity has one baseplate of 5 mm, with the MIT license", () => {
+  const tiles = BUILTIN_GRID_TILES.filter(
+    (tile) => tile.gridId === gridId("gridfinity"),
+  );
+  expect(tiles).toMatchObject([
+    {
+      id: "gridfinity-baseplate-thin",
+      thickness: mmToUm(5),
+      attribution: { license: "MIT" },
+    },
+  ]);
 });
 
 describe("openGrid boards", () => {

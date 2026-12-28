@@ -496,6 +496,17 @@ describe("grids on a refill", () => {
     expect(gridsOf(result)).toEqual(gridsOf(fill(gridfinity)));
   });
 
+  test("selects the tile of a new grid when the catalog has only one", () => {
+    expect(fill(gridfinity).gridInstallations[0].tilePartId).toBe(
+      partId("gridfinity-baseplate-thin"),
+    );
+    // openGrid has two boards, so the user must select one.
+    const other = chest({ ...drawer, constraints: [only("opengrid")] });
+    expect(
+      fill(other, "s", true).gridInstallations[0].tilePartId,
+    ).toBeUndefined();
+  });
+
   test("keeps the tile and the split of an automatic grid", () => {
     const tilePartId = partId("my-baseplate");
     const splitStrategy = {

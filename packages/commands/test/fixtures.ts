@@ -1,4 +1,5 @@
 import {
+  BUILTIN_GRID_TILES,
   BUILTIN_GRIDS,
   BUILTIN_PARTS,
   BUILTIN_SYSTEMS,
@@ -51,6 +52,7 @@ const CATALOG: FillCatalog = {
   systems: BUILTIN_SYSTEMS,
   grids: BUILTIN_GRIDS,
   parts: BUILTIN_PARTS,
+  gridTiles: BUILTIN_GRID_TILES,
 };
 
 export const VIEW: LayoutView = { catalog: CATALOG };

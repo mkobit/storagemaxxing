@@ -52,6 +52,7 @@ dropUnusedShape
 failure
 findSurface
 fitAreas
+gridHandlers
 groupHandlers
 hasSameSize
 jumpToEvent

@@ -123,6 +123,27 @@ test("plan a chest of three drawers from an empty project to a saved plan", asyn
   ).toEqual([]);
   expect(VIEWS.conflicts(projectOf(tab), chestScope(tab))).toEqual([]);
 
+  // Split the baseplate of each drawer for a printer with a bed of 5 x 5 cells.
+  projectOf(tab).surfaces.forEach(({ id: surfaceId, layout }) =>
+    run(tab, {
+      kind: "setGridSplit",
+      surfaceId,
+      installationId: layout.gridInstallations[0].id,
+      split: { kind: "uniformGrid", maxTileCellsX: 5, maxTileCellsY: 5 },
+    }),
+  );
+  const plates = VIEWS.bom(projectOf(tab), chestScope(tab)).rows.flatMap(
+    (row) => (row.kind === "gridTile" ? [row] : []),
+  );
+  expect(
+    plates.map(({ cells, count }) => [cells.long, cells.short, count]),
+  ).toEqual([
+    [4, 4, 3],
+    [5, 4, 9],
+    [5, 5, 6],
+  ]);
+  expect(VIEWS.bom(projectOf(tab), chestScope(tab)).notices).toEqual([]);
+
   // Put one box in the top drawer by hand, and lock it.
   const others = [boxesOf(tab, 1), boxesOf(tab, 2)];
   run(tab, {
