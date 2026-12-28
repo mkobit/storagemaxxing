@@ -17,6 +17,16 @@ mise run lint-workflows
 
 It uses `shellcheck` for the shell scripts only if `shellcheck` is installed, so CI can report more than a local run.
 
+## Secrets
+
+`CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` go only to the step that calls Cloudflare.
+
+- The production deploy and the preview sweep use the `production` environment, which only `main` can use.
+- The preview deploy and the preview teardown run for pull requests, so they use no environment now.
+  Before you delete the repository secrets, create a `preview` environment with its own token and add `environment: preview` to these two jobs.
+- A job that holds a token and needs no dependencies, such as the sweep or the teardown, does not run `bun install`.
+- Each checkout sets `persist-credentials: false`, because no workflow pushes.
+
 ## Refresh and verification
 
 Run these commands from the repository root with the `github/gh-actions-lock` `gh` extension installed.
