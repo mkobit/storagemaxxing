@@ -17,7 +17,7 @@
     "preview:sweep": "bun scripts/sweep-pr-previews.ts",
     "preview:teardown": "bun scripts/teardown-pr-preview.ts",
     "screenshot": "bun scripts/screenshot.ts",
-    "storybook": "11.0.2",
+    "storybook": "storybook dev -p 6006",
     "test": "bun test src scripts",
     "test:e2e": "bun --config=bunfig.e2e.toml test --timeout 30000 e2e",
     "test:watch": "bun test --watch src",
