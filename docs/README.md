@@ -16,6 +16,8 @@ Product requirements drafts, UX briefs, user journeys, adjacent-project notes, a
 - `adjacent-projects.md` — Running list of adjacent shop and storage layout projects (`Shopspec`, `Sawdust`).
 - `user-journeys.md` — The wanted product: role, visible words, five journeys, and milestones.
 - `domain-model.md` — The terms for code, beads, and design documents, and how they relate.
+- `core-architecture.md` — The packages of the planning core, their layers, and their limits.
+- `feature-map.md` — The boundary and importance of each feature set, and the objects and actions in the UI.
 - `ui-inventory.md` — Each part of the UI of the current app, its purpose, and its problems.
 
 ## Invariants

@@ -27,6 +27,7 @@ Read each file that applies to your task.
 
 - Before you edit in `apps/web`: [web app guide](apps/web/AGENTS.md).
 - Before you edit in `packages/<name>/src`: the `AGENTS.md` file in that directory and [engineering rules](agent_docs/engineering-rails.md).
+- Before you plan or split a feature, decide which package or screen owns a function, or write a Stitch prompt: [feature map](docs/feature-map.md).
 - Before you create, split, or label a bead, or upgrade `bd`: [bead rules](agent_docs/beads-workflow.md).
 - Before you start a server, change dependencies or tool versions, or change CI: [tooling rules](agent_docs/tooling-patterns.md).
 - Before you use a Docker sandbox (SBX): [sandbox guide](.sbx/README.md).
