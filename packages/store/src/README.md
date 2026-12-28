@@ -4,7 +4,37 @@
 
 Provides the Zustand application store (`useStore`) persisted to IndexedDB alongside pure state mutation helpers, layout and packing selectors, solver worker event reducers, and Zod-validated sketch serialization.
 
-## Interface
+The new plan layer is separate from that state. The app does not use it before the cutover.
+
+## Plan layer
+
+- `createPlanStore` (`PlanStore.ts`) — The open plan (`state`) and all that the UI can do with a project (`actions`).
+- `createIndexedDbPlanStorage` (`IndexedDbPlanStorage.ts`) — The `PlanStorage` (`PlanStorage.ts`) in the database `storagemaxxing-plans`.
+- `browserPlanEnvironment` (`planEnvironment.ts`) — Random IDs, ID seeds, and the clock.
+- `createPlanViews` (`planViews.ts`) — The BOM, cost, CSV, gaps, conflicts, and system comparison of a surface, a group, or a project.
+- `PlanState.ts` — The state and the result types of the actions.
+
+```ts
+const store = createPlanStore({
+  storage: createIndexedDbPlanStorage(),
+  environment: browserPlanEnvironment(),
+  view: { catalog },
+});
+await store.actions.createProject({ name: "Kitchen" });
+store.actions.runCommand({ kind: "addGroup", name: "Chest" });
+```
+
+The database has two object stores:
+
+| Store    | Key                     | Value                                                                                                                         |
+| -------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `plans`  | project ID              | `{ revision, savedAt, schemaVersion, plan, history: { cursor, firstSequence, eventCount } }`, where `plan` is JSON text       |
+| `events` | `[projectId, sequence]` | JSON text of one event. The history has the sequences from `firstSequence` to `firstSequence + eventCount - 1`, without a gap |
+
+A command changes the state immediately and is saved in the background.
+One save runs at a time and always takes the newest plan, so several quick commands can go in one save.
+
+## Interface of the old state
 
 - `Sketch`, `serializeSketch`, `parseSketch` (`SketchSerialization.ts`) — Sketch schema type and JSON serialization/validation helpers.
 - `updateConstraintInState`, `removeConstraintFromState`, `applyStrategyInState`, `setTemplateDrillableInState`, `setTemplateRailPresentInState`, `setTemplateMaxWeightLbsInState` (`StoreHelpers.ts`) — Pure state transition helpers for constraints, strategies, and template installation flags.

@@ -8,11 +8,19 @@
   },
   "dependencies": {
     "@storagemaxxing/assembly": "workspace:*",
+    "@storagemaxxing/bom": "workspace:*",
     "@storagemaxxing/catalog": "workspace:*",
+    "@storagemaxxing/commands": "workspace:*",
+    "@storagemaxxing/domain": "workspace:*",
+    "@storagemaxxing/fill": "workspace:*",
     "@storagemaxxing/geometry": "workspace:*",
     "@storagemaxxing/packer": "workspace:*",
+    "@storagemaxxing/project-file": "workspace:*",
     "idb-keyval": "^6.3.0",
     "zod": "^4.6.7",
     "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "fake-indexeddb": "^6.2.9"
   }
 }
