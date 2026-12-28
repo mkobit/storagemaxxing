@@ -1,0 +1,14 @@
+{
+  "name": "@storagemaxxing/fill",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@storagemaxxing/catalog": "workspace:*",
+    "@storagemaxxing/domain": "workspace:*",
+    "@storagemaxxing/geometry": "workspace:*"
+  }
+}
