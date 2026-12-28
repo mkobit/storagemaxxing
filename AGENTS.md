@@ -1,7 +1,9 @@
 # Storagemaxxing
 
 Storagemaxxing is a browser app that shows how storage bins fit in drawers and cabinets before the user buys or prints them.
-The user describes a space, selects a storage system (Akro-Mils, Gridfinity, openGrid, or Schaller), and gets a layout and a bill of materials.
+It is a small CAD tool, similar to a Fusion sketch: **space** primitives (drawer, zone, grid, base) and **constraint** primitives (rules, inventory counts, pinned parts).
+The user describes a space and what they have or want: a grid system such as Gridfinity, or a limited set such as a store pack of 25 bins.
+The app arranges the parts inside the constraints, shows them to scale with what is left over, and gives a bill of materials.
 The code is a Bun monorepo: pure TypeScript packages in `packages/`, and one React app in `apps/web`.
 
 ## Rules for every task
@@ -27,6 +29,7 @@ Read each file that applies to your task.
 
 - Before you edit in `apps/web`: [web app guide](apps/web/AGENTS.md).
 - Before you edit in `packages/<name>/src`: the `AGENTS.md` file in that directory and [engineering rules](agent_docs/engineering-rails.md).
+- Before you design, plan, or change a feature, a type, or a screen: [the idea and what happens when a constraint breaks](docs/domain-model.md#the-idea), and the [user journeys](docs/user-journeys.md).
 - Before you plan or split a feature, decide which package or screen owns a function, or write a Stitch prompt: [feature map](docs/feature-map.md).
 - Before you create, split, or label a bead, or upgrade `bd`: [bead rules](agent_docs/beads-workflow.md).
 - Before you start a server, change dependencies or tool versions, or change CI: [tooling rules](agent_docs/tooling-patterns.md).

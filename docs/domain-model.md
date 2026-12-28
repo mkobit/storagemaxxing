@@ -7,6 +7,39 @@ It defines the words for code, beads, design documents, and the screen. No other
 It describes the wanted model. The code still uses some old names: see [words to replace](#words-to-replace).
 A choice marked **provisional** is not confirmed by the owner.
 
+## The idea
+
+Storagemaxxing is a small CAD tool for storage. As a sketch in Fusion does, it has space and constraints. The parts fill the space:
+
+| Primitive            | Question                | Examples                                                                                       |
+| -------------------- | ----------------------- | ---------------------------------------------------------------------------------------------- |
+| Space                | Where can something go? | Drawer or other surface, zone, grid, base                                                      |
+| Constraint           | What must stay true?    | Rule on a place, inventory count, setting of a placed part. Later: alignment between two parts |
+| What fills the space | What goes there?        | Systems of parts: products to buy, bins to print, or containers that the user has              |
+
+1. The user describes the space, and says what they have or want.
+2. The app arranges the parts inside the constraints, to scale.
+3. The user changes something, and the app arranges the rest again.
+4. The app explains the result: what fits, what is left over, and why each empty region is empty.
+5. The user buys or prints the parts in the BOM.
+
+Each part sits in a zone. The drawer itself is the outermost zone, also when the user makes no other zone.
+Before you add a new concept or a new user setting, try to make it from these primitives. For example, a tolerance at the wall is a blocked zone.
+"Constraint" is the name of the family. In code and on the screen, use the name of the specific kind, for example rule or pinned.
+
+### When a constraint breaks
+
+| What happens                                                    | Result                                                                                                                                    | Example                                                      |
+| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| The app arranges parts                                          | It never breaks a hard constraint                                                                                                         | It leaves space empty when the inventory has no more bins    |
+| The user moves or adds a part, and a hard constraint forbids it | The app refuses, and says which constraint                                                                                                | Bin 26 from a pack of 25, or a move of a pinned bin          |
+| The user changes a fact: a drawer, a rule, or the inventory     | The app accepts it and arranges again. If the parts that the user placed cannot agree with it, they stay, and the constraint is "not met" | The count goes from 25 to 20, but the user placed 22 by hand |
+| The user removes one of two parts that have a relation          | The relation goes away. The other part does not move. One undo brings both back                                                           | A is aligned with B, and the user removes B                  |
+| A "prefer" constraint cannot be true                            | The app continues, and shows "not met"                                                                                                    | Prefer Gridfinity, but no Gridfinity bin fits                |
+
+A hard constraint is a limit, an inventory count, or anything that is "must".
+**Provisional:** the refusal of a move or an addition for limits other than the inventory and a pin.
+
 ## Core terms
 
 Use one word for one concept. These terms are sufficient for drawers, counters, and bins.
@@ -47,6 +80,7 @@ These words are reserved now, so that nobody uses them for something else. Do no
 | Cable, cable route | A cable with two ends, and the path that it follows                                                                    |
 | Alignment          | A relation that holds one edge of a part on a line: the edge of the surface, the edge of another part, or a guide line |
 | Guide line         | A line that the user draws to align parts. It is not a part                                                            |
+| Bin set            | Some placed parts that stay together and move as one. The setting "keep together" is the first step                    |
 | Port, connection   | A connection point, and a joint between two ports                                                                      |
 
 ## Structure
@@ -151,7 +185,8 @@ The strip between the body and the edge of its cells is off grid, except for the
 ## Packs and inventory
 
 A user can try a product before they buy it, or plan with containers that they have.
-The inventory is the list of what the project can use. All drawers share it.
+The inventory is the list of what the project can use. All drawers share it, so a bin that is in one drawer is not available for another drawer.
+To import a pack does two things: it adds a system, and it sets a hard limit on the number of each part.
 
 | The user has or considers      | In the inventory                             |
 | ------------------------------ | -------------------------------------------- |
@@ -161,12 +196,12 @@ The inventory is the list of what the project can use. All drawers share it.
 | Bins to print                  | Nothing. A part has no limit without an item |
 
 - A product that the user imports is a system with its parts and its packs. It has no special type.
-- A part in the inventory has a maximum: the sum of its items. A part that is not in the inventory has no limit.
+- The limit of a part is the sum of its items. The app and the user cannot place more than that. A part that is not in the inventory has no limit.
+- The limit is the same if the user has the pack or plans to buy it. To use more, the user changes the count.
 - An inventory item does not select a system. A rule, for example "use SpaceHacks", does that.
 - An item says if the user has it or may buy it. The BOM lists only what the user must buy, in complete packs.
-- The inventory is not a rule. A rule says what the user wants, and the inventory says what exists. If a rule asks for more parts than the inventory has, the rule is not met and the app gives the reason.
+- The limit comes from the inventory items. The user does not write a second rule for it, and it always applies to the full project. If a rule asks for more parts than the inventory has, the rule is not met and the app gives the reason.
 - Left-over parts are the parts of the inventory that are not in a layout. The app shows their number for each size.
-- If the user adds more parts by hand than the inventory has, the parts stay and the app shows how many are missing.
 - Two parts from different products stay different parts, also when they have the same listed size.
 
 ### Real sizes and tolerance
@@ -183,11 +218,11 @@ With a blocked strip of 1 mm at the right edge, 35 fit.
 
 ## Rules
 
-| Rule type | Rules                             | If more than one applies                                             |
-| --------- | --------------------------------- | -------------------------------------------------------------------- |
-| Limit     | Maximum height                    | All apply. The lowest limit wins at each point                       |
-| Choice    | Use or prefer systems, leave open | The nearest one wins: inner zone, zone, surface, group, then project |
-| Quantity  | Keep at least                     | All apply. One part can count for more than one rule                 |
+| Rule type | Rules                             | If more than one applies                                                           |
+| --------- | --------------------------------- | ---------------------------------------------------------------------------------- |
+| Limit     | Maximum height, inventory count   | All apply. The lowest height wins at each point. The count is for the full project |
+| Choice    | Use or prefer systems, leave open | The nearest one wins: inner zone, zone, surface, group, then project               |
+| Quantity  | Keep at least                     | All apply. One part can count for more than one rule                               |
 
 - A systems rule or a quantity rule is "must" or "prefer". "Prefer" never excludes a system.
 - A limit applies to each part that touches the zone. A choice and a quantity apply to containers that are fully in the zone.
@@ -246,6 +281,7 @@ The switch changes only the display. The app stores each length in one exact int
 ## Behavior
 
 - A change returns the new plan and its effect on each surface and each rule.
+- After a change, the app arranges the parts that the user did not place or fix. See [when a constraint breaks](#when-a-constraint-breaks).
 - The user can add, resize, or remove a surface at any time.
 - The user can see the BOM and the comparison for a surface, a group, or the project.
 - Each change adds an event to the history. The user can undo, or go to the state after any event.

@@ -215,7 +215,7 @@ The inventory needs these changes, also before `apps/web` saves a plan:
 | `catalog`      | A system can have packs. A container has a size in cells that can be larger than its body, also when it is custom                                                 |
 | `domain`       | A project saves its inventory items and its imported systems                                                                                                      |
 | `project-file` | Read the import document: systems with parts and packs, inventory, and surfaces. Include the inventory and the imported systems in a saved plan and a shared link |
-| `commands`     | Import a document, change an inventory item, and correct the size of an imported part. Each one is one event                                                      |
+| `commands`     | Import a document, change an inventory item, and correct the size of an imported part. Each one is one event. Refuse to add a part above its inventory count      |
 | `fill`         | Use no more of a part than the inventory has, across all surfaces. Report the left-over parts. This extends the present fill and needs no solver                  |
 | `bom`          | Count complete packs, without what the user has, and list the unused parts                                                                                        |
 
@@ -234,7 +234,7 @@ The items marked **provisional** are choices of the agent that the owner has not
 - A refill keeps each box that has the origin `user`, a placement constraint, a label, or a part color. It replaces only the other boxes. **Provisional:** an edit of the user survives a refill without a lock.
 - Fill does not change a box that it keeps, and it does not move a box to another surface.
 - Boxes that the refill keeps can overlap each other, cover an obstruction, or go past the surface. They stay, and the result reports a conflict.
-- **Provisional:** each command that changes a surface, a rule, or a box refills the affected surfaces.
+- Each command that changes a surface, a rule, or a box refills the affected surfaces.
 
 ### IDs and time
 

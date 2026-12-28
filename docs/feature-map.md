@@ -39,7 +39,7 @@ If two feature sets compete for screen space or time, the higher row in this ord
 - **Rules and Arrange:** a rule says what must be true. It never moves a part by itself. Fill reads the rules and moves the parts.
 - **Rules and settings:** a rule is on a project, a group, a surface, or a zone. A setting, for example a fixed position, is on one placed part.
 - **Rules and part facts:** a rule comes from the user. A pitch, a clearance, or a mount comes from the catalog, and the user cannot edit it as a rule.
-- **Inventory and Rules:** the inventory says what exists. A rule says what the user wants. The inventory never has a scope: all drawers share it.
+- **Inventory and Rules:** the inventory is a hard limit on the number of each part, for the full project. The user changes the count in the inventory, and not in a rule.
 - **Inventory and BOM:** the inventory limits what fill can use. The BOM lists what the user must still buy.
 - **Zones and dividers:** a zone is a decision and has no thickness. A divider is a physical wall.
 - **Compare and Arrange:** a comparison never changes the plan. The plan changes only when the user selects a result.
