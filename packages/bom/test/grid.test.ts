@@ -11,6 +11,7 @@ import {
   dividerId,
   gridId,
   gridInstallationId,
+  groupId,
   partId,
   projectId,
   surfaceId,
@@ -303,7 +304,7 @@ describe("totals", () => {
   test("the group total equals the sum of its surfaces", () => {
     const group = calculateBom(project, catalog, {
       kind: "group",
-      groupId: project.surfaces[0]!.groupId,
+      groupId: groupId("chest"),
     });
     const parts = ["a", "b"].map((id) =>
       calculateBom(project, catalog, {

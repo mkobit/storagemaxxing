@@ -6,7 +6,7 @@ This package contains the immutable planning data model, discriminated unions, i
 
 ## Rules
 
-- `Surface.groupId` is the only record of group membership.
+- `Surface.groupId` is the only record of group membership. A surface without it is in no group, and no group rule applies to it.
 - Hard and soft `allowedSystems` rules resolve separately. A soft rule sets only the order to try systems. With the same kind, strength, and scope, the later rule wins.
 - A `keepAtLeast` count is a total for the surfaces of the rule scope.
 - A `ProjectSlice` holds only the changed entities, by ID; `null` means that the entity does not exist on that side. Use `diffProjects` to make a delta.
@@ -176,6 +176,7 @@ gridId
 gridInstallationId
 groupId
 groupScope
+hasScopeTarget
 hasUniqueEventIds
 isCatalogPlacement
 isCursorInRange
@@ -214,5 +215,5 @@ validateProject
 ## Import Rules
 
 - **May import from**: `geometry/`
-- **Must not import from**: `project-file/`, `catalog/`, `fill/`, `bom/`, `assembly/`, `packer/`, `store/`, `web/`
+- **Must not import from**: `project-file/`, `catalog/`, `fill/`, `bom/`, `commands/`, `assembly/`, `packer/`, `store/`, `web/`
 - **Other rules**: Strictly functional and immutable. No React, no browser APIs, no throwing, no loops, no barrel `index.ts`.

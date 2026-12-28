@@ -89,6 +89,17 @@
         "zod": "^4.6.7",
       },
     },
+    "packages/commands": {
+      "name": "@storagemaxxing/commands",
+      "version": "0.0.0",
+      "dependencies": {
+        "@storagemaxxing/catalog": "workspace:*",
+        "@storagemaxxing/domain": "workspace:*",
+        "@storagemaxxing/fill": "workspace:*",
+        "@storagemaxxing/geometry": "workspace:*",
+        "zod": "^4.6.7",
+      },
+    },
     "packages/domain": {
       "name": "@storagemaxxing/domain",
       "version": "0.0.0",
@@ -531,6 +542,8 @@
     "@storagemaxxing/bom": ["@storagemaxxing/bom@workspace:packages/bom"],
 
     "@storagemaxxing/catalog": ["@storagemaxxing/catalog@workspace:packages/catalog"],
+
+    "@storagemaxxing/commands": ["@storagemaxxing/commands@workspace:packages/commands"],
 
     "@storagemaxxing/domain": ["@storagemaxxing/domain@workspace:packages/domain"],
 

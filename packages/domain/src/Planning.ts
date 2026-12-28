@@ -88,7 +88,8 @@ export type Layout = z.infer<typeof LayoutSchema>;
 export const SurfaceSchema = z
   .object({
     id: SurfaceIdSchema,
-    groupId: GroupIdSchema,
+    /** Absent when the surface is in no group. */
+    groupId: GroupIdSchema.optional(),
     name: z.string().min(1),
     kind: SurfaceKindSchema,
     shapeId: SurfaceShapeIdSchema,
@@ -102,7 +103,8 @@ export type Surface = z.infer<typeof SurfaceSchema>;
 
 /**
  * Surfaces that belong together (for example, one piece of furniture or one
- * room). {@link Surface} `groupId` is the only record of membership.
+ * room). {@link Surface} `groupId` is the only record of membership, and a
+ * surface can be in no group.
  */
 export const GroupSchema = z
   .object({

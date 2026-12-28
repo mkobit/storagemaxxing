@@ -111,5 +111,5 @@ validateParams
 ## Import Rules
 
 - **May import from**: `geometry/`, `domain/`
-- **Must not import from**: `project-file/`, `packer/`, `fill/`, `bom/`, `assembly/`, `store/`, `web/`
+- **Must not import from**: `project-file/`, `packer/`, `fill/`, `bom/`, `commands/`, `assembly/`, `store/`, `web/`
 - **Other rules**: All exports must be frozen `as const` or `ReadonlyArray`. No runtime mutation. Pure functions for lookups only.

@@ -8,7 +8,7 @@ It does not divide areas, route channels, apply holder plug clearance, optimize,
 
 ## Rules
 
-- The entry points are `fillSurface`, `fillScope`, `surfaceGaps` (in `Fill.ts`), and `compareSystems` (in `Compare.ts`).
+- The entry points are `fillSurface`, `fillScope`, `fillSurfaceList`, `surfaceGaps`, `layoutEffects` (in `Fill.ts`), and `compareSystems` (in `Compare.ts`).
 - A refill keeps each box for which `isKeptOnRefill` is true, unchanged. Problems of kept boxes are effects, not repairs.
 - The mix rule: for each system in the order of preference, put one box of each size from the largest to the smallest, and repeat until no box fits. For one size, the tallest part goes first.
 - An area gets a new grid only when a box uses it, also when that box is a kept box. The grid starts at the corner of the area. One area does not get two overlapping grids.
@@ -56,12 +56,14 @@ createPackState
 fillLayout
 fillScope
 fillSurface
+fillSurfaceList
 firstSpot
 fullCells
 gapsOf
 isEmptyBox
 isUsableContainer
 latticesFor
+layoutEffects
 layoutGaps
 maximalEmptyBoxes
 modelSurface
@@ -84,5 +86,5 @@ withoutReplaced
 ## Import Rules
 
 - **May import from**: `geometry/`, `domain/`, `catalog/`, `project-file/`
-- **Must not import from**: `bom/`, `assembly/`, `packer/`, `store/`, `web/`
+- **Must not import from**: `bom/`, `commands/`, `assembly/`, `packer/`, `store/`, `web/`
 - **Other rules**: Import only from `geometry/`, `domain/`, and `catalog/`. The linear lint order permits `project-file/`, but the architecture does not. Strictly functional and immutable. No React, no browser APIs, no random values, no clock, no thrown errors, no barrel `index.ts`.

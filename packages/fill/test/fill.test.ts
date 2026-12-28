@@ -15,7 +15,13 @@ import type { Placement } from "@storagemaxxing/domain/Placement";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { surfaceScope } from "@storagemaxxing/domain/Scope";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
-import { fillScope, fillSurface, surfaceGaps } from "../src/Fill";
+import {
+  fillScope,
+  fillSurface,
+  fillSurfaceList,
+  layoutEffects,
+  surfaceGaps,
+} from "../src/Fill";
 import type { SurfaceFill } from "../src/FillLayout";
 import {
   atLeast,
@@ -516,6 +522,55 @@ describe("grids on a refill", () => {
     const result = fill({ ...saved, constraints: [only("schaller")] }, "t");
     expect(result.gridInstallations).toEqual(
       saved.surfaces[0].layout.gridInstallations,
+    );
+  });
+});
+
+describe("a list of surfaces", () => {
+  const group = { kind: "group", groupId: groupId("chest") } as const;
+  const three = chest({
+    width: 126,
+    depth: 126,
+    drawers: 3,
+    constraints: [only("gridfinity"), atLeast(4, "gridfinity-3x3x4", group)],
+  });
+  const ids = three.surfaces.map((surface) => surface.id);
+  const settings = { idSeed: "s" };
+
+  test("fills in project order and gives the counts to the next surface", () => {
+    const listed = fillSurfaceList(three, ids.toReversed(), CATALOG, settings);
+    expect(listed).toEqual(fillScope(three, group, CATALOG, settings));
+    expect(listed.effects).toHaveLength(1);
+  });
+
+  test("fills only the surfaces in the list", () => {
+    const listed = fillSurfaceList(three, [ids[1]], CATALOG, settings);
+    expect(listed.surfaces.map((item) => item.surfaceId)).toEqual([ids[1]]);
+  });
+
+  test("a group scope does not contain a surface with no group", () => {
+    const [{ groupId: _, ...first }, ...others] = three.surfaces;
+    const project = { ...three, surfaces: [first, ...others] };
+    const filled = fillScope(project, group, CATALOG, settings);
+    expect(filled.surfaces.map((item) => item.surfaceId)).toEqual(ids.slice(1));
+  });
+});
+
+describe("effects of a saved layout", () => {
+  test("are the same as the effects of the refill that made it", () => {
+    const project = chest({
+      width: 210,
+      depth: 126,
+      placements: [
+        userBox("a", "gridfinity-2x2x1", 0, 0),
+        userBox("b", "gridfinity-2x2x1", 42, 42),
+      ],
+      constraints: [only("schaller"), atLeast(90, "schaller-1x2")],
+    });
+    const result = fill(project);
+    expect(result.effects.length).toBeGreaterThan(2);
+    expect(layoutEffects(apply(project, result), [DRAWER], CATALOG)).toEqual(
+      result.effects,
     );
   });
 });

@@ -8,9 +8,11 @@ import {
   type Project,
 } from "@storagemaxxing/domain/Project";
 import type { Scope } from "@storagemaxxing/domain/Scope";
+import { boxConflicts } from "./Conflicts";
 import type { FillCatalog, FillSettings } from "./FillInput";
 import { fillLayout, layoutGaps, type SurfaceFill } from "./FillLayout";
 import { countEffects } from "./KeepCounts";
+import { resolveBoxes } from "./KeptBoxes";
 import { modelSurface, withoutReplaced } from "./SurfaceModel";
 
 /** A surface, a group, or the project. */
@@ -101,20 +103,55 @@ export const fillSurface = (
       };
 };
 
+/**
+ * Fill these surfaces in project order, so that a "keep at least" count goes
+ * from one surface to the next.
+ */
+export const fillSurfaceList = (
+  project: Project,
+  surfaceIds: readonly SurfaceId[],
+  catalog: FillCatalog,
+  settings: FillSettings,
+): ScopeFill => {
+  const ordered = project.surfaces
+    .map((surface) => surface.id)
+    .filter((id) => surfaceIds.includes(id));
+  const done = fillSurfaces(project, ordered, { catalog, settings });
+  return {
+    surfaces: done.surfaces,
+    effects: countEffects(done.project, ordered),
+  };
+};
+
 /** Fill the surfaces of a scope in project order. */
 export const fillScope = (
   project: Project,
   scope: FillScope,
   catalog: FillCatalog,
   settings: FillSettings,
-): ScopeFill => {
-  const surfaceIds = listScopeSurfaces(project, scope).map((item) => item.id);
-  const done = fillSurfaces(project, surfaceIds, { catalog, settings });
-  return {
-    surfaces: done.surfaces,
-    effects: countEffects(done.project, surfaceIds),
-  };
-};
+): ScopeFill =>
+  fillSurfaceList(
+    project,
+    listScopeSurfaces(project, scope).map((item) => item.id),
+    catalog,
+    settings,
+  );
+
+/** The problems of the saved layouts of these surfaces, without a refill. */
+export const layoutEffects = (
+  project: Project,
+  surfaceIds: readonly SurfaceId[],
+  catalog: FillCatalog,
+): readonly ConstraintEffect[] => [
+  ...surfaceIds.flatMap((surfaceId) => {
+    const model = modelSurface(project, surfaceId);
+    if (model === null) return [];
+    const { placements, gridInstallations } = model.surface.layout;
+    const { boxes } = resolveBoxes(placements, catalog, gridInstallations);
+    return boxConflicts({ project, model, catalog }, boxes);
+  }),
+  ...countEffects(project, surfaceIds),
+];
 
 /** The gaps of the saved layout of one surface, without a refill. */
 export const surfaceGaps = (

@@ -61,5 +61,5 @@ unevaluatedRuleNotices
 ## Import Rules
 
 - **May import from**: `geometry/`, `domain/`, `catalog/`, `project-file/`, `fill/`
-- **Must not import from**: `assembly/`, `packer/`, `store/`, `web/`
+- **Must not import from**: `commands/`, `assembly/`, `packer/`, `store/`, `web/`
 - **Other rules**: Import only from `geometry/`, `domain/`, and `catalog/`, and never from `fill/`. The linear lint order permits `project-file/` and `fill/`, but the architecture does not. Strictly functional and immutable. No React, no browser APIs, no thrown errors, no barrel `index.ts`.

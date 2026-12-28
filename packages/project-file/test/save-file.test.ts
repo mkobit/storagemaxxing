@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { partId } from "@storagemaxxing/domain/Ids";
+import { groupId, partId } from "@storagemaxxing/domain/Ids";
 import { diffProjects } from "@storagemaxxing/domain/ProjectSlice";
 import {
   parseSaveFile,
@@ -43,6 +43,22 @@ describe("save and load", () => {
       historyStatus: { kind: "complete" },
       issues: [],
     });
+  });
+
+  test("keeps a surface that has no group", () => {
+    const ungrouped = {
+      ...chestProject(),
+      surfaces: chestProject().surfaces.map(
+        ({ groupId: group, ...surface }, index) =>
+          index === 0 ? surface : { ...surface, groupId: group },
+      ),
+    };
+    const saved = serializeSaveFile(ungrouped, { events: [], cursor: 0 });
+    const loaded = saved.ok && parseSaveFile(saved.json);
+    expect(loaded).toMatchObject({ ok: true, plan: ungrouped, issues: [] });
+    expect(loaded && loaded.ok && loaded.plan.surfaces[0]).not.toHaveProperty(
+      "groupId",
+    );
   });
 
   test("reads the plan as saved and does not replay events", () => {
@@ -159,7 +175,7 @@ describe("inconsistent plans", () => {
       broken.surfaces.map((surface) => ({
         kind: "missing-group",
         surfaceId: surface.id,
-        groupId: surface.groupId,
+        groupId: groupId("chest"),
       })),
     );
   });
