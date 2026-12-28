@@ -24,7 +24,7 @@ import {
   type Placement,
   type PlacementOrigin,
 } from "../src/Placement";
-import { listScopeSurfaces } from "../src/Project";
+import { findSurfaceScopeContext, listScopeSurfaces } from "../src/Project";
 import {
   areaScope,
   groupScope,
@@ -32,7 +32,7 @@ import {
   resolveNearestScoped,
   surfaceScope,
 } from "../src/Scope";
-import { box, drawer, home, rule } from "./fixtures";
+import { box, drawer, home, rule, ungroupedDrawer } from "./fixtures";
 
 const constrained = (change: Partial<Placement["constraints"]>): Placement => ({
   ...box("x"),
@@ -166,5 +166,33 @@ describe("keep at least", () => {
     expect<unknown>(listScopeSurfaces(project, scope).map((s) => s.id)).toEqual(
       ids,
     );
+  });
+});
+
+describe("a surface with no group", () => {
+  const project = {
+    ...home(),
+    surfaces: [ungroupedDrawer("a"), drawer("b")],
+    constraints: [
+      rule("group", groupScope(groupId("chest")), {
+        kind: "allowedSystems",
+        systemIds: [systemId("schaller")],
+      }),
+    ],
+  };
+  const allowed = (id: string) => {
+    const context = findSurfaceScopeContext(project, surfaceId(id));
+    return context && resolveAllowedSystems(project.constraints, context);
+  };
+
+  test("is not in the scope of a group", () => {
+    expect(
+      listScopeSurfaces(project, groupScope(groupId("chest"))).map((s) => s.id),
+    ).toEqual([surfaceId("b")]);
+  });
+
+  test("does not get a rule of a group", () => {
+    expect(allowed("a")).toBeNull();
+    expect(allowed("b")).toEqual([systemId("schaller")]);
   });
 });

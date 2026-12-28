@@ -3,7 +3,12 @@ import { calculateBom } from "@storagemaxxing/bom/Bom";
 import type { BomPartRow } from "@storagemaxxing/bom/BomRow";
 import type { BomScope } from "@storagemaxxing/bom/BomScope";
 import { createPartColor } from "@storagemaxxing/domain/Colors";
-import { partId, projectId, surfaceId } from "@storagemaxxing/domain/Ids";
+import {
+  groupId,
+  partId,
+  projectId,
+  surfaceId,
+} from "@storagemaxxing/domain/Ids";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { catalogBox, customBox, drawer, home, testCatalog } from "./fixtures";
 
@@ -185,9 +190,7 @@ describe("scopes", () => {
 
   test("surface, group, and project scope", () => {
     expect(count({ kind: "surface", surfaceId: surfaceId("a") })).toEqual([1]);
-    expect(
-      count({ kind: "group", groupId: project.surfaces[0]!.groupId }),
-    ).toEqual([2]);
+    expect(count({ kind: "group", groupId: groupId("chest") })).toEqual([2]);
     expect(count(scope)).toEqual([3]);
   });
 

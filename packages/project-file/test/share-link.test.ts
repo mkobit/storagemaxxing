@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { partId } from "@storagemaxxing/domain/Ids";
+import { groupId, partId } from "@storagemaxxing/domain/Ids";
 import { deflateSync, strToU8 } from "fflate";
 import {
   decodeSharePayload,
@@ -29,6 +29,21 @@ describe("share payload", () => {
       partLinks: { [partId("schaller-1x2")]: "https://example.com/bin" },
     };
     expect(decodeSharePayload(encode(plan))).toEqual({ ok: true, plan });
+  });
+
+  test("round-trips a surface that has no group", () => {
+    const plan = {
+      ...chestProject(),
+      surfaces: chestProject().surfaces.map(
+        ({ groupId: group, ...surface }, index) =>
+          index === 0 ? surface : { ...surface, groupId: group },
+      ),
+    };
+    const decoded = decodeSharePayload(encode(plan));
+    expect(decoded).toEqual({ ok: true, plan });
+    expect(decoded.ok && decoded.plan.surfaces[0]).not.toHaveProperty(
+      "groupId",
+    );
   });
 
   test("round-trips non-ASCII names", () => {
@@ -103,7 +118,7 @@ describe("untrusted payload", () => {
     issues: broken.surfaces.map((surface) => ({
       kind: "missing-group",
       surfaceId: surface.id,
-      groupId: surface.groupId,
+      groupId: groupId("chest"),
     })),
   };
 

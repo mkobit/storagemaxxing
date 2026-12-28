@@ -17,6 +17,7 @@
       "@storagemaxxing/assembly/*": ["packages/assembly/src/*.ts"],
       "@storagemaxxing/bom/*": ["packages/bom/src/*.ts"],
       "@storagemaxxing/catalog/*": ["packages/catalog/src/*.ts"],
+      "@storagemaxxing/commands/*": ["packages/commands/src/*.ts"],
       "@storagemaxxing/domain/*": ["packages/domain/src/*.ts"],
       "@storagemaxxing/fill/*": ["packages/fill/src/*.ts"],
       "@storagemaxxing/geometry/*": ["packages/geometry/src/*.ts"],

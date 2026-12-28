@@ -66,6 +66,11 @@ export const drawer = (id: string, group = "chest"): Surface => ({
   layout: { ...createEmptyLayout(), placements: [box(`${id}-box`)] },
 });
 
+export const ungroupedDrawer = (id: string): Surface => {
+  const { groupId: group, ...rest } = drawer(id);
+  return rest;
+};
+
 export const rule = (
   id: string,
   scope: Scope,

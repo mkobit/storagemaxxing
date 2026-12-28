@@ -19,6 +19,7 @@ const DAG_ORDER = [
   "project-file",
   "fill",
   "bom",
+  "commands",
   "assembly",
   "packer",
   "store",

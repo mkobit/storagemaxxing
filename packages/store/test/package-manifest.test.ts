@@ -122,6 +122,7 @@ const PACKAGES = [
   "project-file",
   "fill",
   "bom",
+  "commands",
   "assembly",
   "packer",
   "store",

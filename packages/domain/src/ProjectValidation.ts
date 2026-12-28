@@ -163,9 +163,9 @@ const surfaceIssues = (
 ): readonly ProjectIssue[] => {
   const { id: surfaceId, groupId, shapeId } = surface;
   const shape = project.surfaceShapes.find((s) => s.id === shapeId);
-  const hasGroup = project.groups.some((group) => group.id === groupId);
   return [
-    ...(hasGroup
+    ...(groupId === undefined ||
+    project.groups.some((group) => group.id === groupId)
       ? []
       : [{ kind: "missing-group" as const, surfaceId, groupId }]),
     ...(shape === undefined
@@ -174,7 +174,8 @@ const surfaceIssues = (
   ];
 };
 
-const hasScopeTarget = (project: Project, scope: Scope): boolean => {
+/** True when the project, group, surface, or area of `scope` exists. */
+export const hasScopeTarget = (project: Project, scope: Scope): boolean => {
   switch (scope.kind) {
     case "project":
       return scope.projectId === project.id;

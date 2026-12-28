@@ -12,7 +12,8 @@ It describes the wanted model, not the current code.
 classDiagram
   Project "1" *-- "many" Group
   Project "1" *-- "many" Event : has history
-  Group "1" *-- "many" Surface
+  Project "1" *-- "many" Surface
+  Group "0..1" o-- "many" Surface
   Project "1" *-- "many" SurfaceShape
   Surface "many" --> "1" SurfaceShape : has size from
   Surface "1" *-- "1..*" Area
@@ -35,14 +36,14 @@ classDiagram
 
 ## What the user plans
 
-| Term         | Meaning                                                                               | Example                     |
-| ------------ | ------------------------------------------------------------------------------------- | --------------------------- |
-| Project      | Everything that the user plans together                                               | Home                        |
-| Group        | Surfaces that belong together, for example in one piece of furniture or one room      | STORKLINTA chest, kitchen   |
-| Surface      | One flat place that holds parts. Its kind is drawer, counter, or desk underside       | Drawer 1                    |
-| SurfaceShape | The outline and the usable height. Surfaces of the same size share it                 | 24 × 15 3/4 × 6 in          |
-| Area         | A region of a surface that has its own constraints. Each surface starts with one area | Front left, for small parts |
-| Obstruction  | A region where parts cannot go, or can go only up to a height                         | A drawer slide, a desk bar  |
+| Term         | Meaning                                                                                                                            | Example                     |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
+| Project      | Everything that the user plans together                                                                                            | Home                        |
+| Group        | Surfaces that belong together, for example in one piece of furniture or one room. **Provisional:** a surface has zero or one group | STORKLINTA chest, kitchen   |
+| Surface      | One flat place that holds parts. Its kind is drawer, counter, or desk underside                                                    | Drawer 1                    |
+| SurfaceShape | The outline and the usable height. Surfaces of the same size share it                                                              | 24 × 15 3/4 × 6 in          |
+| Area         | A region of a surface that has its own constraints. Each surface starts with one area                                              | Front left, for small parts |
+| Obstruction  | A region where parts cannot go, or can go only up to a height                                                                      | A drawer slide, a desk bar  |
 
 ## What the catalog contains
 

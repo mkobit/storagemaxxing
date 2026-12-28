@@ -13,7 +13,15 @@ import { createEmptyProject, type Project } from "../src/Project";
 import { validateProject } from "../src/ProjectValidation";
 import { areaScope, projectScope, surfaceScope } from "../src/Scope";
 import { groupScope } from "../src/Scope";
-import { box, drawer, home, rect, rule, shape } from "./fixtures";
+import {
+  box,
+  drawer,
+  home,
+  rect,
+  rule,
+  shape,
+  ungroupedDrawer,
+} from "./fixtures";
 
 const area = (id: string, x: number, width: number) => ({
   id: areaId(id),
@@ -45,6 +53,10 @@ describe("validateProject", () => {
   test.each([
     ["an empty project", createEmptyProject(projectId("p"), "P")],
     ["a chest", home()],
+    [
+      "a surface with no group",
+      { ...home(), surfaces: [ungroupedDrawer("a"), drawer("b")] },
+    ],
     [
       "two areas that share an edge and cover the surface",
       withFirst({ areas: [area("l", 0, 40), area("r", 40, 60)] }),
