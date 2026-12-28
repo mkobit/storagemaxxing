@@ -2,6 +2,7 @@ import React from "react";
 import type { Decorator, Preview } from "@storybook/react-vite";
 import "@fontsource-variable/outfit/wght.css";
 import "@fontsource-variable/inter/wght.css";
+import { useStore } from "@storagemaxxing/store/useStore";
 import "../src/index.css";
 import {
   ThemeContext,
@@ -43,7 +44,26 @@ const withTheme: Decorator = (Story, context) => {
   );
 };
 
+// The store loads its saved state from IndexedDB asynchronously, and all
+// stories share one origin. Without this wait, a late load replaces the state
+// that a story set, with the state that a different story saved.
+const waitForHydration = async (): Promise<void> => {
+  if (useStore.persist.hasHydrated()) return;
+  await new Promise<void>((resolve) => {
+    useStore.persist.onFinishHydration(() => resolve());
+  });
+};
+
+const resetStore = async (): Promise<void> => {
+  await waitForHydration();
+  useStore.setState(
+    { ...useStore.getInitialState(), _hasHydrated: true },
+    true,
+  );
+};
+
 const preview: Preview = {
+  beforeEach: resetStore,
   decorators: [withTheme],
   globalTypes: {
     theme: {

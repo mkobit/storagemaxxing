@@ -13,6 +13,7 @@ Configures Storybook 10 (`@storybook/react-vite`) story discovery, accessibility
 ## Invariants
 
 - `[main.ts:default]` Telemetry is disabled (`disableTelemetry: true`) and stories are loaded strictly from `../src/ui/**/*.stories.tsx`.
+- `[preview.tsx:resetStore]` Runs before each story. Waits until `useStore` has loaded from IndexedDB, then resets it to its initial state, so state that another story saved cannot replace the state that a story sets.
 - `[preview.tsx:withTheme]` Bypasses `ThemeProvider`'s `localStorage` and `matchMedia` lookups so toolbar theme switches deterministically and matches `App.tsx` ambient surface/text tokens for WCAG checks in `apps/web/scripts/check-stories.ts`.
 - Typechecked via `apps/web/tsconfig.json` (`".storybook"` in `include`) and ESLint-ignored via root `eslint.config.ts`.
 
