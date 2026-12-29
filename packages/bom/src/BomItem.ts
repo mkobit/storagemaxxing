@@ -3,7 +3,7 @@ import type { CatalogPrice } from "@storagemaxxing/domain/CatalogPrice";
 import type { DimensionEvidence } from "@storagemaxxing/domain/Evidence";
 import type { ParamSpec } from "@storagemaxxing/domain/ParamSpec";
 import type { PartColor } from "@storagemaxxing/domain/Colors";
-import type { PartId } from "@storagemaxxing/domain/Ids";
+import type { PackId, PartId } from "@storagemaxxing/domain/Ids";
 import type { ParamValue } from "@storagemaxxing/domain/PlacedPart";
 import type { Micrometres } from "@storagemaxxing/geometry/Micrometres";
 
@@ -94,7 +94,30 @@ export type BomUnresolvedItem = BomItemBase & {
   readonly partColor?: PartColor;
 };
 
+/** The pieces of one part in all packs of a pack item. */
+export type BomPackContent = {
+  readonly partId: PartId;
+  readonly name: string;
+  readonly count: number;
+  /** The placed parts in the scope of the BOM that come from these packs. */
+  readonly usedInScope: number;
+  /** The pieces that no space of the project uses. */
+  readonly unused: number;
+};
+
+/**
+ * Complete packs of one type. `count` is for the full project in each scope,
+ * so do not add the items of two scopes.
+ */
+export type BomPackItem = BomItemBase & {
+  readonly kind: "pack";
+  readonly packId: PackId;
+  readonly sku?: string;
+  readonly contents: readonly BomPackContent[];
+};
+
 export type BomItem =
+  | BomPackItem
   | BomPartItem
   | BomCustomItem
   | BomGridTileItem

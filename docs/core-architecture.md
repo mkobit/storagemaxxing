@@ -320,6 +320,12 @@ Find these regions on the complete empty region, before you divide it into recta
 
 - `Project.partLinks` holds the links that the user replaced.
 - A grid tile has one BOM item for each tile size. A custom container has a BOM item with its dimensions and an unknown price.
+- A pack is one BOM item with its contents. The contents show the pieces in the packs, the pieces that the scope uses, and the pieces that the project does not use. The cost is the price of the complete packs.
+- The BOM leaves out what the user has. The placed parts use the owned parts first, and then the packs and parts to buy, in inventory order.
+- **Provisional:** the BOM lists only the packs that the placed parts need, and not the full inventory count. If two packs have the same part, the pack that is first in the inventory has priority. The app does not look for the lowest cost.
+- **Provisional:** in the BOM of a space or a group, a pack has its count and price for the full project. Thus, do not add the costs of two drawers that share a pack.
+- **Provisional:** a placed part above the inventory count has a notice and no BOM item. The same notice list tells the user that a pack is not in the catalog.
+- **Provisional:** a part from a pack has no BOM item of its own, so its real color is not in the BOM. The color comes from the pack.
 - Comparison also returns the approximate capacity, the used height, and the capabilities. For the comparison, the compared system replaces the allowed-systems rule. Kept parts from other systems stay and are counted separately.
 - **Provisional:** fill and comparison do not use `illustrative` parts unless the caller asks for them. All current openGrid bins are illustrative.
 

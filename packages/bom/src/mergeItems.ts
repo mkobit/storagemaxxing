@@ -1,6 +1,7 @@
 import type { BomItem } from "./BomItem";
 
 const KIND_ORDER: readonly BomItem["kind"][] = [
+  "pack",
   "part",
   "custom",
   "gridTile",

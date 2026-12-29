@@ -11,6 +11,9 @@ This package calculates the BOM of a space, a group, or a project from a plan an
 - A custom container item is for its dimensions and color. Width and depth that are exchanged give one item. Its price is unknown.
 - A grid tile item is for one tile part and one size in cells. A 5 x 4 tile and a 4 x 5 tile are the same item. Its price is unknown, because a catalog tile has no size.
 - A seam is the shared edge of two adjacent tiles of one installation. A seam of `k` cells needs `max(0, perSeamCell * k + offset)` items.
+- The BOM leaves out the parts that the user has. A placed part uses these first, then the packs and parts to buy, in inventory order.
+- A pack item is for complete packs, with their contents and unused pieces. Its count and price are for the full project, also in the BOM of one space. A pack that no placed part needs has no item.
+- A part from a pack has no item and no color of its own. A placed part above the inventory count has a notice and no item.
 - Nothing disappears silently. A placed part that the catalog cannot describe has an `unresolved` item. A missing tile, a rule that is not evaluated, and a divider or cable route give a notice.
 - `perimeterMount` and `wallIntersection` rules are for a later milestone.
 - Prices are integer cents. Amounts of two currencies are not added.
@@ -31,6 +34,8 @@ BomGridTileItem
 BomHardwareItem
 BomLink
 BomNotice
+BomPackContent
+BomPackItem
 BomParam
 BomPartItem
 BomPrice
@@ -47,14 +52,20 @@ colorKey
 formatBomCsv
 installationContribution
 listBomExportRows
+listPurchases
 mergeItems
 normalizeColor
+PackPurchase
+packContribution
+PartSource
 placedPartItem
+Purchases
 splitIntoTiles
 summarizeBomCost
 spaceContribution
 toBomLink
 toBomPrice
+toCatalogLink
 unevaluatedRuleNotices
 ```
 

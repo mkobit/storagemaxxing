@@ -6,17 +6,20 @@ import {
   type Micrometres,
 } from "@storagemaxxing/geometry/Micrometres";
 import type { Bom } from "./Bom";
-import type { BomNotice } from "./BomNotice";
-import type { BomParam, BomItem } from "./BomItem";
+import type { BomNotice, BomTileNotice } from "./BomNotice";
+import type { BomPackContent, BomParam, BomItem } from "./BomItem";
 
 /** One line of an export. All fields are text, and `""` means no value. */
 export type BomExportRow = {
-  readonly category: BomItem["kind"] | "notice";
+  readonly category: BomItem["kind"] | "packContent" | "notice";
   readonly name: string;
   readonly sku: string;
   readonly partId: string;
   readonly params: string;
   readonly count: string;
+  /** Only for a `packContent` row, as in `BomPackContent`. */
+  readonly usedInScope: string;
+  readonly unused: string;
   readonly color: string;
   readonly colorName: string;
   readonly width: string;
@@ -40,6 +43,8 @@ const EMPTY_ROW: BomExportRow = {
   partId: "",
   params: "",
   count: "",
+  usedInScope: "",
+  unused: "",
   color: "",
   colorName: "",
   width: "",
@@ -134,12 +139,31 @@ const itemRow = (item: BomItem, unit: DisplayUnit): BomExportRow => ({
   ...priceFields(item),
 });
 
+/** It has no price, because the row of the pack has the full price. */
+const contentRow = (content: BomPackContent): BomExportRow => ({
+  ...EMPTY_ROW,
+  category: "packContent",
+  name: content.name,
+  partId: content.partId,
+  count: String(content.count),
+  usedInScope: String(content.usedInScope),
+  unused: String(content.unused),
+});
+
+const itemRows = (
+  item: BomItem,
+  unit: DisplayUnit,
+): readonly BomExportRow[] => [
+  itemRow(item, unit),
+  ...(item.kind === "pack" ? item.contents.map(contentRow) : []),
+];
+
 const NOT_COUNTED = {
   dividers: "Dividers",
   cableRoutes: "Cable routes",
 } as const;
 
-const noticeText = (notice: BomNotice): string => {
+const tileNoticeText = (notice: BomTileNotice): string => {
   switch (notice.kind) {
     case "noTileSelected":
       return `No tile is selected for a grid on ${notice.spaceName}`;
@@ -151,6 +175,16 @@ const noticeText = (notice: BomNotice): string => {
       return `A tile on ${notice.spaceName} is for a different grid`;
     case "noWholeCells":
       return `A grid on ${notice.spaceName} has a part without a whole cell`;
+  }
+};
+
+const noticeText = (notice: BomNotice): string => {
+  if ("installationId" in notice) return tileNoticeText(notice);
+  switch (notice.kind) {
+    case "unknownPack":
+      return `A pack is not in the catalog: ${notice.packId}`;
+    case "aboveInventoryCount":
+      return `More are placed than the inventory has: ${notice.missing} x ${notice.name}`;
     case "ruleNotEvaluated":
       return `Hardware is not counted: ${notice.itemId}`;
     case "notCounted":
@@ -158,12 +192,12 @@ const noticeText = (notice: BomNotice): string => {
   }
 };
 
-/** Items and then notices, with dimensions in the unit of the project. */
+/** Items with the contents of packs, and then notices, with dimensions in the unit of the project. */
 export const listBomExportRows = ({
   items,
   notices,
   displayUnit,
 }: Bom): readonly BomExportRow[] => [
-  ...items.map((item) => itemRow(item, displayUnit)),
+  ...items.flatMap((item) => itemRows(item, displayUnit)),
   ...notices.map((notice) => ({ ...EMPTY_ROW, name: noticeText(notice) })),
 ];

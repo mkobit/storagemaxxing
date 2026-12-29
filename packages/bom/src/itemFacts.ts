@@ -14,16 +14,11 @@ export const toBomPrice = (price: CatalogPrice | undefined): BomPrice =>
         currency: price.currency,
       };
 
-/** The user link, or else the first catalog link. */
-export const toBomLink = (
-  partLinks: PartLinks,
-  id: PartId,
-  links: readonly CatalogLink[],
-): BomLink | null => {
-  const own = Object.hasOwn(partLinks, id) ? partLinks[id] : undefined;
-  if (own !== undefined) return { source: "user", url: own };
-  const [first] = links;
-  return first === undefined
+/** The first catalog link. */
+export const toCatalogLink = ([
+  first,
+]: readonly CatalogLink[]): BomLink | null =>
+  first === undefined
     ? null
     : {
         source: "catalog",
@@ -31,6 +26,17 @@ export const toBomLink = (
         label: first.label,
         kind: first.kind,
       };
+
+/** The user link, or else the first catalog link. */
+export const toBomLink = (
+  partLinks: PartLinks,
+  id: PartId,
+  links: readonly CatalogLink[],
+): BomLink | null => {
+  const own = Object.hasOwn(partLinks, id) ? partLinks[id] : undefined;
+  return own === undefined
+    ? toCatalogLink(links)
+    : { source: "user", url: own };
 };
 
 const longHex = (color: string): string =>
