@@ -29,7 +29,7 @@ A pull request build has no secrets. It uploads the built site as the `preview-s
 `preview.yml` runs from `main`, downloads the artifact, and deploys it as `storagemaxxing-pr-N`.
 It never checks out or runs pull request code.
 It deploys your own pull requests, and other pull requests that have the `preview-approved` label.
-A new commit removes the label.
+Add the label after the last push. A later push needs the label again (remove it, then add it).
 
 ## Refresh and verification
 
