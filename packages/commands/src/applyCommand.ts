@@ -3,9 +3,11 @@ import type { Event } from "@storagemaxxing/domain/Event";
 import { appendEvent } from "@storagemaxxing/domain/History";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { diffProjects } from "@storagemaxxing/domain/ProjectSlice";
-import { validateProject } from "@storagemaxxing/domain/ProjectValidation";
+import {
+  validateProject,
+  type ProjectIssue,
+} from "@storagemaxxing/domain/ProjectValidation";
 import { isSameData } from "@storagemaxxing/domain/SameData";
-import { areaHandlers } from "./areaHandlers";
 import { partHandlers } from "./partHandlers";
 import type {
   CommandByKind,
@@ -20,23 +22,24 @@ import { importHandlers } from "./importHandlers";
 import { inventoryHandlers } from "./inventoryHandlers";
 import { refuseAboveInventory } from "./inventoryLimit";
 import { keepTogetherHandlers } from "./keepTogetherHandlers";
-import { obstructionHandlers } from "./obstructionHandlers";
 import type { CommandContext, CommandResult, Plan } from "./Plan";
 import { PlanCommandSchema, type PlanCommand } from "./PlanCommand";
 import { planEffects } from "./planEffects";
-import { failure } from "./PlanFailure";
+import { failure, type PlanFailure } from "./PlanFailure";
 import { projectHandlers } from "./projectHandlers";
 import { newProjectIds } from "./projectIds";
 import { refillDraft } from "./refillDraft";
 import { ruleHandlers } from "./ruleHandlers";
 import { spaceHandlers } from "./spaceHandlers";
+import { zoneEdgeHandlers } from "./zoneEdgeHandlers";
+import { zoneHandlers } from "./zoneHandlers";
 
 const HANDLERS: CommandHandlers = {
   ...spaceHandlers,
   ...copyLayoutHandler,
-  ...areaHandlers,
+  ...zoneHandlers,
+  ...zoneEdgeHandlers,
   ...groupHandlers,
-  ...obstructionHandlers,
   ...gridHandlers,
   ...partHandlers,
   ...keepTogetherHandlers,
@@ -75,6 +78,20 @@ const record = (
     event,
     effects,
   };
+};
+
+const refuseIssues = (issues: readonly ProjectIssue[]): PlanFailure | null => {
+  const conflicts = issues.flatMap((issue) =>
+    issue.kind === "zones-conflict"
+      ? [{ spaceId: issue.spaceId, zoneIds: issue.zoneIds }]
+      : [],
+  );
+  if (conflicts.length > 0) {
+    return failure({ reason: "zones-conflict", conflicts });
+  }
+  return issues.length > 0
+    ? failure({ reason: "inconsistent-project", issues })
+    : null;
 };
 
 const isUsedEventId = (
@@ -121,8 +138,8 @@ export const applyCommand = (
   if (isSameData(plan.project, project)) {
     return failure({ reason: "no-change" });
   }
-  const issues = validateProject(project);
-  return issues.length > 0
-    ? failure({ reason: "inconsistent-project", issues })
-    : record(plan, kind, project, context);
+  return (
+    refuseIssues(validateProject(project)) ??
+    record(plan, kind, project, context)
+  );
 };

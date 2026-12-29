@@ -1,17 +1,17 @@
 import { z } from "zod";
 import {
-  AreaIdSchema,
   GroupIdSchema,
   ProjectIdSchema,
   SpaceIdSchema,
-  type AreaId,
+  ZoneIdSchema,
   type GroupId,
   type ProjectId,
   type SpaceId,
+  type ZoneId,
 } from "./Ids";
 
-/** Nearest-to-broadest scope precedence: `area > space > group > project`. */
-export const SCOPE_PRECEDENCE = ["area", "space", "group", "project"] as const;
+/** Nearest-to-broadest scope precedence: `zone > space > group > project`. */
+export const SCOPE_PRECEDENCE = ["zone", "space", "group", "project"] as const;
 
 export type ScopeKind = (typeof SCOPE_PRECEDENCE)[number];
 
@@ -36,11 +36,11 @@ export const SpaceScopeSchema = z
   })
   .readonly();
 
-export const AreaScopeSchema = z
+export const ZoneScopeSchema = z
   .object({
-    kind: z.literal("area"),
+    kind: z.literal("zone"),
     spaceId: SpaceIdSchema,
-    areaId: AreaIdSchema,
+    zoneId: ZoneIdSchema,
   })
   .readonly();
 
@@ -49,7 +49,7 @@ export const ScopeSchema = z.discriminatedUnion("kind", [
   ProjectScopeSchema,
   GroupScopeSchema,
   SpaceScopeSchema,
-  AreaScopeSchema,
+  ZoneScopeSchema,
 ]);
 
 export type Scope = z.infer<typeof ScopeSchema>;
@@ -59,7 +59,8 @@ export type ScopeContext = {
   readonly projectId: ProjectId;
   readonly groupId?: GroupId;
   readonly spaceId?: SpaceId;
-  readonly areaId?: AreaId;
+  /** The zones around the location, with the inner zone first. */
+  readonly zoneIds?: readonly ZoneId[];
 };
 
 export const projectScope = (projectId: ProjectId): Scope => ({
@@ -77,13 +78,13 @@ export const spaceScope = (spaceId: SpaceId): Scope => ({
   spaceId,
 });
 
-export const areaScope = (spaceId: SpaceId, areaId: AreaId): Scope => ({
-  kind: "area",
+export const zoneScope = (spaceId: SpaceId, zoneId: ZoneId): Scope => ({
+  kind: "zone",
   spaceId,
-  areaId,
+  zoneId,
 });
 
-/** Lower rank means higher precedence (`area = 0`, `space = 1`, `group = 2`, `project = 3`). */
+/** Lower rank means higher precedence (`zone = 0`, `space = 1`, `group = 2`, `project = 3`). */
 export const scopeRank = (scope: Scope): number =>
   SCOPE_PRECEDENCE.indexOf(scope.kind);
 
@@ -99,12 +100,19 @@ export const scopeMatchesContext = (
       return scope.groupId === context.groupId;
     case "space":
       return scope.spaceId === context.spaceId;
-    case "area":
+    case "zone":
       return (
-        scope.spaceId === context.spaceId && scope.areaId === context.areaId
+        scope.spaceId === context.spaceId &&
+        (context.zoneIds ?? []).includes(scope.zoneId)
       );
   }
 };
+
+/** Lower is nearer. Of two zones, the inner one is nearer. */
+const scopeDistance = (scope: Scope, { zoneIds = [] }: ScopeContext): number =>
+  scope.kind === "zone"
+    ? zoneIds.indexOf(scope.zoneId)
+    : zoneIds.length + scopeRank(scope);
 
 /**
  * Return the nearest-scope item that matches `context`, or `null`. At the same
@@ -118,7 +126,8 @@ export const resolveNearestScoped = <T extends { readonly scope: Scope }>(
     .filter((item) => scopeMatchesContext(item.scope, context))
     .reduce<T | null>(
       (best, item) =>
-        best === null || scopeRank(item.scope) <= scopeRank(best.scope)
+        best === null ||
+        scopeDistance(item.scope, context) <= scopeDistance(best.scope, context)
           ? item
           : best,
       null,

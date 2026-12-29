@@ -40,7 +40,7 @@ export const isEmptyBox = ({ x0, y0, x1, y1 }: FillBox): boolean =>
 export const boxesOverlap = (a: FillBox, b: FillBox): boolean =>
   a.x0 < b.x1 && b.x0 < a.x1 && a.y0 < b.y1 && b.y0 < a.y1;
 
-export const boxContains = (outer: FillBox, inner: FillBox): boolean =>
+const boxContains = (outer: FillBox, inner: FillBox): boolean =>
   inner.x0 >= outer.x0 &&
   inner.y0 >= outer.y0 &&
   inner.x1 <= outer.x1 &&
@@ -138,6 +138,27 @@ export const maximalEmptyBoxes = (
   obstacles: readonly FillBox[],
 ): readonly FillBox[] =>
   obstacles.reduce(splitFree, isEmptyBox(container) ? [] : [container]);
+
+/** True when the disjoint or overlapping `boxes` together contain `box`. */
+export const coverBox = (boxes: readonly FillBox[], box: FillBox): boolean =>
+  takeBoxes([box], boxes).rest.length === 0;
+
+/** The smallest box around one or more boxes. */
+export const boundsOf = (boxes: readonly FillBox[]): FillBox => ({
+  x0: Math.min(...boxes.map((box) => box.x0)),
+  y0: Math.min(...boxes.map((box) => box.y0)),
+  x1: Math.max(...boxes.map((box) => box.x1)),
+  y1: Math.max(...boxes.map((box) => box.y1)),
+});
+
+/** All maximal rectangles in the union of `boxes`. */
+export const maximalBoxesIn = (
+  boxes: readonly FillBox[],
+): readonly FillBox[] => {
+  if (boxes.length < 2) return boxes;
+  const bounds = boundsOf(boxes);
+  return maximalEmptyBoxes(bounds, takeBoxes([bounds], boxes).rest);
+};
 
 /** True when the two boxes have a part of an edge in common and do not overlap. */
 export const sharesEdge = (a: FillBox, b: FillBox): boolean => {

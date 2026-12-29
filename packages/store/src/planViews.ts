@@ -21,7 +21,7 @@ import type { FillCatalog } from "@storagemaxxing/fill/FillInput";
 import { cacheByProject } from "./resultCache";
 
 /** A space, a group, or the project. */
-export type ViewScope = Exclude<Scope, { readonly kind: "area" }>;
+export type ViewScope = Exclude<Scope, { readonly kind: "zone" }>;
 
 export type PlanViewOptions = {
   readonly catalog: BomCatalog & FillCatalog;

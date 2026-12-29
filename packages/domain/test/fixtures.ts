@@ -3,7 +3,6 @@ import { createRect, type Rect } from "@storagemaxxing/geometry/Outline";
 import type { Rule, RuleContent } from "../src/Rules";
 import type { Event } from "../src/Event";
 import {
-  areaId,
   ruleId,
   eventId,
   groupId,
@@ -12,6 +11,7 @@ import {
   projectId,
   spaceId,
   spaceTypeId,
+  zoneId,
 } from "../src/Ids";
 import {
   DEFAULT_PLACED_PART_SETTINGS,
@@ -57,8 +57,7 @@ export const drawer = (id: string, group = "chest"): Space => ({
   name: id,
   kind: "drawer",
   spaceTypeId: spaceType.id,
-  areas: [{ id: areaId(`${id}-all`), name: "All", outline: spaceType.outline }],
-  obstructions: [],
+  zones: [{ id: zoneId(`${id}-all`), name: "All", outline: spaceType.outline }],
   layout: { ...createEmptyLayout(), placedParts: [part(`${id}-part`)] },
 });
 

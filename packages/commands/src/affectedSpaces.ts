@@ -4,15 +4,20 @@ import type { Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { isSameData } from "@storagemaxxing/domain/SameData";
 import { scopeMatchesContext } from "@storagemaxxing/domain/Scope";
-import { areaContext } from "@storagemaxxing/fill/SpaceModel";
+import { zoneContext } from "@storagemaxxing/fill/SpaceModel";
 
 export const coversSpace = (
   project: Project,
   space: Space,
   { scope }: Rule,
 ): boolean =>
-  [undefined, ...space.areas.map((area) => area.id)].some((areaId) =>
-    scopeMatchesContext(scope, areaContext(project, space, areaId)),
+  scopeMatchesContext(
+    scope,
+    zoneContext(
+      project,
+      space,
+      space.zones.map((zone) => zone.id),
+    ),
   );
 
 /** All that the layout and the gaps of a space depend on. No names. */
@@ -25,11 +30,7 @@ const layoutInputs = (project: Project, id: SpaceId) => {
   return {
     outline: spaceType?.outline,
     usableHeight: spaceType?.usableHeight,
-    areas: space.areas.map((area) => [area.id, area.outline]),
-    obstructions: space.obstructions.map(({ outline, maxAllowedHeight }) => [
-      outline,
-      maxAllowedHeight,
-    ]),
+    zones: space.zones.map((zone) => [zone.id, zone.outline]),
     layout: space.layout,
     // A new part or a corrected size can change the layout of each space.
     importedParts: project.importedSystems.flatMap(({ parts }) =>

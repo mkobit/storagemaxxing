@@ -7,7 +7,8 @@ export type Spot = {
   readonly variant: PartVariant;
   readonly x: number;
   readonly y: number;
-  readonly added: PlanGrid | null;
+  /** The grids that fill must install for this position, or none. */
+  readonly added: readonly PlanGrid[];
 };
 
 /** The first and last cell position on one axis, or `null` when none fits. */
@@ -54,7 +55,7 @@ const spotsIn = (
   if (!fits(variant, empty)) return [];
   const { cells } = variant;
   if (cells === null) {
-    return [{ variant, x: empty.x0, y: empty.y0, added: null }];
+    return [{ variant, x: empty.x0, y: empty.y0, added: [] }];
   }
   return lattices.flatMap((lattice) => {
     const range = cellRanges(variant, cells, empty, lattice);

@@ -19,11 +19,11 @@ import type { Project } from "@storagemaxxing/domain/Project";
 import { isSameData } from "@storagemaxxing/domain/SameData";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { allowedContainers } from "./AllowedParts";
-import { boxesOverlap, toFillBox, toFillRect } from "./Boxes";
+import { toFillBox, toFillRect } from "./Boxes";
 import { partConflicts } from "./Conflicts";
 import type { FillCatalog, FillSettings } from "./FillInput";
 import { gapsOf } from "./Gaps";
-import { areaDemands } from "./KeepCounts";
+import { regionDemands } from "./KeepCounts";
 import {
   resolveParts,
   type ResolvedPart,
@@ -31,10 +31,12 @@ import {
 } from "./KeptParts";
 import { latticesFor, type PlanGrid } from "./Lattice";
 import { newIds } from "./NewIds";
-import { createPackState, packArea } from "./Pack";
+import { createPackState, packRegion } from "./Pack";
 import { variantsOf } from "./PartVariant";
 import type { Spot } from "./Positions";
-import { areaContext, type FillArea, type SpaceModel } from "./SpaceModel";
+import { overlapsRegion, type FillRegion } from "./Regions";
+import { zoneContext, type SpaceModel } from "./SpaceModel";
+import { zoneConflicts } from "./ZoneConflicts";
 
 export type SpaceFill = {
   readonly spaceId: SpaceId;
@@ -77,15 +79,15 @@ const toPlacedPart = (spot: Spot, id: string): CatalogPlacedPart => ({
   settings: DEFAULT_PLACED_PART_SETTINGS,
 });
 
-/** The grids of an area, with a grid for each kept part in it that needs one. */
+/** The grids of a region, with a grid for each kept part in it that needs one. */
 const gridsForKept = (
   { catalog }: FillRequest["input"],
   kept: readonly ResolvedPart[],
   grids: readonly PlanGrid[],
-  area: FillArea,
+  region: FillRegion,
 ): readonly PlanGrid[] =>
   kept
-    .filter((part) => boxesOverlap(part.nominal, area.box))
+    .filter((part) => overlapsRegion(part.nominal, region))
     .flatMap(({ placedPart }) => {
       const part =
         placedPart.kind === "catalog"
@@ -97,33 +99,31 @@ const gridsForKept = (
     })
     .reduce<readonly PlanGrid[]>((current, { cells }) => {
       if (cells === null) return current;
-      const added = latticesFor(cells, area.box, current).flatMap(
-        (lattice) => lattice.added ?? [],
-      );
-      return [...current, ...added];
+      const [lattice] = latticesFor(cells, region, current);
+      return lattice === undefined ? current : [...current, ...lattice.added];
     }, grids);
 
-const fillArea = (
+const fillRegion = (
   { project, model, input }: FillRequest,
   kept: readonly ResolvedPart[],
   filled: Filled,
-  area: FillArea,
+  region: FillRegion,
 ): Filled => {
-  const grids = gridsForKept(input, kept, filled.grids, area);
-  const parts = allowedContainers(project, model, area.id, input);
+  const grids = gridsForKept(input, kept, filled.grids, region);
+  const parts = allowedContainers(project, model, region, input);
   const variants = parts.flatMap((part) =>
     variantsOf(part, input.catalog.grids),
   );
-  const context = areaContext(project, model.space, area.id);
+  const context = zoneContext(project, model.space, region.zoneIds);
   const state = createPackState(
-    area.box,
+    region,
     model.barriers,
     { boxes: kept.map((part) => part.nominal), grids },
     variants,
   );
   const placed = filled.spots.map((spot) => toPlacedPart(spot, "pending"));
-  const packed = packArea(state, variants, {
-    demands: areaDemands(project, model.space, area.id, placed),
+  const packed = packRegion(state, variants, {
+    demands: regionDemands(project, model.space, region.zoneIds, placed),
     systemIds: orderSystemsByPreference(project.rules, context, [
       ...new Set([
         ...input.catalog.systems.map((system) => system.id),
@@ -225,8 +225,8 @@ const pack = (
   kept: readonly ResolvedPart[],
   grids: readonly PlanGrid[],
 ): Filled =>
-  request.model.areas.reduce<Filled>(
-    (state, area) => fillArea(request, kept, state, area),
+  request.model.regions.reduce<Filled>(
+    (state, region) => fillRegion(request, kept, state, region),
     { grids, spots: [] },
   );
 
@@ -264,10 +264,13 @@ export const fillLayout = (request: FillRequest): SpaceFill => {
     gridInstallations: installations,
     placedParts: all,
     gaps: layoutGaps(request, all, installations),
-    effects: partConflicts(
-      { project, model, catalog: input.catalog },
-      resolved.parts,
-    ),
+    effects: [
+      ...partConflicts(
+        { project, model, catalog: input.catalog },
+        resolved.parts,
+      ),
+      ...zoneConflicts(model),
+    ],
     unresolved: resolved.unresolved,
   };
 };

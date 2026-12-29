@@ -1,5 +1,9 @@
 import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
-import { listKeepAtLeastTotals, type Rule } from "@storagemaxxing/domain/Rules";
+import {
+  listKeepAtLeastTotals,
+  resolveHardChoice,
+  type Rule,
+} from "@storagemaxxing/domain/Rules";
 import type {
   ConstraintEffect,
   SpaceChange,
@@ -11,9 +15,8 @@ import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import type { Space, SpaceType } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { isSameData } from "@storagemaxxing/domain/SameData";
-import { resolveNearestScoped } from "@storagemaxxing/domain/Scope";
 import { layoutEffects, spaceGaps } from "@storagemaxxing/fill/Fill";
-import { areaContext } from "@storagemaxxing/fill/SpaceModel";
+import { modelSpace, zoneContext } from "@storagemaxxing/fill/SpaceModel";
 import { outlineArea } from "@storagemaxxing/geometry/Outline";
 import {
   allSpaceIds,
@@ -124,18 +127,14 @@ const spaceEffects = (
         ];
   });
 
-/** The hard systems rules and the counts that apply to these spaces. */
+/** The hard choices and the counts that apply to these spaces. */
 const rulesInForce = (
   project: Project,
   spaces: readonly Space[],
 ): readonly Rule[] => {
-  const systems = project.rules.filter(
-    ({ strength, content }) =>
-      strength === "hard" && content.kind === "allowedSystems",
-  );
   const nearest = spaces.flatMap((space) =>
-    space.areas.map(({ id }) =>
-      resolveNearestScoped(systems, areaContext(project, space, id)),
+    (modelSpace(project, space.id)?.regions ?? []).map(({ zoneIds }) =>
+      resolveHardChoice(project.rules, zoneContext(project, space, zoneIds)),
     ),
   );
   const counts = listKeepAtLeastTotals(project.rules).filter((rule) =>

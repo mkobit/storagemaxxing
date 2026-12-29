@@ -9,7 +9,6 @@ import { PartSchema } from "@storagemaxxing/domain/Part";
 import { SystemSchema } from "@storagemaxxing/domain/System";
 import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
 import {
-  areaId,
   gridId,
   gridInstallationId,
   groupId,
@@ -212,10 +211,7 @@ export const drawer = (
   name: `Drawer ${id}`,
   kind: "drawer",
   spaceTypeId: spaceTypeId("spaceType"),
-  areas: [
-    { id: areaId(`${id}-all`), name: "All", outline: um(0, 0, 100, 100) },
-  ],
-  obstructions: [],
+  zones: [],
   layout: { ...createEmptyLayout(), ...layout },
 });
 

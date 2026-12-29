@@ -1,5 +1,4 @@
 import {
-  areaId,
   spaceId as toSpaceId,
   spaceTypeId,
   type GroupId,
@@ -22,7 +21,7 @@ import {
   findSpace,
   updateSpace,
 } from "./editProject";
-import { fitAreas } from "./fitAreas";
+import { fitZones } from "./fitZones";
 import type { SpaceSize } from "./PlanCommand";
 import { failure, unknownTarget } from "./PlanFailure";
 
@@ -62,14 +61,17 @@ const applySpaceType = (
 ): Draft => {
   const fitted = spaces.map((space) => ({
     space,
-    ...fitAreas(space.areas, old.outline, next.outline),
+    ...fitZones(space, project.rules, {
+      old: old.outline,
+      next: next.outline,
+    }),
   }));
   const broken = fitted.find((item) => item.lost.length > 0);
   if (broken !== undefined) {
     return failure({
-      reason: "area-would-disappear",
+      reason: "zone-would-disappear",
       spaceId: broken.space.id,
-      areaIds: broken.lost,
+      zoneIds: broken.lost,
     });
   }
   const isNew = project.spaceTypes.every(
@@ -86,13 +88,13 @@ const applySpaceType = (
       const change = fitted.find((item) => item.space.id === space.id);
       return change === undefined
         ? space
-        : { ...space, spaceTypeId: next.id, areas: change.areas };
+        : { ...space, spaceTypeId: next.id, zones: change.zones };
     }),
   });
 };
 
 const isOnSpace = (scope: Scope, id: SpaceId): boolean =>
-  (scope.kind === "space" || scope.kind === "area") && scope.spaceId === id;
+  (scope.kind === "space" || scope.kind === "zone") && scope.spaceId === id;
 
 export const spaceHandlers: Pick<
   CommandHandlers,
@@ -105,7 +107,7 @@ export const spaceHandlers: Pick<
 > = {
   addSpace: (project, command, { newIds }) => {
     const { name, spaceKind, groupId, spaceType: choice } = command;
-    const [id, area, spaceTypeId] = newIds(3);
+    const [id, spaceTypeId] = newIds(2);
     const spaceType =
       choice.kind === "new"
         ? newSpaceType(spaceTypeId, name, choice.size)
@@ -125,8 +127,7 @@ export const spaceHandlers: Pick<
       name,
       kind: spaceKind,
       spaceTypeId: spaceType.id,
-      areas: [{ id: areaId(area), name: "All", outline: spaceType.outline }],
-      obstructions: [],
+      zones: [],
       layout: createEmptyLayout(),
     };
     return draftOf({

@@ -1,18 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import {
-  areaId,
   groupId,
-  obstructionId,
   spaceId,
   spaceTypeId,
+  zoneId,
 } from "@storagemaxxing/domain/Ids";
-import { groupScope, spaceScope } from "@storagemaxxing/domain/Scope";
+import {
+  groupScope,
+  spaceScope,
+  zoneScope,
+} from "@storagemaxxing/domain/Scope";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { applyCommand } from "../src/applyCommand";
 import { undo } from "../src/navigateHistory";
 import {
   A,
-  at,
   atLeast,
   autoParts,
   B,
@@ -51,11 +53,8 @@ describe("add a space", () => {
       kind: "drawer",
       groupId: CHEST,
       spaceTypeId: SPACE_TYPE,
-      obstructions: [],
+      zones: [],
     });
-    expect(added.areas.map((area) => area.outline)).toEqual([
-      rectMm(0, 0, 126, 84),
-    ]);
     expect(added.layout.placedParts.length).toBeGreaterThan(0);
     expect(plan.project.spaceTypes).toHaveLength(1);
     expect(effects.spaceEffects).toEqual([
@@ -127,7 +126,8 @@ describe("resize", () => {
     });
     expect(plan.project.spaceTypes).toHaveLength(2);
     expect(spaceOf(plan, "a").spaceTypeId).not.toBe(SPACE_TYPE);
-    expect(spaceOf(plan, "a").areas[0].outline).toEqual(rectMm(0, 0, 210, 84));
+    const { outline } = plan.project.spaceTypes[1];
+    expect(outline).toEqual(rectMm(0, 0, 210, 84));
     expect(spaceOf(plan, "a").layout.gridInstallations[0].extent).toEqual(
       rectMm(0, 0, 210, 84),
     );
@@ -155,10 +155,7 @@ describe("resize", () => {
       size: size(84, 126, 20),
     });
     expect(plan.project.spaceTypes[0].usableHeight).toBe(mmToUm(20));
-    expect(plan.project.spaces.map((s) => s.areas[0].outline)).toEqual([
-      rectMm(0, 0, 84, 126),
-      rectMm(0, 0, 84, 126),
-    ]);
+    expect(plan.project.spaceTypes[0].outline).toEqual(rectMm(0, 0, 84, 126));
     expect(effects.spaceEffects.map((effect) => effect.change)).toEqual([
       "resized",
       "resized",
@@ -184,12 +181,12 @@ describe("resize", () => {
     });
   });
 
-  const areas = [
-    { id: areaId("left"), name: "Left", outline: rectMm(0, 0, 42, 84) },
-    { id: areaId("top"), name: "Top", outline: rectMm(42, 0, 84, 42) },
-    { id: areaId("low"), name: "Low", outline: rectMm(42, 42, 84, 42) },
+  const zones = [
+    { id: zoneId("left"), name: "Left", outline: rectMm(0, 0, 42, 84) },
+    { id: zoneId("top"), name: "Top", outline: rectMm(42, 0, 84, 42) },
+    { id: zoneId("low"), name: "Low", outline: rectMm(42, 42, 84, 42) },
   ];
-  const divided = filled(chest([drawer("a", [], { areas })]));
+  const divided = filled(chest([drawer("a", [], { zones })]));
 
   test.each([
     [
@@ -202,18 +199,18 @@ describe("resize", () => {
       size(60, 50),
       [rectMm(0, 0, 42, 50), rectMm(42, 0, 18, 42), rectMm(42, 42, 18, 8)],
     ],
-  ])("%s the areas at the edge", (_, next, outlines) => {
+  ])("%s the zones at the edge", (_, next, outlines) => {
     const { plan } = run(divided, {
       kind: "resizeSpace",
       spaceId: A,
       size: next,
     });
-    expect(spaceOf(plan, "a").areas.map((area) => area.outline)).toEqual(
+    expect(spaceOf(plan, "a").zones.map((zone) => zone.outline)).toEqual(
       outlines,
     );
   });
 
-  test("refuses a size that has no space for an area", () => {
+  test("refuses a size that has no space for a zone", () => {
     expect(
       applyCommand(
         divided,
@@ -222,10 +219,51 @@ describe("resize", () => {
       ),
     ).toEqual({
       ok: false,
-      reason: "area-would-disappear",
+      reason: "zone-would-disappear",
       spaceId: A,
-      areaIds: [areaId("top"), areaId("low")],
+      zoneIds: [zoneId("top"), zoneId("low")],
     });
+  });
+
+  test("a zone with a height limit keeps its place, and is reported", () => {
+    const rail = {
+      id: zoneId("rail"),
+      name: "Rail",
+      outline: rectMm(84, 0, 42, 84),
+    };
+    const start = filled(
+      chest(
+        [drawer("a", [], { zones: [...zones, rail] })],
+        [
+          rule("systems", systems("gridfinity")),
+          rule(
+            "rail",
+            { kind: "maxHeight", maxHeight: mmToUm(10) },
+            zoneScope(A, rail.id),
+          ),
+        ],
+      ),
+    );
+    const resize = (width: number) =>
+      run(start, { kind: "resizeSpace", spaceId: A, size: size(width, 84) });
+    const larger = resize(210);
+    expect(spaceOf(larger.plan, "a").zones[1].outline).toEqual(
+      rectMm(42, 0, 168, 42),
+    );
+    expect(spaceOf(larger.plan, "a").zones[3]).toEqual(rail);
+    const smaller = resize(100);
+    expect(spaceOf(smaller.plan, "a").zones[3]).toEqual(rail);
+    expect(smaller.effects.constraintEffects).toContainEqual({
+      status: "conflict",
+      reason: "outside-space",
+      target: { kind: "zone", spaceId: A, zoneId: rail.id },
+      spaceId: A,
+      placedPartIds: [],
+      outline: rail.outline,
+    });
+    expect(larger.effects.constraintEffects).not.toContainEqual(
+      expect.objectContaining({ reason: "outside-space" }),
+    );
   });
 
   test.each([
@@ -273,14 +311,25 @@ describe("rename and remove a space", () => {
   test("removes its rules and a space type that no space uses", () => {
     const start = filled(
       chest(
-        [drawer("a"), drawer("b")],
+        [
+          drawer("a", [], {
+            zones: [
+              {
+                id: zoneId("all"),
+                name: "All",
+                outline: rectMm(0, 0, 126, 84),
+              },
+            ],
+          }),
+          drawer("b"),
+        ],
         [
           rule("systems", systems("gridfinity")),
           rule("space", systems("gridfinity"), spaceScope(A)),
-          rule("area", systems("gridfinity"), {
-            kind: "area",
+          rule("zone", systems("gridfinity"), {
+            kind: "zone",
             spaceId: A,
-            areaId: areaId("all"),
+            zoneId: zoneId("all"),
           }),
         ],
       ),
@@ -417,116 +466,6 @@ describe("groups", () => {
   });
 });
 
-describe("obstructions", () => {
-  const added = run(filled(), {
-    kind: "addObstruction",
-    spaceId: A,
-    name: "Slide",
-    position: at(0, 0),
-    width: mmToUm(42),
-    depth: mmToUm(84),
-  });
-  const [slide] = spaceOf(added.plan, "a").obstructions;
-  const covered = (x: number, plan = added.plan) =>
-    partsOf(plan, "a").some((item) => item.position.x < mmToUm(x));
-
-  test("keeps new parts out of the region", () => {
-    expect(slide).toEqual({
-      id: slide.id,
-      name: "Slide",
-      outline: rectMm(0, 0, 42, 84),
-    });
-    expect(covered(42)).toBe(false);
-    expect(spaceOf(added.plan, "b")).toEqual(spaceOf(filled(), "b"));
-  });
-
-  test("moves", () => {
-    const { plan } = run(added.plan, {
-      kind: "moveObstruction",
-      spaceId: A,
-      obstructionId: slide.id,
-      position: at(84, 0),
-    });
-    expect(spaceOf(plan, "a").obstructions[0].outline).toEqual(
-      rectMm(84, 0, 42, 84),
-    );
-    expect(covered(42, plan)).toBe(true);
-  });
-
-  test("changes its size and its height limit", () => {
-    const limited = run(added.plan, {
-      kind: "resizeObstruction",
-      spaceId: A,
-      obstructionId: slide.id,
-      width: mmToUm(84),
-      depth: mmToUm(84),
-      maxAllowedHeight: mmToUm(10),
-    });
-    expect(spaceOf(limited.plan, "a").obstructions[0]).toEqual({
-      ...slide,
-      outline: rectMm(0, 0, 84, 84),
-      maxAllowedHeight: mmToUm(10),
-    });
-    expect(covered(42, limited.plan)).toBe(true);
-    const blocked = run(limited.plan, {
-      kind: "resizeObstruction",
-      spaceId: A,
-      obstructionId: slide.id,
-      width: mmToUm(42),
-      depth: mmToUm(84),
-      maxAllowedHeight: null,
-    });
-    expect(spaceOf(blocked.plan, "a").obstructions).toEqual([slide]);
-  });
-
-  test("is removed", () => {
-    const { plan } = run(added.plan, {
-      kind: "removeObstruction",
-      spaceId: A,
-      obstructionId: slide.id,
-    });
-    expect(spaceOf(plan, "a").obstructions).toEqual([]);
-    expect(covered(42, plan)).toBe(true);
-  });
-
-  test("a part of the user stays and is reported", () => {
-    const start = filled(
-      chest([drawer("a", [placed("mine", "gridfinity-1x1x1", 0, 0)])]),
-    );
-    const { plan, effects } = run(start, {
-      kind: "addObstruction",
-      spaceId: A,
-      name: "Slide",
-      position: at(0, 0),
-      width: mmToUm(10),
-      depth: mmToUm(10),
-    });
-    expect(partOf(plan, "mine")).toEqual(partOf(start, "mine"));
-    expect(effects.constraintEffects).toContainEqual(
-      expect.objectContaining({ status: "conflict", reason: "obstructed" }),
-    );
-  });
-
-  test("refuses an unknown obstruction", () => {
-    expect(
-      applyCommand(
-        filled(),
-        {
-          kind: "removeObstruction",
-          spaceId: A,
-          obstructionId: obstructionId("gone"),
-        },
-        context(0),
-      ),
-    ).toEqual({
-      ok: false,
-      reason: "unknown-target",
-      entity: "obstruction",
-      id: "gone",
-    });
-  });
-});
-
 describe("copy a layout", () => {
   const source = filled(
     chest([
@@ -607,12 +546,12 @@ describe("copy a layout", () => {
     );
   });
 
-  test("keeps a grid that does not start at the corner of an area", () => {
-    const areas = [
-      { id: areaId("left"), name: "Left", outline: rectMm(0, 0, 50, 84) },
-      { id: areaId("right"), name: "Right", outline: rectMm(50, 0, 76, 84) },
+  test("keeps a grid that does not start at the corner of a zone", () => {
+    const zones = [
+      { id: zoneId("left"), name: "Left", outline: rectMm(0, 0, 50, 84) },
+      { id: zoneId("right"), name: "Right", outline: rectMm(50, 0, 76, 84) },
     ];
-    const from = filled(chest([drawer("a", [], { areas }), drawer("b")]));
+    const from = filled(chest([drawer("a", [], { zones }), drawer("b")]));
     const copied = run(from, {
       kind: "copyLayout",
       fromSpaceId: A,
@@ -622,6 +561,25 @@ describe("copy a layout", () => {
       spaceOf(copied, id).layout.gridInstallations.map((grid) => grid.extent.x);
     expect(corners("a").toSorted()).toEqual([mmToUm(0), mmToUm(50)]);
     expect(corners("b").toSorted()).toEqual(corners("a").toSorted());
+  });
+
+  test("the grids of an L-shaped region also stay automatic", () => {
+    const zones = [
+      { id: zoneId("in"), name: "In", outline: rectMm(0, 0, 42, 42) },
+    ];
+    const from = filled(
+      chest([drawer("a", [], { zones }), drawer("b", [], { zones })]),
+    );
+    const copied = run(from, {
+      kind: "copyLayout",
+      fromSpaceId: A,
+      toSpaceIds: [B],
+    }).plan;
+    const { gridInstallations } = spaceOf(copied, "b").layout;
+    expect(gridInstallations.length).toBeGreaterThan(1);
+    expect(new Set(gridInstallations.map((grid) => grid.origin))).toEqual(
+      new Set(["auto"]),
+    );
   });
 
   test("refuses to copy a space to itself", () => {

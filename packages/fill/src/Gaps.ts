@@ -1,9 +1,9 @@
 import type { ContainerPart } from "@storagemaxxing/domain/Part";
 import type { Gap, GapReason } from "@storagemaxxing/domain/Gap";
 import type { Project } from "@storagemaxxing/domain/Project";
+import { resolveHardChoice } from "@storagemaxxing/domain/Rules";
 import { allowedContainers } from "./AllowedParts";
 import {
-  boxesOverlap,
   maximalEmptyBoxes,
   takeBoxes,
   toFillRect,
@@ -14,7 +14,8 @@ import type { ResolvedPart } from "./KeptParts";
 import { fullCells, latticesFor, type PlanGrid } from "./Lattice";
 import { variantsOf, type PartVariant } from "./PartVariant";
 import { reachableBoxes } from "./Positions";
-import { blockingCount, type FillArea, type SpaceModel } from "./SpaceModel";
+import { overlapsRegion, type FillRegion } from "./Regions";
+import { blockingCount, zoneContext, type SpaceModel } from "./SpaceModel";
 
 type GapScene = {
   readonly project: Project;
@@ -71,12 +72,12 @@ const smallestVariants = (
 /** Where an allowed part can still go. */
 const freeRegion = (
   { model, parts, grids }: GapScene,
-  area: FillArea,
+  region: FillRegion,
   variants: readonly PartVariant[],
 ): readonly FillBox[] => {
   const occupied = parts
     .map((part) => part.nominal)
-    .filter((box) => boxesOverlap(box, area.box));
+    .filter((box) => overlapsRegion(box, region));
   const smallest = smallestVariants(variants, model.barriers);
   const counts = new Set(
     smallest.map((v) => blockingCount(model.barriers, v.height)),
@@ -84,7 +85,8 @@ const freeRegion = (
   const empty = new Map(
     [...counts].map((count) => [
       count,
-      maximalEmptyBoxes(area.box, [
+      maximalEmptyBoxes(region.bounds, [
+        ...region.outside,
         ...model.barriers.slice(0, count).map((barrier) => barrier.box),
         ...occupied,
       ]),
@@ -92,7 +94,7 @@ const freeRegion = (
   );
   return smallest.flatMap((variant) => {
     const lattices =
-      variant.cells === null ? [] : latticesFor(variant.cells, area.box, grids);
+      variant.cells === null ? [] : latticesFor(variant.cells, region, grids);
     return (
       empty.get(blockingCount(model.barriers, variant.height)) ?? []
     ).flatMap((box) => reachableBoxes(variant, box, lattices));
@@ -106,20 +108,20 @@ const freeRegion = (
  */
 const gridCells = (
   { grids }: GapScene,
-  area: FillArea,
+  region: FillRegion,
   variants: readonly PartVariant[],
 ): readonly FillBox[] => {
   const needs = variants.flatMap((variant) => variant.cells ?? []);
   const installed = needs.flatMap(({ gridId, pitch }) =>
     grids
       .filter(
-        (grid) => grid.gridId === gridId && boxesOverlap(grid.extent, area.box),
+        (grid) => grid.gridId === gridId && overlapsRegion(grid.extent, region),
       )
       .map((grid) => fullCells(grid.extent, pitch)),
   );
   if (installed.length > 0 || needs.length < variants.length) return installed;
   return needs.flatMap((cells) =>
-    latticesFor(cells, area.box, grids).map((lattice) => lattice.limit),
+    latticesFor(cells, region, grids).map((lattice) => lattice.limit),
   );
 };
 
@@ -152,22 +154,18 @@ const reservedCuts = (
 };
 
 /** Precedence: reserved, clearance, free, off grid, too small. */
-const classifyArea = (
+const classifyRegion = (
   scene: GapScene,
-  area: FillArea,
-  region: readonly FillBox[],
+  region: FillRegion,
+  empty: readonly FillBox[],
 ): Sorted => {
-  const parts = allowedContainers(
-    scene.project,
-    scene.model,
-    area.id,
-    scene.input,
-  );
+  const { project, model, input } = scene;
+  const parts = allowedContainers(project, model, region, input);
   const variants = parts.flatMap((part) =>
-    variantsOf(part, scene.input.catalog.grids),
+    variantsOf(part, input.catalog.grids),
   );
   const reserved = take(
-    { gaps: [], rest: region },
+    { gaps: [], rest: empty },
     "reserved",
     reservedCuts(scene, parts),
   );
@@ -176,8 +174,16 @@ const classifyArea = (
     "clearance",
     scene.parts.map((part) => part.nominal),
   );
-  const free = take(clearance, "free", freeRegion(scene, area, variants));
-  const cells = gridCells(scene, area, variants);
+  const choice = resolveHardChoice(
+    project.rules,
+    zoneContext(project, model.space, region.zoneIds),
+  );
+  // The user keeps this place free, so its size and its grid are not important.
+  if (choice?.content.kind === "leaveOpen") {
+    return take(clearance, "free", clearance.rest);
+  }
+  const free = take(clearance, "free", freeRegion(scene, region, variants));
+  const cells = gridCells(scene, region, variants);
   if (cells.length === 0) return take(free, "too-small", free.rest);
   const onGrid = takeBoxes(free.rest, cells);
   const small = take(
@@ -188,44 +194,20 @@ const classifyArea = (
   return take({ ...small, rest: onGrid.rest }, "off-grid", onGrid.rest);
 };
 
-/** Space that no area covers. It exists only in an inconsistent project. */
-const classifyOutside = (
-  scene: GapScene,
-  region: readonly FillBox[],
-): Sorted => {
-  const reserved = take(
-    { gaps: [], rest: region },
-    "reserved",
-    reservedCuts(scene, []),
-  );
-  const clearance = take(
-    reserved,
-    "clearance",
-    scene.parts.map((part) => part.nominal),
-  );
-  return take(clearance, "too-small", clearance.rest);
-};
-
 /**
  * One reason for each empty region. The gaps and the clipped part bodies cover
  * the space exactly once.
  */
 export const gapsOf = (scene: GapScene): readonly Gap[] => {
   const empty = takeBoxes(
-    [scene.model.bounds],
+    scene.model.boxes,
     scene.parts.map((part) => part.body),
   ).rest;
-  const inAreas = scene.model.areas.reduce<Sorted>(
-    (sorted, area) => {
-      const { taken, rest } = takeBoxes(sorted.rest, [area.box]);
-      return {
-        gaps: [...sorted.gaps, ...classifyArea(scene, area, taken).gaps],
-        rest,
-      };
-    },
-    { gaps: [], rest: empty },
-  );
-  return [...inAreas.gaps, ...classifyOutside(scene, inAreas.rest).gaps].map(
-    ([reason, box]) => ({ reason, outline: toFillRect(box) }),
-  );
+  return scene.model.regions
+    .flatMap(
+      (region) =>
+        classifyRegion(scene, region, takeBoxes(empty, region.boxes).taken)
+          .gaps,
+    )
+    .map(([reason, box]) => ({ reason, outline: toFillRect(box) }));
 };

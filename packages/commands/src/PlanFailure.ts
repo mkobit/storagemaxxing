@@ -1,27 +1,32 @@
 import type { ParamError } from "@storagemaxxing/catalog/validateParams";
 import type {
-  AreaId,
   PackId,
   PartId,
   PlacedPartId,
   RuleId,
   SpaceId,
   SystemId,
+  ZoneId,
 } from "@storagemaxxing/domain/Ids";
 import type { ProjectIssue } from "@storagemaxxing/domain/ProjectValidation";
+import type { RuleContent } from "@storagemaxxing/domain/Rules";
 import type { Scope } from "@storagemaxxing/domain/Scope";
 
 export type TargetEntity =
   | "space"
-  | "area"
+  | "zone"
   | "spaceType"
   | "group"
-  | "obstruction"
   | "gridInstallation"
   | "placedPart"
   | "rule"
   | "inventoryItem"
   | "importedSystem";
+
+type ZoneConflict = {
+  readonly spaceId: SpaceId;
+  readonly zoneIds: readonly [ZoneId, ZoneId];
+};
 
 type FailureDetail =
   /** The data does not agree with `PlanCommandSchema`. */
@@ -57,15 +62,33 @@ type FailureDetail =
   | { readonly reason: "different-spaces" }
   | { readonly reason: "copy-to-itself"; readonly spaceId: SpaceId }
   | {
-      readonly reason: "area-would-disappear";
+      readonly reason: "zone-would-disappear";
       readonly spaceId: SpaceId;
-      readonly areaIds: readonly AreaId[];
+      readonly zoneIds: readonly ZoneId[];
     }
-  /** The edge is the border of the space. Resize the space instead. */
-  | { readonly reason: "edge-at-border"; readonly areaId: AreaId }
+  /** The new edge does not go through the zone. `null`: through the space. */
   | {
-      readonly reason: "areas-not-a-rectangle";
-      readonly areaIds: readonly AreaId[];
+      readonly reason: "split-outside";
+      readonly spaceId: SpaceId;
+      readonly zoneId: ZoneId | null;
+    }
+  /** The two zones together do not have a shape that a zone can have. */
+  | {
+      readonly reason: "cannot-merge-zones";
+      readonly zoneIds: readonly [ZoneId, ZoneId];
+    }
+  /**
+   * Two zones with a choice rule must be apart, or one must be fully inside
+   * the other.
+   */
+  | {
+      readonly reason: "zones-conflict";
+      readonly conflicts: readonly ZoneConflict[];
+    }
+  /** Only a systems rule or a quantity rule can be a preference. */
+  | {
+      readonly reason: "always-hard";
+      readonly ruleKind: RuleContent["kind"];
     }
   /** `needed` is the number of placed parts that the command would give. */
   | {

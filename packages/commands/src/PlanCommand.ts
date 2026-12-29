@@ -5,17 +5,16 @@ import {
   RuleStrengthSchema,
 } from "@storagemaxxing/domain/Rules";
 import {
-  AreaIdSchema,
   RuleIdSchema,
   GridInstallationIdSchema,
   GroupIdSchema,
   InventoryItemIdSchema,
-  ObstructionIdSchema,
   PartIdSchema,
   PlacedPartIdSchema,
   SpaceIdSchema,
   SpaceTypeIdSchema,
   SystemIdSchema,
+  ZoneIdSchema,
 } from "@storagemaxxing/domain/Ids";
 import {
   ImportedSystemSchema,
@@ -51,11 +50,6 @@ const MAX_LENGTH = 10_000_000;
 const LengthSchema = MicrometresSchema.refine((v) => v > 0 && v <= MAX_LENGTH, {
   message: "Length must be more than 0 and not more than 10 m",
 });
-
-const HeightLimitSchema = MicrometresSchema.refine(
-  (v) => v >= 0 && v <= MAX_LENGTH,
-  { message: "Height limit must be from 0 to 10 m" },
-);
 
 const CoordinateSchema = MicrometresSchema.refine(
   (v) => Math.abs(v) <= MAX_LENGTH,
@@ -170,15 +164,78 @@ const spaceCommands = [
     .readonly(),
 ] as const;
 
-const areaTarget = { spaceId: SpaceIdSchema, areaId: AreaIdSchema };
+const zoneTarget = { spaceId: SpaceIdSchema, zoneId: ZoneIdSchema };
 
-const areaCommands = [
+const AcrossSchema = z.enum(["width", "depth"]);
+
+const zoneCommands = [
   z
     .object({
-      kind: z.literal("divideArea"),
-      ...areaTarget,
+      kind: z.literal("addZone"),
+      spaceId: SpaceIdSchema,
+      name: NameSchema,
+      position: PositionSchema,
+      width: LengthSchema,
+      depth: LengthSchema,
+      /** The rules of the zone, for example a maximum height of 0. */
+      rules: z
+        .array(
+          z
+            .object({
+              strength: RuleStrengthSchema,
+              content: RuleContentSchema,
+              label: NameSchema.optional(),
+            })
+            .readonly(),
+        )
+        .readonly()
+        .optional(),
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("moveZone"),
+      ...zoneTarget,
+      position: PositionSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("resizeZone"),
+      ...zoneTarget,
+      width: LengthSchema,
+      depth: LengthSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("renameZone"),
+      ...zoneTarget,
+      name: NameSchema,
+    })
+    .readonly(),
+  z.object({ kind: z.literal("removeZone"), ...zoneTarget }).readonly(),
+] as const;
+
+const zoneEdgeCommands = [
+  z
+    .object({
+      kind: z.literal("splitSpace"),
+      spaceId: SpaceIdSchema,
+      /** `width`: a left and a right zone. `depth`: a front and a back zone. */
+      across: AcrossSchema,
+      /** The new edge, relative to the space. */
+      at: CoordinateSchema,
+      /** The left or front zone, and the right or back zone. */
+      names: z.tuple([NameSchema, NameSchema]).readonly(),
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("splitZone"),
+      ...zoneTarget,
       /** `width`: a left and a right part. `depth`: a front and a back part. */
-      across: z.enum(["width", "depth"]),
+      across: AcrossSchema,
       /** The new edge, relative to the space. */
       at: CoordinateSchema,
       /** The name of the right or the back part. */
@@ -187,8 +244,8 @@ const areaCommands = [
     .readonly(),
   z
     .object({
-      kind: z.literal("moveAreaEdge"),
-      ...areaTarget,
+      kind: z.literal("moveZoneEdge"),
+      ...zoneTarget,
       side: z.enum(["left", "right", "front", "back"]),
       /** Relative to the space. */
       to: CoordinateSchema,
@@ -196,17 +253,10 @@ const areaCommands = [
     .readonly(),
   z
     .object({
-      kind: z.literal("joinAreas"),
+      kind: z.literal("mergeZones"),
       spaceId: SpaceIdSchema,
-      keepAreaId: AreaIdSchema,
-      removeAreaId: AreaIdSchema,
-    })
-    .readonly(),
-  z
-    .object({
-      kind: z.literal("renameArea"),
-      ...areaTarget,
-      name: NameSchema,
+      keepZoneId: ZoneIdSchema,
+      removeZoneId: ZoneIdSchema,
     })
     .readonly(),
 ] as const;
@@ -222,46 +272,6 @@ const groupCommands = [
     .readonly(),
   z
     .object({ kind: z.literal("removeGroup"), groupId: GroupIdSchema })
-    .readonly(),
-] as const;
-
-const obstructionTarget = {
-  spaceId: SpaceIdSchema,
-  obstructionId: ObstructionIdSchema,
-};
-
-const obstructionCommands = [
-  z
-    .object({
-      kind: z.literal("addObstruction"),
-      spaceId: SpaceIdSchema,
-      name: NameSchema,
-      position: PositionSchema,
-      width: LengthSchema,
-      depth: LengthSchema,
-      /** Parts up to this height can go here. Without it, no part can. */
-      maxAllowedHeight: HeightLimitSchema.optional(),
-    })
-    .readonly(),
-  z
-    .object({
-      kind: z.literal("moveObstruction"),
-      ...obstructionTarget,
-      position: PositionSchema,
-    })
-    .readonly(),
-  z
-    .object({
-      kind: z.literal("resizeObstruction"),
-      ...obstructionTarget,
-      width: LengthSchema,
-      depth: LengthSchema,
-      /** Absent: no change. `null`: no part can go here. */
-      maxAllowedHeight: HeightLimitSchema.nullable().optional(),
-    })
-    .readonly(),
-  z
-    .object({ kind: z.literal("removeObstruction"), ...obstructionTarget })
     .readonly(),
 ] as const;
 
@@ -508,9 +518,9 @@ const projectCommands = [
 /** Each change that the UI or a tool can make to a plan. */
 export const PlanCommandSchema = z.discriminatedUnion("kind", [
   ...spaceCommands,
-  ...areaCommands,
+  ...zoneCommands,
+  ...zoneEdgeCommands,
   ...groupCommands,
-  ...obstructionCommands,
   ...gridCommands,
   ...partCommands,
   ...ruleCommands,

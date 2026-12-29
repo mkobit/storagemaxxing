@@ -1,25 +1,28 @@
 import { findPartById } from "@storagemaxxing/catalog/catalogLookup";
-import { isSystemAllowed } from "@storagemaxxing/domain/Rules";
+import { resolveHardChoice } from "@storagemaxxing/domain/Rules";
 import type {
   ConflictReason,
   ConstraintEffect,
   ConstraintTarget,
 } from "@storagemaxxing/domain/Effects";
-import type { AreaId, KeepTogetherGroupId } from "@storagemaxxing/domain/Ids";
+import type { KeepTogetherGroupId } from "@storagemaxxing/domain/Ids";
 import type { FixedPosition } from "@storagemaxxing/domain/PlacedPart";
 import type { Project } from "@storagemaxxing/domain/Project";
-import { resolveNearestScoped } from "@storagemaxxing/domain/Scope";
+import { nearestZonesFirst } from "@storagemaxxing/domain/Zone";
+import { outlineRegion } from "@storagemaxxing/geometry/Region";
 import {
-  boxContains,
   boxesOverlap,
   clipBox,
+  coverBox,
   sharesEdge,
+  toFillBox,
   toFillRect,
   type FillBox,
 } from "./Boxes";
 import type { FillCatalog } from "./FillInput";
 import type { ResolvedPart } from "./KeptParts";
-import { areaContext, type SpaceModel } from "./SpaceModel";
+import { overlapsRegion } from "./Regions";
+import { zoneContext, type SpaceModel } from "./SpaceModel";
 
 type Check = {
   readonly project: Project;
@@ -78,7 +81,7 @@ const overlaps = (
       ),
   );
 
-/** A full obstruction obstructs. A height limit makes a part too high. */
+/** A limit of 0 obstructs. Another height limit makes a part too high. */
 const heightConflicts = (
   check: Check,
   part: ResolvedPart,
@@ -111,64 +114,60 @@ const edgeConflicts = (
   part: ResolvedPart,
 ): readonly ConstraintEffect[] => {
   const target = partTarget(part);
-  const areas = check.model.areas.filter((area) =>
-    boxesOverlap(area.box, part.nominal),
+  const regions = check.model.regions.filter((region) =>
+    overlapsRegion(part.nominal, region),
   );
   return [
-    ...(boxContains(check.model.bounds, part.nominal)
+    ...(coverBox(check.model.boxes, part.nominal)
       ? []
       : [conflict(check, "outside-space", [part], { target })]),
-    ...(areas.length > 1
-      ? [conflict(check, "crosses-area-edge", [part], { target })]
+    ...(regions.length > 1
+      ? [conflict(check, "crosses-zone-edge", [part], { target })]
       : []),
   ];
 };
 
-const excludingRule = (
-  { project, model }: Check,
-  areaId: AreaId | undefined,
-) => {
-  const context = areaContext(project, model.space, areaId);
-  return resolveNearestScoped(
-    project.rules.filter(
-      (item) =>
-        item.strength === "hard" && item.content.kind === "allowedSystems",
+/** A choice applies to a part that is fully in the scope of the rule. */
+const choiceFor = ({ project, model }: Check, { nominal }: ResolvedPart) =>
+  resolveHardChoice(
+    project.rules,
+    zoneContext(
+      project,
+      model.space,
+      nearestZonesFirst(model.space.zones)
+        .filter(({ outline }) =>
+          coverBox(outlineRegion(outline).map(toFillBox), nominal),
+        )
+        .map((zone) => zone.id),
     ),
-    context,
   );
-};
 
-const systemConflicts = (
+const systemOf = ({ catalog }: Check, { placedPart }: ResolvedPart) =>
+  placedPart.kind === "catalog"
+    ? findPartById(catalog.parts, placedPart.partId)?.systemId
+    : undefined;
+
+const choiceConflicts = (
   check: Check,
   part: ResolvedPart,
 ): readonly ConstraintEffect[] => {
-  const { project, model, catalog } = check;
-  const { placedPart } = part;
-  if (placedPart.kind !== "catalog") return [];
-  const systemId = findPartById(catalog.parts, placedPart.partId)?.systemId;
-  if (systemId === undefined) return [];
-  const touched = model.areas.filter((area) =>
-    boxesOverlap(area.box, part.nominal),
-  );
-  const areaIds = touched.length === 0 ? [undefined] : touched.map((a) => a.id);
-  const refusing = areaIds.filter(
-    (areaId) =>
-      !isSystemAllowed(
-        project.rules,
-        areaContext(project, model.space, areaId),
-        systemId,
-      ),
-  );
-  const rule = refusing.length === 0 ? null : excludingRule(check, refusing[0]);
-  return rule === null
+  const rule = choiceFor(check, part);
+  if (rule === null) return [];
+  const { content } = rule;
+  const systemId = systemOf(check, part);
+  const isAllowed =
+    content.kind === "allowedSystems" &&
+    (systemId === undefined || content.systemIds.includes(systemId));
+  return isAllowed
     ? []
     : [
         {
           status: "violated",
-          reason: "system-not-allowed",
+          reason:
+            content.kind === "leaveOpen" ? "left-open" : "system-not-allowed",
           target: { kind: "rule", ruleId: rule.id },
-          spaceId: model.space.id,
-          placedPartIds: [placedPart.id],
+          spaceId: check.model.space.id,
+          placedPartIds: [part.placedPart.id],
         },
       ];
 };
@@ -231,7 +230,7 @@ export const partConflicts = (
   ...parts.flatMap((part) => [
     ...heightConflicts(check, part),
     ...edgeConflicts(check, part),
-    ...systemConflicts(check, part),
+    ...choiceConflicts(check, part),
   ]),
   ...togetherConflicts(check, parts),
 ];

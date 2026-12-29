@@ -5,6 +5,7 @@ import {
   KeepTogetherGroupIdSchema,
   PlacedPartIdSchema,
   SpaceIdSchema,
+  ZoneIdSchema,
 } from "./Ids";
 
 /** How a command changed one space. */
@@ -34,20 +35,23 @@ const ConstraintEffectStatusSchema = z.enum([
 
 export const ConflictReasonSchema = z.enum([
   "overlap",
+  /** A maximum height of 0 blocks the place. */
   "obstructed",
   "outside-space",
   "too-high",
   "not-adjacent",
   "system-not-allowed",
   "count-not-met",
-  "crosses-area-edge",
+  "crosses-zone-edge",
+  "left-open",
 ]);
 
 export type ConflictReason = z.infer<typeof ConflictReasonSchema>;
 
 /**
  * What an effect is about. `placedPart` is a part without a related setting,
- * for example one of two user parts that overlap.
+ * for example one of two user parts that overlap. `zone` is a zone that goes
+ * outside its space.
  */
 const ConstraintTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("rule"), ruleId: RuleIdSchema }).readonly(),
@@ -59,6 +63,13 @@ const ConstraintTargetSchema = z.discriminatedUnion("kind", [
       kind: z.literal("setting"),
       placedPartId: PlacedPartIdSchema,
       setting: z.enum(["fixedPosition", "fixedSize", "fixedSpace"]),
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("zone"),
+      spaceId: SpaceIdSchema,
+      zoneId: ZoneIdSchema,
     })
     .readonly(),
   z

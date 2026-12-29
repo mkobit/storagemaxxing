@@ -49,7 +49,8 @@ describe("constraint effects", () => {
       [...ConflictReasonSchema.options].toSorted(),
     ).toEqual([
       "count-not-met",
-      "crosses-area-edge",
+      "crosses-zone-edge",
+      "left-open",
       "not-adjacent",
       "obstructed",
       "outside-space",

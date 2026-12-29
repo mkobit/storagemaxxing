@@ -1,19 +1,19 @@
 import type { PartId, SystemId } from "@storagemaxxing/domain/Ids";
 import {
-  boxArea,
-  boxesOverlap,
   maximalEmptyBoxes,
   splitFree,
+  totalBoxArea,
   type FillBox,
 } from "./Boxes";
 import { latticesFor, type PlanGrid } from "./Lattice";
 import type { PartVariant } from "./PartVariant";
 import { firstSpot, type Spot } from "./Positions";
+import { overlapsRegion, type FillRegion } from "./Regions";
 import { blockingCount, type Barrier } from "./SpaceModel";
 
-/** The free space of one area while fill puts parts in it. */
+/** The free space of one region while fill puts parts in it. */
 export type PackState = {
-  readonly area: FillBox;
+  readonly region: FillRegion;
   readonly barriers: readonly Barrier[];
   /** Maximal empty rectangles, by the count of barriers that apply. */
   readonly free: ReadonlyMap<number, readonly FillBox[]>;
@@ -22,7 +22,7 @@ export type PackState = {
 };
 
 export const createPackState = (
-  area: FillBox,
+  region: FillRegion,
   barriers: readonly Barrier[],
   occupied: {
     readonly boxes: readonly FillBox[];
@@ -33,14 +33,15 @@ export const createPackState = (
   const counts = new Set(
     variants.map((variant) => blockingCount(barriers, variant.height)),
   );
-  const near = occupied.boxes.filter((box) => boxesOverlap(box, area));
+  const near = occupied.boxes.filter((box) => overlapsRegion(box, region));
   return {
-    area,
+    region,
     barriers,
     free: new Map(
       [...counts].map((count) => [
         count,
-        maximalEmptyBoxes(area, [
+        maximalEmptyBoxes(region.bounds, [
+          ...region.outside,
           ...barriers.slice(0, count).map((barrier) => barrier.box),
           ...near,
         ]),
@@ -57,7 +58,7 @@ const spotFor = (state: PackState, variant: PartVariant): Spot | null =>
     state.free.get(blockingCount(state.barriers, variant.height)) ?? [],
     variant.cells === null
       ? []
-      : latticesFor(variant.cells, state.area, state.grids),
+      : latticesFor(variant.cells, state.region, state.grids),
   );
 
 /** Tallest first, then the earliest position, the rotation, and the part ID. */
@@ -84,7 +85,7 @@ const place = (state: PackState, spot: Spot): PackState => {
     free: new Map(
       [...state.free].map(([count, free]) => [count, splitFree(free, box)]),
     ),
-    grids: added === null ? state.grids : [...state.grids, added],
+    grids: [...state.grids, ...added],
     spots: [...state.spots, spot],
   };
 };
@@ -97,10 +98,11 @@ export type PartDemand = {
 
 const footprintArea = ({ width, depth }: PartVariant): number => width * depth;
 
-/** A bound on the number of these parts that the area can hold. */
+/** A bound on the number of these parts that the region can hold. */
 const roomFor = (state: PackState, variants: readonly PartVariant[]): number =>
-  Math.floor(boxArea(state.area) / Math.min(...variants.map(footprintArea))) +
-  1;
+  Math.floor(
+    totalBoxArea(state.region.boxes) / Math.min(...variants.map(footprintArea)),
+  ) + 1;
 
 const placeDemand = (
   state: PackState,
@@ -173,7 +175,7 @@ const placeMix = (
 };
 
 /** Put the required parts first, then mix each system in the order given. */
-export const packArea = (
+export const packRegion = (
   state: PackState,
   variants: readonly PartVariant[],
   plan: {

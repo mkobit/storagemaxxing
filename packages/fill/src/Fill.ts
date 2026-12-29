@@ -11,9 +11,10 @@ import { fillLayout, layoutGaps, type SpaceFill } from "./FillLayout";
 import { countEffects } from "./KeepCounts";
 import { resolveParts } from "./KeptParts";
 import { modelSpace, withoutReplaced } from "./SpaceModel";
+import { zoneConflicts } from "./ZoneConflicts";
 
 /** A space, a group, or the project. */
-export type FillScope = Exclude<Scope, { readonly kind: "area" }>;
+export type FillScope = Exclude<Scope, { readonly kind: "zone" }>;
 
 export type ScopeFill = {
   /** In project order. A space without a known space type is not in the list. */
@@ -145,7 +146,10 @@ export const layoutEffects = (
     if (model === null) return [];
     const { placedParts, gridInstallations } = model.space.layout;
     const { parts } = resolveParts(placedParts, catalog, gridInstallations);
-    return partConflicts({ project, model, catalog }, parts);
+    return [
+      ...partConflicts({ project, model, catalog }, parts),
+      ...zoneConflicts(model),
+    ];
   }),
   ...countEffects(project, spaceIds),
 ];

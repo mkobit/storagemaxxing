@@ -14,10 +14,12 @@ It does not calculate a BOM, save data, or read the clock.
 - The refill finds the affected spaces from the data that a layout depends on (`affectedSpaces.ts`), not from the command. Names, units, and links are not in that data. A handler sets `refill: "none"` only for a label or a color, so that other parts do not move while the user types.
 - A "keep at least" rule also affects all spaces of its scope, because its count is a total.
 - `planEffects` compares two projects. Thus a command and its redo give the same effects.
-- `satisfied` is reported only for a hard systems rule or a "keep at least" rule that is in force on an affected space and is not broken on any space.
+- `satisfied` is reported only for a hard systems rule or a "keep at least" rule, and not for a maximum height or "leave open", that is in force on an affected space and is not broken on any space.
 - A move by hand sets the fixed position to `prefer`. Only `setPartPinned` sets `must`, and it also releases it. `must` prevents a move, a rotation, and a swap. Fixed size prevents a swap to a different width, depth, or height. Fixed space prevents a move to another space. Remove and copy are possible, because the user names the part or the space.
-- A resize that leaves no space for an area fails with `area-would-disappear`. It does not remove the area and its rules silently.
-- `copyLayout` replaces the parts and grids of the target. All copied parts get the origin `user`, so a refill keeps them. A grid keeps its origin, but all grids become grids of the user when one does not start at the corner of an area of the target. Connections and cable routes are not copied yet; the desk milestone must add them.
+- A resize of a space that leaves nothing of a zone fails with `zone-would-disappear`. It does not remove the zone and its rules silently.
+- Each command that would make two zones with a choice rule partly overlap fails with `zones-conflict`, which names the two zones. `applyCommand` checks this for all commands, so a handler does not.
+- To move, resize, or remove a zone does not change the zones inside it.
+- `copyLayout` replaces the parts and grids of the target. All copied parts get the origin `user`, so a refill keeps them. A grid keeps its origin, but all grids become grids of the user when one does not start at the corner of a region of the target. Connections and cable routes are not copied yet; the desk milestone must add them.
 - `applyCommand` refuses each command that places more of a part than the inventory has (`inventoryLimit.ts`). A handler does not check it. Automatic parts count too. A lower count is accepted, and the placed parts stay.
 - `removeInventoryItem` keeps the placed parts. `removeImportedSystem` fails with `system-in-use` while a rule or a kept part names the system. In other cases, its inventory items, looks, links, and automatic parts go away with it.
 - A command gets the built-in catalog in its context. Use `projectCatalog` with the project before or after the change to find the imported parts.
@@ -27,7 +29,6 @@ It does not calculate a BOM, save data, or read the clock.
 ## Type Ownership
 
 ```ts-exports
-Axis
 PartChoice
 CommandByKind
 CommandContext
@@ -46,7 +47,9 @@ SpaceSize
 TargetEntity
 allSpaceIds
 applyCommand
-areaHandlers
+editZone
+findZone
+fitZones
 partHandlers
 changedSpaces
 copyLayoutHandler
@@ -56,36 +59,37 @@ draftOf
 dropUnusedSpaceType
 failure
 findSpace
-fitAreas
 gridHandlers
 groupHandlers
 hasSameSize
 importHandlers
 inventoryHandlers
-joinRects
 jumpToEvent
 keepTogetherHandlers
 mapPlacedParts
 moveEdge
 newProjectIds
-obstructionHandlers
 planEffects
 projectHandlers
 redo
 refillDraft
 refuseAboveInventory
 refusePartChoice
+refuseRule
+replaceZone
 ruleHandlers
 sharedFields
-spanOf
 spaceHandlers
 undo
 unknownTarget
 updateSpace
 withCountPartners
 withPlacedParts
-withSpan
+withZones
 withoutKeepTogether
+withoutZoneRules
+zoneEdgeHandlers
+zoneHandlers
 ```
 
 ## Import Rules

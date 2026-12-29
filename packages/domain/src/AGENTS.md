@@ -8,6 +8,8 @@ This package contains the immutable planning data model, discriminated unions, i
 
 - `Space.groupId` is the only record of group membership. A space without it is in no group, and no group rule applies to it.
 - Hard and soft `allowedSystems` rules resolve separately. A soft rule sets only the order to try systems. With the same kind, strength, and scope, the later rule wins.
+- A zone has no kind. Its rules make the difference: a maximum height of 0 is a blocked zone. All maximum heights apply together. "Systems" and "leave open" are one choice, and the nearest scope wins.
+- `listZoneConflicts` finds two zones with a choice rule that partly overlap. A zone outside its space is not a validation problem; `packages/fill` reports it.
 - A `keepAtLeast` count is a total for the spaces of the rule scope.
 - A `ProjectSlice` holds only the changed entities, by ID; `null` means that the entity does not exist on that side. Use `diffProjects` to make a delta.
 - An imported ID starts with `import:`, and `ImportedSystemSchema` requires it. No built-in ID starts with it, so an import cannot replace built-in data. Make these IDs with `importedSystemId`, `importedPartId`, and `importedPackId`.
@@ -20,11 +22,6 @@ This package contains the immutable planning data model, discriminated unions, i
 
 ```ts-exports
 AllowedSystemsContentSchema
-Area
-AreaId
-AreaIdSchema
-AreaSchema
-AreaScopeSchema
 Attribution
 AttributionSchema
 CableHop
@@ -47,6 +44,7 @@ Connection
 ConnectionId
 ConnectionIdSchema
 ConnectionSchema
+MaxHeightRule
 Rule
 ConstraintEffect
 ConstraintEffectSchema
@@ -129,10 +127,6 @@ MAX_COUNT
 MAX_HISTORY_EVENTS
 MissingImportIssue
 NonNegativeLengthSchema
-Obstruction
-ObstructionId
-ObstructionIdSchema
-ObstructionSchema
 OriginSchema
 Pack
 PackId
@@ -211,14 +205,24 @@ SystemIdSchema
 SystemSchema
 UmPoint
 UmPointSchema
+Zone
+ZoneId
+ZoneIdSchema
+ZoneSchema
+ZoneScopeSchema
 appendEvent
 applyProjectSlice
-areaId
-areaScope
 cableRouteId
+canBeSoft
 capHistory
 catalogEntryShape
 connectionId
+hasHeightLimit
+hasOnlyHeightLimit
+listMaxHeights
+listZoneConflicts
+nearestZonesFirst
+resolveHardChoice
 ruleId
 createEmptyLayout
 createEmptyProject
@@ -262,7 +266,6 @@ listKeepAtLeastTotals
 listPartCounts
 listScopeSpaces
 missingImportIssues
-obstructionId
 orderSystemsByPreference
 packId
 partId
@@ -283,6 +286,8 @@ spaceScope
 spaceTypeId
 systemId
 validateProject
+zoneId
+zoneScope
 ```
 
 ## Import Rules

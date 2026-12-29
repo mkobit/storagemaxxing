@@ -7,7 +7,6 @@ import {
 import type { Rule, RuleContent } from "@storagemaxxing/domain/Rules";
 import { EMPTY_HISTORY } from "@storagemaxxing/domain/History";
 import {
-  areaId,
   ruleId,
   eventId,
   groupId,
@@ -131,8 +130,7 @@ export const drawer = (
   name: `Drawer ${id}`,
   kind: "drawer",
   spaceTypeId: SPACE_TYPE,
-  areas: [{ id: areaId("all"), name: "All", outline: spaceType.outline }],
-  obstructions: [],
+  zones: [],
   layout: { ...createEmptyLayout(), placedParts },
   ...change,
 });

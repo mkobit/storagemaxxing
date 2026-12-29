@@ -2,7 +2,6 @@ import { describe, expect, test } from "bun:test";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { createRect } from "@storagemaxxing/geometry/Outline";
 import {
-  areaId,
   ruleId,
   groupId,
   partId,
@@ -10,10 +9,9 @@ import {
   spaceId,
   spaceTypeId,
   systemId,
+  zoneId,
 } from "../src/Ids";
 import {
-  areaScope,
-  AreaScopeSchema,
   groupScope,
   GroupScopeSchema,
   projectScope,
@@ -26,6 +24,8 @@ import {
   SpaceScopeSchema,
   type ScopeContext,
   type ScopeKind,
+  zoneScope,
+  ZoneScopeSchema,
 } from "../src/Scope";
 import {
   AllowedSystemsContentSchema,
@@ -41,16 +41,15 @@ import {
   type RuleStrength,
 } from "../src/Rules";
 import {
-  AreaSchema,
   createEmptyLayout,
   LayoutSchema,
   SpaceSchema,
   SpaceTypeSchema,
-  type Area,
   type Space,
   type SpaceKind,
   type SpaceType,
 } from "../src/Planning";
+import { ZoneSchema, type Zone } from "../src/Zone";
 import {
   createEmptyProject,
   findSpaceScopeContext,
@@ -62,8 +61,8 @@ const grp = groupId("grp-chest");
 const otherGrp = groupId("grp-kitchen");
 const surf = spaceId("surf-drawer-1");
 const otherSurf = spaceId("surf-drawer-2");
-const areaFront = areaId("area-front");
-const areaBack = areaId("area-back");
+const zoneFront = zoneId("zone-front");
+const zoneBack = zoneId("zone-back");
 
 const sysGridfinity = systemId("gridfinity");
 const sysOpenGrid = systemId("opengrid");
@@ -74,13 +73,13 @@ const fullContext: ScopeContext = {
   projectId: proj,
   groupId: grp,
   spaceId: surf,
-  areaId: areaFront,
+  zoneIds: [zoneFront],
 };
 
 describe("Scope precedence and matching", () => {
-  test("precedence order is area > space > group > project", () => {
+  test("precedence order is zone > space > group > project", () => {
     const expected: readonly ScopeKind[] = [
-      "area",
+      "zone",
       "space",
       "group",
       "project",
@@ -89,8 +88,8 @@ describe("Scope precedence and matching", () => {
     expect(ProjectScopeSchema.parse(projectScope(proj)).kind).toBe("project");
     expect(GroupScopeSchema.parse(groupScope(grp)).kind).toBe("group");
     expect(SpaceScopeSchema.parse(spaceScope(surf)).kind).toBe("space");
-    expect(AreaScopeSchema.parse(areaScope(surf, areaFront)).kind).toBe("area");
-    expect(scopeRank(areaScope(surf, areaFront))).toBeLessThan(
+    expect(ZoneScopeSchema.parse(zoneScope(surf, zoneFront)).kind).toBe("zone");
+    expect(scopeRank(zoneScope(surf, zoneFront))).toBeLessThan(
       scopeRank(spaceScope(surf)),
     );
     expect(scopeRank(spaceScope(surf))).toBeLessThan(
@@ -106,11 +105,11 @@ describe("Scope precedence and matching", () => {
     expect(scopeMatchesContext(groupScope(grp), fullContext)).toBe(true);
     expect(scopeMatchesContext(groupScope(otherGrp), fullContext)).toBe(false);
     expect(scopeMatchesContext(spaceScope(otherSurf), fullContext)).toBe(false);
-    expect(scopeMatchesContext(areaScope(surf, areaBack), fullContext)).toBe(
+    expect(scopeMatchesContext(zoneScope(surf, zoneBack), fullContext)).toBe(
       false,
     );
     expect(
-      scopeMatchesContext(areaScope(surf, areaFront), { projectId: proj }),
+      scopeMatchesContext(zoneScope(surf, zoneFront), { projectId: proj }),
     ).toBe(false);
   });
 
@@ -119,8 +118,8 @@ describe("Scope precedence and matching", () => {
       { id: "p", scope: projectScope(proj) },
       { id: "g", scope: groupScope(grp) },
       { id: "s", scope: spaceScope(surf) },
-      { id: "a", scope: areaScope(surf, areaFront) },
-      { id: "other", scope: areaScope(otherSurf, areaFront) },
+      { id: "a", scope: zoneScope(surf, zoneFront) },
+      { id: "other", scope: zoneScope(otherSurf, zoneFront) },
     ];
     expect(resolveNearestScoped(items, fullContext)?.id).toBe("a");
     expect(
@@ -167,8 +166,8 @@ describe("Rules resolution", () => {
       content: { kind: "allowedSystems", systemIds: [sysSchaller] },
     }),
     RuleSchema.parse({
-      id: ruleId("c-area-sys"),
-      scope: areaScope(surf, areaFront),
+      id: ruleId("c-zone-sys"),
+      scope: zoneScope(surf, zoneFront),
       strength: "hard",
       content: { kind: "allowedSystems", systemIds: [sysAkro] },
     }),
@@ -186,7 +185,7 @@ describe("Rules resolution", () => {
     }),
   ];
 
-  test("hard allowedSystems resolves by nearest scope: area > space > group > project", () => {
+  test("hard allowedSystems resolves by nearest scope: zone > space > group > project", () => {
     expect(resolveAllowedSystems(rules, fullContext)).toEqual([sysAkro]);
     expect(
       resolveAllowedSystems(rules, {
@@ -245,8 +244,8 @@ describe("Project scope context lookup", () => {
       outline: createRect(mmToUm(0), mmToUm(0), mmToUm(600), mmToUm(400)),
       usableHeight: mmToUm(150),
     });
-    const area: Area = AreaSchema.parse({
-      id: areaFront,
+    const zone: Zone = ZoneSchema.parse({
+      id: zoneFront,
       name: "Front",
       outline: createRect(mmToUm(0), mmToUm(0), mmToUm(600), mmToUm(200)),
     });
@@ -257,8 +256,7 @@ describe("Project scope context lookup", () => {
       name: "Drawer 1",
       kind,
       spaceTypeId: spaceType.id,
-      areas: [area],
-      obstructions: [],
+      zones: [zone],
       layout: LayoutSchema.parse(createEmptyLayout()),
     });
     const project = ProjectSchema.parse({
@@ -272,7 +270,7 @@ describe("Project scope context lookup", () => {
       groupId: grp,
       spaceId: surf,
     });
-    expect(findSpaceScopeContext(project, surf, areaFront)).toEqual(
+    expect(findSpaceScopeContext(project, surf, [zoneFront])).toEqual(
       fullContext,
     );
     expect(findSpaceScopeContext(project, otherSurf)).toBeNull();
