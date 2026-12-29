@@ -51,7 +51,9 @@ A type describes something once. An instance is one use of it.
 | Part: Gridfinity baseplate    | The baseplate in a drawer | Grid, thickness, how it mounts     | Position, size in cells, largest tile      |
 
 The other objects support these four. A project and a group contain spaces. A system and a pack contain parts.
-The inventory limits how many instances of a part the user can place.
+The inventory connects a type to a number. An import gives the project several types at one time, and how many instances of each type it can use.
+For example, one pack of 25 gives four types: 3 bins of 9 × 6 in, 6 of 9 × 3 in, 8 of 6 × 3 in, and 8 of 3 × 3 in.
+A bin becomes an instance with its own position and look when it is placed. Before that, it is only a part of the left-over count of its type.
 Unused area, the BOM, and left-over parts are results. The user does not make them.
 
 ### When a constraint breaks
@@ -267,12 +269,12 @@ With a blocked strip of 1 mm at the right edge, 35 fit.
 
 A setting belongs to one placed part and is not a rule. There is no single "locked" state.
 
-| Setting        | Meaning                                                      |
-| -------------- | ------------------------------------------------------------ |
-| Fixed position | The part stays at this place: "prefer" or "must"             |
-| Fixed size     | Automatic fill cannot replace the part with a different size |
-| Fixed space    | The part stays in this drawer, but can move in it            |
-| Keep together  | The selected parts stay next to each other                   |
+| Setting            | Meaning                                                      |
+| ------------------ | ------------------------------------------------------------ |
+| Fixed position     | The part stays at this place: "prefer" or "must"             |
+| Keep size          | Automatic fill cannot replace the part with a different size |
+| Keep in this space | The part stays in this drawer, but can move in it            |
+| Keep together      | The selected parts stay next to each other                   |
 
 - A move by hand sets the position to "prefer". It does not pin the part. The user pins it with a separate action, for example a double-click or a pin button, and that sets "must". The screen says "Pinned".
 - A pin holds a part on its base or its grid, in the same cell. It does not hold the part in the zone or the drawer, so a pinned part moves when the user slides its base. If the part is loose, the pin holds it on the space.
