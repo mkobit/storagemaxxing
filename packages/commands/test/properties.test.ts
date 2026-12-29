@@ -5,6 +5,7 @@ import {
   gridId,
   gridInstallationId,
   inventoryItemId,
+  keepTogetherGroupId,
   partId,
   placedPartId,
   type PlacedPartId,
@@ -15,6 +16,7 @@ import {
 import { importedPartId } from "@storagemaxxing/domain/ImportedSystem";
 import { listPartCounts } from "@storagemaxxing/domain/PartCounts";
 import {
+  DEFAULT_PLACED_PART_SETTINGS,
   isKeptOnRefill,
   type PlacedPart,
 } from "@storagemaxxing/domain/PlacedPart";
@@ -297,9 +299,14 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
             .slice(0, 2)
             .map((item) => item.id),
         },
-  stopKeepingTogether: ({ target }) => ({
+  stopKeepingTogether: ({ project, target }) => ({
     kind: "stopKeepingTogether",
-    placedPartIds: [target],
+    // Few parts are in a group, so a random part is almost never correct.
+    placedPartIds: [
+      project.spaces
+        .flatMap((space) => space.layout.placedParts)
+        .find((item) => item.settings.keepTogether !== undefined)?.id ?? target,
+    ],
   }),
   addRule: (world) => ({
     kind: "addRule",
@@ -417,7 +424,11 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     kind: "mergeZones",
     spaceId,
     keepZoneId: zoneId,
-    removeZoneId: one(29, space.zones).id,
+    removeZoneId:
+      one(
+        29,
+        space.zones.filter((zone) => zone.id !== zoneId),
+      )?.id ?? zoneId,
   })),
   renameZone: onZone(({ one }, target) => ({
     kind: "renameZone",
@@ -500,9 +511,21 @@ const moved = (result: NavigationResult): Plan => {
   return result.plan;
 };
 
+const inPair = (id: string, x: number): PlacedPart => ({
+  ...placed(id, "gridfinity-1x1x1", x, 0),
+  settings: {
+    ...DEFAULT_PLACED_PART_SETTINGS,
+    keepTogether: { groupId: keepTogetherGroupId("pair"), mode: "adjacent" },
+  },
+});
+
 const filledDrawers = filled(
   chest([
-    drawer("a", [placed("mine", "gridfinity-1x1x1", 84, 42)]),
+    drawer("a", [
+      placed("mine", "gridfinity-1x1x1", 84, 42),
+      inPair("left", 0),
+      inPair("right", 42),
+    ]),
     drawer("b", [], {
       zones: [
         { id: zoneId("l"), name: "Left", outline: rectMm(0, 0, 42, 84) },
@@ -565,14 +588,26 @@ type Trace = {
 
 const STEPS = 30;
 
+/**
+ * All sequences together take the commands in rounds. Each round has each
+ * command one time, in a different order, for any number of commands.
+ */
+const kindAt = (seed: number, step: number): PlanCommand["kind"] => {
+  const turn = (seed - 1) * STEPS + step;
+  const round = Math.floor(turn / KINDS.length);
+  const order = KINDS.map((kind, index) => ({
+    kind,
+    rank: random(round, index),
+  })).toSorted((a, b) => a.rank - b.rank);
+  return order[turn % KINDS.length].kind;
+};
+
 const traceOf = (seed: number): Trace =>
   Array.from({ length: STEPS }).reduce<Trace>(
     (trace, _, step) => {
       const pick = pickFor(seed * 1000 + step);
       const before = trace.plans[trace.plans.length - 1];
-      const command = GENERATORS[KINDS[(seed * 5 + step * 19) % KINDS.length]](
-        worldOf(before, pick),
-      );
+      const command = GENERATORS[kindAt(seed, step)](worldOf(before, pick));
       if (command === null) return trace;
       const result = applyCommand(before, command, context(step));
       return {
