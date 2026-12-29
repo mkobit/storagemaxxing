@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { areaId, ruleId, partId, spaceId } from "@storagemaxxing/domain/Ids";
-import { areaScope, spaceScope } from "@storagemaxxing/domain/Scope";
+import { ruleId, partId, spaceId, zoneId } from "@storagemaxxing/domain/Ids";
+import { spaceScope, zoneScope } from "@storagemaxxing/domain/Scope";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { applyCommand } from "../src/applyCommand";
 import type { PlanCommand } from "../src/PlanCommand";
@@ -179,7 +179,7 @@ describe("rules", () => {
       strength: "hard",
       content: systems("schaller"),
     } as const;
-    const scope = areaScope(A, areaId("gone"));
+    const scope = zoneScope(A, zoneId("gone"));
     expect(refusal({ ...base, scope })).toEqual({
       ok: false,
       reason: "unknown-scope",

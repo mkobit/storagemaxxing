@@ -1,3 +1,5 @@
+import { findGridById } from "@storagemaxxing/catalog/catalogLookup";
+import type { Grid } from "@storagemaxxing/catalog/Grid";
 import {
   gridInstallationId,
   keepTogetherGroupId,
@@ -6,6 +8,8 @@ import {
 import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import type { Layout, Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
+import { newGridExtents } from "@storagemaxxing/fill/Lattice";
+import { modelSpace } from "@storagemaxxing/fill/SpaceModel";
 import { draftOf, type CommandHandlers } from "./CommandHandler";
 import { dissolveSmallGroups, findSpace, updateSpace } from "./editProject";
 import { failure, unknownTarget } from "./PlanFailure";
@@ -17,18 +21,29 @@ const groupIdsOf = ({ placedParts }: Layout): readonly string[] => [
 ];
 
 /**
- * A refill builds automatic grids again, each at the corner of an area. If the
- * areas of the target are different, a grid could move away from its parts.
+ * A refill builds automatic grids again, each at a corner that the zones of the
+ * space give. If the target gives other corners, a grid could move away from
+ * its parts.
  */
 const hasGridCorners = (
-  { areas }: Space,
+  project: Project,
+  target: Space,
   { gridInstallations }: Layout,
-): boolean =>
-  gridInstallations.every(({ extent }) =>
-    areas.some(
-      ({ outline }) => outline.x === extent.x && outline.y === extent.y,
-    ),
-  );
+  grids: readonly Grid[],
+): boolean => {
+  const regions = modelSpace(project, target.id)?.regions ?? [];
+  return gridInstallations.every(({ gridId, extent }) => {
+    const pitch = findGridById(grids, gridId)?.pitch;
+    return (
+      pitch !== undefined &&
+      regions.some((region) =>
+        newGridExtents(region, pitch).some(
+          ({ x0, y0 }) => x0 === extent.x && y0 === extent.y,
+        ),
+      )
+    );
+  });
+};
 
 const copyPart = (
   part: PlacedPart,
@@ -66,6 +81,7 @@ const copyTo = (
   target: Space,
   layout: Layout,
   ids: readonly string[],
+  keepsGridOrigin: boolean,
 ): Space => {
   const { gridInstallations, placedParts } = layout;
   const partIds = ids.slice(gridInstallations.length);
@@ -79,7 +95,7 @@ const copyTo = (
       gridInstallations: gridInstallations.map((grid, index) => ({
         ...grid,
         id: gridInstallationId(ids[index]),
-        origin: hasGridCorners(target, layout) ? grid.origin : "user",
+        origin: keepsGridOrigin ? grid.origin : "user",
       })),
       placedParts: placedParts.map((item, index) =>
         copyPart(item, partIds[index], groupIds),
@@ -92,7 +108,7 @@ const copyTo = (
 };
 
 export const copyLayoutHandler: Pick<CommandHandlers, "copyLayout"> = {
-  copyLayout: (project, { fromSpaceId, toSpaceIds }, { newIds }) => {
+  copyLayout: (project, { fromSpaceId, toSpaceIds }, { catalog, newIds }) => {
     const source = findSpace(project, fromSpaceId);
     if (source === undefined) return unknownTarget("space", fromSpaceId);
     const targets = [...new Set(toSpaceIds)];
@@ -110,6 +126,7 @@ export const copyLayoutHandler: Pick<CommandHandlers, "copyLayout"> = {
             target,
             source.layout,
             ids.slice(index * count, (index + 1) * count),
+            hasGridCorners(project, target, source.layout, catalog.grids),
           ),
         ),
       project,

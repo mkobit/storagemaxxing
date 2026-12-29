@@ -2,9 +2,9 @@ import { z } from "zod";
 import { RuleSchema } from "./Rules";
 import {
   ProjectIdSchema,
-  type AreaId,
   type ProjectId,
   type SpaceId,
+  type ZoneId,
 } from "./Ids";
 import {
   DisplayUnitSchema,
@@ -70,30 +70,26 @@ export const listScopeSpaces = (
       projectId: project.id,
       groupId: space.groupId,
       spaceId: space.id,
-      areaId: space.areas.find(
-        (area) => scope.kind === "area" && area.id === scope.areaId,
-      )?.id,
+      zoneIds: space.zones.map((zone) => zone.id),
     }),
   );
 
-/** Build the {@link ScopeContext} for a space (and optional area) within `project`. */
+/**
+ * Build the {@link ScopeContext} for a space within `project`, and optionally
+ * for the zones around a location in it, with the inner zone first.
+ */
 export const findSpaceScopeContext = (
   project: Project,
   spaceId: SpaceId,
-  areaId?: AreaId,
+  zoneIds?: readonly ZoneId[],
 ): ScopeContext | null => {
   const space = project.spaces.find((s) => s.id === spaceId);
-  if (space === undefined) return null;
-  return areaId === undefined
-    ? {
-        projectId: project.id,
-        groupId: space.groupId,
-        spaceId: space.id,
-      }
+  return space === undefined
+    ? null
     : {
         projectId: project.id,
         groupId: space.groupId,
         spaceId: space.id,
-        areaId,
+        ...(zoneIds === undefined ? {} : { zoneIds }),
       };
 };

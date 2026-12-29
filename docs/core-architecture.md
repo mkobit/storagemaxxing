@@ -74,9 +74,9 @@ flowchart TD
 
 - **Purpose:** Immutable data model, invariants, and pure scope/rule resolution for the terms in [domain-model.md](./domain-model.md).
 - **Key types and rules:**
-  - Planning hierarchy: `Project`, `Group`, `Space`, `SpaceType`, `Area`, `Obstruction`.
-  - `Scope` discriminated union (`project` | `group` | `space` | `area`) with nearest-scope resolution: `area > space > group > project`.
-  - `Rule`: hard or soft rule bound to a `Scope`. Covers allowed systems and keep-at-least counts. Its `content` says what must be true. A setting of a placed part is not a rule.
+  - Planning hierarchy: `Project`, `Group`, `Space`, `SpaceType`, `Zone`.
+  - `Scope` discriminated union (`project` | `group` | `space` | `zone`) with nearest-scope resolution: `inner zone > zone > space > group > project`.
+  - `Rule`: hard or soft rule bound to a `Scope`. Covers allowed systems, "leave open", maximum heights, and keep-at-least counts. Its `content` says what must be true. A setting of a placed part is not a rule.
   - Layout entities: `Layout`, `GridInstallation`, `PlacedPart`, `Connection`, `CableRoute`.
   - `GridInstallation`: stores `gridId`, position, and extent on the space (required by [domain-model.md](./domain-model.md)), plus an optional tile `partId` and a typed print-bed split strategy (`none` | `uniformGrid` with max tile cells | `custom`).
   - `PlacedPart`: discriminated union to make invalid states unrepresentable:
@@ -85,8 +85,8 @@ flowchart TD
     - Shared fields: position relative to the space, rotation, optional user label, and optional `partColor`.
   - Two independent colors: `sizeColor` (derived for drawing only) and `partColor` (set by the user, included in the BOM).
   - Four independent settings of a placed part: `fixedPosition` (`none`, `prefer`, or `must`), `fixedSize`, `fixedSpace`, and `keepTogether`.
-  - `keepTogether` MVP semantics: `mode: "adjacent"` for a group of two or more placed parts in the same area/space (must share an edge). If satisfying adjacency conflicts with a `fixedPosition` placed part or an `Obstruction`, `fill` keeps the fixed part and the obstruction intact and reports a constraint conflict effect.
-  - `Divider`: linear wall segment geometry (`start`, `end`, `thickness`, `height`) for partitioning areas.
+  - `keepTogether` MVP semantics: `mode: "adjacent"` for a group of two or more placed parts in the same zone/space (must share an edge). If satisfying adjacency conflicts with a `fixedPosition` placed part or a blocked zone, `fill` keeps the fixed part and the zone intact and reports a constraint conflict effect.
+  - `Divider`: linear wall segment geometry (`start`, `end`, `thickness`, `height`) for dividing a space.
   - `Holder`: plug clearance zone stored separately from the physical body rectangle.
   - `Connection` (two-port edge) and `CableRoute` (multi-hop path with bend radius, cable bundle diameter capacity, and typed hops: `device` | `channel` | `openSpan`).
   - `Gap`: reasons (`reserved`, `clearance`, `off-grid`, `too-small`, `free`) with strict precedence order:
@@ -138,7 +138,7 @@ flowchart TD
   - Partitions every space into parts and gaps with `0 µm²` unexplained area using the explicit precedence order (`reserved > clearance > free > off-grid > too-small`) and horizontal-owns-corner strip partitioning.
   - Recomputes `too-small` vs `free` from the active allowed-system rules whenever rules or parts change.
   - Provides pure system-comparison helper returning per-system metrics at `space`, `group`, or `project` scope: `{ systemId, usedArea, clearanceArea, reservedArea, offGridArea, tooSmallArea, freeArea, partCount, capabilities, conflicts }`.
-- **Limits:** Container fill only. Dividing (`Divider` planners) and cable routing (`Channel` / `CableRoute` planners) will live in separate planner packages later. They will share spaces, obstructions, grids, placed parts, and the BOM. No React, no browser APIs, no solver (`theme:solver`).
+- **Limits:** Container fill only. Dividing (`Divider` planners) and cable routing (`Channel` / `CableRoute` planners) will live in separate planner packages later. They will share spaces, zones, grids, placed parts, and the BOM. No React, no browser APIs, no solver (`theme:solver`).
 
 #### `packages/bom`
 
@@ -195,7 +195,7 @@ flowchart TD
 
 The owner reviewed the terms on 2026-12-28 (sm-nagj.7, sm-nagj.8).
 The [domain model](domain-model.md) has the result, and it is correct if another section of this document does not agree.
-The code and the other sections use the new names, except `Area`, `Obstruction`, and `GridInstallation`. The follow-up beads replace these three, because their meaning also changes.
+The code and the other sections use the new names, except `GridInstallation`. A follow-up bead replaces it, because its meaning also changes.
 The implementation plan and the audit at the end of this document are records, and they keep the old names.
 **Provisional:** a `Rule` has a `content`, not a second `rule`. `ConstraintEffect` and `ConstraintTarget` keep their names, because an effect can be about a rule, a setting, or a placed part, and "constraint" is the name of that family.
 A `Base` is a placed part that other parts sit on.
@@ -258,7 +258,7 @@ The items marked **provisional** are choices of the agent that the owner has not
 - **Provisional:** only a move sets `prefer`. An added, rotated, or swapped part keeps its strength, and a new part has `none`. A refill keeps it because its origin is `user`.
 - **Provisional:** a release gives `prefer` to a part with the origin `user`, and `none` to a part from fill, so the next refill can replace that part.
 - **Provisional:** if two parts overlap, the conflict names the part with the stronger position. A conflict of a part with `prefer` or `must` is about its setting `fixedPosition`.
-- Parts that the refill keeps can overlap each other, cover an obstruction, or go past the space. They stay, and the result reports a conflict.
+- Parts that the refill keeps can overlap each other, cover a blocked zone, or go past the space. They stay, and the result reports a conflict.
 - Each command that changes a space, a rule, or a part refills the affected spaces.
 
 ### IDs and time
@@ -271,7 +271,8 @@ The items marked **provisional** are choices of the agent that the owner has not
 - `PlacedPart.position` is the minimum corner of the rotated nominal footprint, which is the body plus its clearance.
 - Collision and "keep together" use the nominal footprint. Used area is the body. The difference is a clearance gap.
 - `GridInstallation` has only an `extent`, relative to the space. It has no second position.
-- **Provisional:** fill puts a new grid at the corner of the area, so an off-grid strip is at the right side and the back.
+- **Provisional:** fill puts a new grid at the corner of the bounds of the region, so an off-grid strip is at the right side and the back. A narrow arm of an L can thus be off grid.
+- **Provisional:** a region that is not a rectangle gets several `GridInstallation` items with extents that do not overlap and cells that align. Fill reads them as one grid. Pieces of a space that do not touch have their own corners.
 - **Provisional:** each `GridInstallation` has an `origin`, as a `PlacedPart` has. A refill keeps a grid of the user and a grid with a custom split. It builds the other grids again, so a change of system or drawer size also changes the grid. A grid that stays at the same corner keeps its ID, tile, and split. A kept part that needs a grid always gets one, if no other grid is in its way.
 - **Provisional:** a new grid gets the tile of the catalog if there is only one for that grid, for example the thin Gridfinity baseplate. For openGrid the user selects a board. Without a split, the BOM shows one tile for the complete grid.
 
@@ -285,23 +286,31 @@ The items marked **provisional** are choices of the agent that the owner has not
 
 Find these regions on the complete empty region, before you divide it into rectangles. A division into strips can hide a region that fits a part.
 
-1. **Reserved:** an obstruction blocks all allowed parts. Where height limits overlap, the lowest limit applies. If a low part can go there, the region is not reserved.
+1. **Reserved:** a height limit blocks all allowed parts. Where height limits overlap, the lowest limit applies. If a low part can go there, the region is not reserved. In a "leave open" region, only a limit of 0 is reserved.
 2. **Clearance:** the clearance of a part or a holder.
 3. **Free:** an allowed part can go there, on its grid if it needs one.
 4. **Off grid:** no allowed part can go there, and the region is outside the full cells of the grid.
 5. **Too small:** all other space.
 
-### Areas and spaces
+### Zones and spaces
 
-- The areas of a space do not overlap, and together they cover the space. **Provisional:** a part is in one area and cannot cross its edge.
-- A single area always has the outline of the space type. After a resize, areas and grids are cut or extended. A kept part that is outside the space stays and is reported.
-- **Provisional:** when the user divides an area, the first part keeps the ID and the rules, and the new part has no rules of its own. An edge moves for each area that has it, so the areas always cover the space.
+- A zone has an ID, a name, and an outline. Zones can be inside zones, and do not need to cover the space. A new space has no zone, and `splitSpace` makes two.
+- All maximum heights apply together. For a choice ("systems" or "leave open"), the nearest scope wins. **Provisional:** a soft systems rule of an inner zone does not cancel an outer "leave open".
+- **Provisional:** a maximum height and "leave open" are always hard rules.
+- **Provisional:** each zone is an edge for fill, also a zone with no rules, and a part does not cross it. Only a zone that has a height limit and no other rule is not an edge.
+- **Provisional:** all space in a "leave open" region is free, except the blocked and clearance regions. A part of the user there stays and is reported.
+- Two zones with a choice rule must be apart, or one must be inside the other. A command that breaks this is refused. **Provisional:** of two zones with the same outline, the later one is the inner zone.
+- After a resize of the space, a zone edge that touches the edge of the space stays on it. A zone with only a height limit keeps its size and position. **Provisional:** a zone that goes outside the space stays and is reported, and a resize that leaves nothing of another zone is refused.
+- **Provisional:** when the user splits a zone, the first part keeps the ID and the rules, and the new part has no rules of its own. An edge moves for each zone that has it, but the edge of a zone with only a height limit moves by itself.
+- **Provisional:** to move or remove a zone does not change the zones inside it.
+- **Provisional:** a part counts for each zone that contains its corner, so "keep at least" does not yet use the full footprint.
+- A kept part that is outside the space stays and is reported. After a resize, grids are cut or extended.
 - `Space.groupId` is the only record of membership. A group does not have a list of spaces. **Provisional:** a space has zero or one group. When the user removes a group, its spaces stay and have no group. The order in the project is the order of the drawers.
-- `validateProject` reports duplicate IDs, missing references, and incorrect areas. It is pure and does not repair data.
+- `validateProject` reports duplicate IDs, missing references, and zones that conflict. It is pure and does not repair data.
 
 ### Effects and events
 
-- The target of a constraint effect is a scoped rule, a placed part with one setting, or a keep-together group. The effect has a reason code, the space, the placed parts, and, if it is known, the region.
+- The target of a constraint effect is a scoped rule, a placed part with one setting, a zone, or a keep-together group. The effect has a reason code, the space, the placed parts, and, if it is known, the region.
 - A space effect also says if the space was added, removed, or resized.
 - An event slice contains only the entities that changed, by ID, and the order if the order changed. A value of `null` means that the entity did not exist.
 - With one changed drawer of 28 parts in each event, 200 events use about 2.6 MB. Save to IndexedDB only. Local storage is too small.

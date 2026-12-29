@@ -4,14 +4,16 @@
 
 This package fills spaces with containers, gives one reason for each empty region, and compares storage systems. It contains pure functions only. The caller supplies the catalog data and the ID seed.
 
-It does not divide areas, route channels, apply holder plug clearance, optimize, or calculate a BOM.
+It does not make zones, route channels, apply holder plug clearance, optimize, or calculate a BOM.
 
 ## Rules
 
 - The entry points are `fillSpace`, `fillScope`, `fillSpaceList`, `spaceGaps`, `layoutEffects` (in `Fill.ts`), and `compareSystems` (in `Compare.ts`).
 - A refill keeps each part for which `isKeptOnRefill` is true, unchanged. Problems of kept parts are effects, not repairs.
 - The mix rule: for each system in the order of preference, put one part of each size from the largest to the smallest, and repeat until no part fits. For one size, the tallest part goes first.
-- An area gets a new grid only when a part uses it, also when that part is a kept part. The grid starts at the corner of the area. One area does not get two overlapping grids.
+- `fillRegions` divides a space at the edge of each zone that has not only a height limit. A region can be an L or a ring. Fill treats it as one region, so do not divide it into rectangles before a search for a position.
+- `fillRegions` finds the rules of a region from all zones that contain it, with the inner zone first. All height limits apply together.
+- A region gets a new grid only when a part uses it, also when that part is a kept part. The grid starts at the corner of the bounds of the region. Use `newGridExtents`: a region that is not a rectangle gets several extents that do not overlap and have the same cells.
 - Fill keeps each grid for which `isGridKeptOnRefill` is true, and builds the other grids again. Comparison also removes the grids of other systems that no kept part uses.
 - Gap reasons come from maximal empty rectangles (`splitFree`), not from a division into strips.
 - `FillBox` is the internal rectangle. It avoids schema validation in the inner loops.
@@ -20,9 +22,9 @@ It does not divide areas, route channels, apply holder plug clearance, optimize,
 
 ```ts-exports
 Barrier
-FillArea
 FillBox
 FillCatalog
+FillRegion
 FillRequest
 FillScope
 FillSettings
@@ -42,12 +44,16 @@ SystemComparison
 UnresolvedPlacedPart
 VariantCells
 allowedContainers
-areaContext
-areaDemands
 blockingCount
+boundsOf
 boxArea
+coverBox
+fillRegions
+maximalBoxesIn
+newGridExtents
+overlapsRegion
+packRegion
 partConflicts
-boxContains
 boxesOverlap
 clipBox
 compareSystems
@@ -68,8 +74,8 @@ layoutGaps
 maximalEmptyBoxes
 modelSpace
 newIds
-packArea
 reachableBoxes
+regionDemands
 resolveParts
 sharesEdge
 splitFree
@@ -81,6 +87,8 @@ toFillRect
 totalBoxArea
 variantsOf
 withoutReplaced
+zoneConflicts
+zoneContext
 ```
 
 ## Import Rules

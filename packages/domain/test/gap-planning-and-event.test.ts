@@ -24,24 +24,21 @@ import {
   type Gap,
 } from "../src/Gap";
 import {
-  areaId,
   ruleId,
   eventId,
   groupId,
-  obstructionId,
   projectId,
   spaceId,
   spaceTypeId,
+  zoneId,
 } from "../src/Ids";
 import {
   createEmptyLayout,
   GroupSchema,
-  ObstructionSchema,
   SpaceKindSchema,
   SpaceSchema,
   SpaceTypeSchema,
   type Group,
-  type Obstruction,
 } from "../src/Planning";
 import { createEmptyProject } from "../src/Project";
 
@@ -87,7 +84,7 @@ describe("Gap precedence", () => {
 });
 
 describe("Planning hierarchy", () => {
-  test("Space requires at least one area and omits system property", () => {
+  test("Space can have no zone and omits system property", () => {
     const spaceType = SpaceTypeSchema.parse({
       id: spaceTypeId("spaceType-1"),
       name: "STORKLINTA",
@@ -98,35 +95,23 @@ describe("Planning hierarchy", () => {
       id: groupId("grp-1"),
       name: "Chest",
     });
-    const obstruction: Obstruction = ObstructionSchema.parse({
-      id: obstructionId("obs-1"),
-      name: "Drawer slide",
-      outline: createRect(mmToUm(0), mmToUm(0), mmToUm(15), mmToUm(400)),
-      maxAllowedHeight: mmToUm(30),
-    });
     const space = SpaceSchema.parse({
       id: spaceId("s-1"),
       groupId: group.id,
       name: "Top drawer",
       kind: SpaceKindSchema.parse("drawer"),
       spaceTypeId: spaceType.id,
-      areas: [
+      zones: [
         {
-          id: areaId("a-1"),
-          name: "Main",
-          outline: spaceType.outline,
+          id: zoneId("z-1"),
+          name: "Drawer slide",
+          outline: createRect(mmToUm(0), mmToUm(0), mmToUm(15), mmToUm(400)),
         },
       ],
-      obstructions: [obstruction],
       layout: createEmptyLayout(),
     });
     expect("system" in space).toBe(false);
-    expect(() =>
-      SpaceSchema.parse({
-        ...space,
-        areas: [],
-      }),
-    ).toThrow();
+    expect(SpaceSchema.parse({ ...space, zones: [] }).zones).toEqual([]);
   });
 });
 

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MicrometresSchema } from "@storagemaxxing/geometry/Micrometres";
 import {
   RuleIdSchema,
   PartIdSchema,
@@ -31,13 +32,38 @@ export const KeepAtLeastContentSchema = z
   })
   .readonly();
 
-/** Discriminated union of what a scoped rule says. */
+const MaxHeightContentSchema = z
+  .object({
+    kind: z.literal("maxHeight"),
+    /** From the space. A part that touches the scope cannot be higher. */
+    maxHeight: MicrometresSchema.refine((v) => v >= 0, {
+      message: "Maximum height must be 0 or more",
+    }),
+  })
+  .readonly();
+
+/** Fill puts no part here. It is a choice, as the allowed systems are. */
+const LeaveOpenContentSchema = z
+  .object({ kind: z.literal("leaveOpen") })
+  .readonly();
+
+/**
+ * Discriminated union of what a scoped rule says. All limits (`maxHeight`)
+ * apply together. For a choice (`allowedSystems`, `leaveOpen`), the nearest
+ * scope wins. All quantities (`keepAtLeast`) apply.
+ */
 export const RuleContentSchema = z.discriminatedUnion("kind", [
   AllowedSystemsContentSchema,
   KeepAtLeastContentSchema,
+  MaxHeightContentSchema,
+  LeaveOpenContentSchema,
 ]);
 
 export type RuleContent = z.infer<typeof RuleContentSchema>;
+
+/** Only a systems rule or a quantity rule can be a preference. */
+export const canBeSoft = ({ kind }: RuleContent): boolean =>
+  kind === "allowedSystems" || kind === "keepAtLeast";
 
 /** Hard or soft rule bound to a {@link Scope}. */
 export const RuleSchema = z
@@ -48,6 +74,12 @@ export const RuleSchema = z
     content: RuleContentSchema,
     label: z.string().min(1).optional(),
   })
+  .refine(
+    ({ strength, content }) => strength === "hard" || canBeSoft(content),
+    {
+      message: "This kind of rule is always hard",
+    },
+  )
   .readonly();
 
 export type Rule = z.infer<typeof RuleSchema>;
@@ -71,24 +103,43 @@ const isAllowedSystems = (c: Rule): c is RuleOf<"allowedSystems"> =>
 const isKeepAtLeast = (c: Rule): c is KeepAtLeastRule =>
   c.content.kind === "keepAtLeast";
 
-const nearestSystems = (
+export type MaxHeightRule = RuleOf<"maxHeight">;
+
+const isMaxHeight = (c: Rule): c is MaxHeightRule =>
+  c.content.kind === "maxHeight";
+
+export const listMaxHeights = (
   rules: readonly Rule[],
-  context: ScopeContext,
-  strength: RuleStrength,
-): readonly SystemId[] | null =>
-  resolveNearestScoped(
-    rules.filter(isAllowedSystems).filter((c) => c.strength === strength),
-    context,
-  )?.content.systemIds ?? null;
+): readonly MaxHeightRule[] => rules.filter(isMaxHeight);
+
+type HardChoice = RuleOf<"allowedSystems"> | RuleOf<"leaveOpen">;
+
+const isHardChoice = (c: Rule): c is HardChoice =>
+  c.strength === "hard" &&
+  (c.content.kind === "allowedSystems" || c.content.kind === "leaveOpen");
 
 /**
- * The systems that the nearest hard `allowedSystems` rule permits, or `null`
- * when no hard rule applies. Soft rules have no effect here.
+ * The hard choice in force: the nearest rule that permits systems or that
+ * leaves the place open. A soft rule does not change it.
+ */
+export const resolveHardChoice = (
+  rules: readonly Rule[],
+  context: ScopeContext,
+): HardChoice | null =>
+  resolveNearestScoped(rules.filter(isHardChoice), context);
+
+/**
+ * The systems that the hard choice in force permits, or `null` when there is
+ * none. A place to leave open permits no system.
  */
 export const resolveAllowedSystems = (
   rules: readonly Rule[],
   context: ScopeContext,
-): readonly SystemId[] | null => nearestSystems(rules, context, "hard");
+): readonly SystemId[] | null => {
+  const content = resolveHardChoice(rules, context)?.content;
+  if (content === undefined) return null;
+  return content.kind === "leaveOpen" ? [] : content.systemIds;
+};
 
 /** True when no hard rule excludes `systemId`. */
 export const isSystemAllowed = (
@@ -105,9 +156,12 @@ export const resolvePreferredSystems = (
   rules: readonly Rule[],
   context: ScopeContext,
 ): readonly SystemId[] =>
-  (nearestSystems(rules, context, "soft") ?? []).filter((id) =>
-    isSystemAllowed(rules, context, id),
-  );
+  (
+    resolveNearestScoped(
+      rules.filter(isAllowedSystems).filter((c) => c.strength === "soft"),
+      context,
+    )?.content.systemIds ?? []
+  ).filter((id) => isSystemAllowed(rules, context, id));
 
 /**
  * The permitted members of `systemIds` in the order to try them: preferred

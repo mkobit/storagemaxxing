@@ -1,36 +1,8 @@
-import {
-  findPartById,
-  findSystemById,
-} from "@storagemaxxing/catalog/catalogLookup";
 import type { Rule } from "@storagemaxxing/domain/Rules";
 import { ruleId as toRuleId } from "@storagemaxxing/domain/Ids";
-import type { Project } from "@storagemaxxing/domain/Project";
-import { hasScopeTarget } from "@storagemaxxing/domain/ProjectValidation";
-import type { FillCatalog } from "@storagemaxxing/fill/FillInput";
 import { draftOf, type CommandHandlers } from "./CommandHandler";
-import { failure, unknownTarget, type PlanFailure } from "./PlanFailure";
-
-const refuseRule = (
-  project: Project,
-  { scope, content }: Rule,
-  { parts, systems }: FillCatalog,
-): PlanFailure | null => {
-  if (!hasScopeTarget(project, scope)) {
-    return failure({ reason: "unknown-scope", scope });
-  }
-  if (content.kind === "keepAtLeast") {
-    const { partId } = content;
-    return findPartById(parts, partId) === undefined
-      ? failure({ reason: "unknown-part", partId })
-      : null;
-  }
-  const systemId = content.systemIds.find(
-    (id) => findSystemById(systems, id) === undefined,
-  );
-  return systemId === undefined
-    ? null
-    : failure({ reason: "unknown-system", systemId });
-};
+import { unknownTarget } from "./PlanFailure";
+import { refuseRule } from "./refuseRule";
 
 /** `undefined` keeps the label, and `null` removes it. */
 const withLabel = (

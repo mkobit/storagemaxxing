@@ -184,13 +184,13 @@ describe("kept parts", () => {
   });
 
   test.each<readonly [ConflictReason, Partial<DrawerOptions>]>([
-    ["obstructed", { obstructions: [[rectMm(0, 0, 10, 10)] as const] }],
-    ["too-high", { obstructions: [[rectMm(0, 0, 10, 10), 5] as const] }],
+    ["obstructed", { limits: [[rectMm(0, 0, 10, 10)] as const] }],
+    ["too-high", { limits: [[rectMm(0, 0, 10, 10), 5] as const] }],
     ["too-high", { height: 6 }],
     ["outside-space", { width: 40 }],
     [
-      "crosses-area-edge",
-      { areas: [rectMm(0, 0, 20, 126), rectMm(20, 0, 190, 126)] },
+      "crosses-zone-edge",
+      { zones: [rectMm(0, 0, 20, 126), rectMm(20, 0, 190, 126)] },
     ],
     ["system-not-allowed", { rules: [only("schaller")] }],
   ])("reports %s", (reason, options) => {
@@ -365,7 +365,7 @@ describe("gap reasons", () => {
     const project = chest({
       width: 126,
       depth: 84,
-      obstructions: [
+      limits: [
         [rectMm(0, 0, 42, 42)],
         [rectMm(42, 0, 42, 42), 10],
         [rectMm(84, 0, 42, 42), 3],
@@ -474,10 +474,7 @@ describe("grids on a refill", () => {
     const first = fill(small);
     const large = chest({ ...drawer, width: 630, placedParts, rules });
     const saved = apply(small, first).spaces[0];
-    const result = fill({
-      ...large,
-      spaces: [{ ...saved, areas: large.spaces[0].areas }],
-    });
+    const result = fill({ ...large, spaces: [saved] });
     expect(result.gridInstallations.map((grid) => grid.extent)).toEqual([
       rectMm(0, 0, 630, 336),
     ]);

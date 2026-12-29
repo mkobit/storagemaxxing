@@ -1,17 +1,11 @@
-import { rectArea, type Rect } from "@storagemaxxing/geometry/Outline";
-import {
-  rectContains,
-  rectsOverlap,
-  subtractRects,
-} from "@storagemaxxing/geometry/Partition";
 import type {
-  AreaId,
   RuleId,
   GroupId,
   KeepTogetherGroupId,
   PlacedPartId,
   SpaceId,
   SpaceTypeId,
+  ZoneId,
 } from "./Ids";
 import {
   missingImportIssues,
@@ -20,6 +14,7 @@ import {
 import type { Space } from "./Planning";
 import { listScopeSpaces, type Project } from "./Project";
 import type { Scope } from "./Scope";
+import { listZoneConflicts } from "./ZoneRules";
 
 type IdentifiedEntity =
   | "group"
@@ -27,8 +22,7 @@ type IdentifiedEntity =
   | "space"
   | "rule"
   | "placedPart"
-  | "area"
-  | "obstruction"
+  | "zone"
   | "gridInstallation"
   | "divider"
   | "connection"
@@ -67,20 +61,10 @@ export type ProjectIssue =
       readonly placedPartIds: readonly PlacedPartId[];
     }
   | {
-      readonly kind: "areas-overlap";
+      /** Two zones with a choice rule partly overlap. */
+      readonly kind: "zones-conflict";
       readonly spaceId: SpaceId;
-      readonly areaIds: readonly [AreaId, AreaId];
-    }
-  | {
-      readonly kind: "area-outside-space";
-      readonly spaceId: SpaceId;
-      readonly areaId: AreaId;
-    }
-  | {
-      readonly kind: "space-not-covered";
-      readonly spaceId: SpaceId;
-      /** In square micrometres. */
-      readonly uncoveredArea: number;
+      readonly zoneIds: readonly [ZoneId, ZoneId];
     };
 
 const duplicates = (
@@ -100,12 +84,10 @@ const duplicates = (
 
 const spaceDuplicates = ({
   id,
-  areas,
-  obstructions,
+  zones,
   layout,
 }: Space): readonly ProjectIssue[] => [
-  ...duplicates("area", areas, id),
-  ...duplicates("obstruction", obstructions, id),
+  ...duplicates("zone", zones, id),
   ...duplicates("gridInstallation", layout.gridInstallations, id),
   ...duplicates("divider", layout.dividers, id),
   ...duplicates("connection", layout.connections, id),
@@ -126,61 +108,28 @@ const duplicateIssues = (project: Project): readonly ProjectIssue[] => [
   ...project.spaces.flatMap(spaceDuplicates),
 ];
 
-const overlapIssues = ({ id, areas }: Space): readonly ProjectIssue[] =>
-  areas.flatMap((area, index) =>
-    areas
-      .slice(index + 1)
-      .filter((other) => rectsOverlap(area.outline, other.outline))
-      .map((other): ProjectIssue => ({
-        kind: "areas-overlap",
-        spaceId: id,
-        areaIds: [area.id, other.id],
-      })),
-  );
-
-const coverageIssues = (
-  { id, areas }: Space,
-  outline: Rect,
-): readonly ProjectIssue[] => {
-  const uncoveredArea = subtractRects(
-    outline,
-    areas.map((area) => area.outline),
-  ).reduce((total, rect) => total + rectArea(rect), 0);
-  return uncoveredArea === 0
-    ? []
-    : [{ kind: "space-not-covered", spaceId: id, uncoveredArea }];
-};
-
-const areaIssues = (space: Space, outline: Rect): readonly ProjectIssue[] => [
-  ...overlapIssues(space),
-  ...space.areas
-    .filter((area) => !rectContains(outline, area.outline))
-    .map((area): ProjectIssue => ({
-      kind: "area-outside-space",
-      spaceId: space.id,
-      areaId: area.id,
-    })),
-  ...coverageIssues(space, outline),
-];
-
 const spaceIssues = (
   project: Project,
   space: Space,
 ): readonly ProjectIssue[] => {
   const { id: spaceId, groupId, spaceTypeId } = space;
-  const spaceType = project.spaceTypes.find((s) => s.id === spaceTypeId);
   return [
     ...(groupId === undefined ||
     project.groups.some((group) => group.id === groupId)
       ? []
       : [{ kind: "missing-group" as const, spaceId, groupId }]),
-    ...(spaceType === undefined
-      ? [{ kind: "missing-space-type" as const, spaceId, spaceTypeId }]
-      : areaIssues(space, spaceType.outline)),
+    ...(project.spaceTypes.some((spaceType) => spaceType.id === spaceTypeId)
+      ? []
+      : [{ kind: "missing-space-type" as const, spaceId, spaceTypeId }]),
+    ...listZoneConflicts(project.rules, space).map((zoneIds) => ({
+      kind: "zones-conflict" as const,
+      spaceId,
+      zoneIds,
+    })),
   ];
 };
 
-/** True when the project, group, space, or area of `scope` exists. */
+/** True when the project, group, space, or zone of `scope` exists. */
 export const hasScopeTarget = (project: Project, scope: Scope): boolean => {
   switch (scope.kind) {
     case "project":
@@ -188,7 +137,7 @@ export const hasScopeTarget = (project: Project, scope: Scope): boolean => {
     case "group":
       return project.groups.some((group) => group.id === scope.groupId);
     case "space":
-    case "area":
+    case "zone":
       return listScopeSpaces(project, scope).length > 0;
   }
 };

@@ -6,31 +6,31 @@ import {
 } from "@storagemaxxing/catalog/builtinCatalog";
 import type { Rule, RuleContent } from "@storagemaxxing/domain/Rules";
 import {
-  areaId,
   ruleId,
   groupId,
-  obstructionId,
   partId,
   placedPartId,
   projectId,
   spaceId,
   spaceTypeId,
   systemId,
+  zoneId,
 } from "@storagemaxxing/domain/Ids";
 import {
   DEFAULT_PLACED_PART_SETTINGS,
   type PlacedPart,
 } from "@storagemaxxing/domain/PlacedPart";
-import {
-  createEmptyLayout,
-  type Obstruction,
-  type Space,
-} from "@storagemaxxing/domain/Planning";
+import { createEmptyLayout, type Space } from "@storagemaxxing/domain/Planning";
 import {
   createEmptyProject,
   type Project,
 } from "@storagemaxxing/domain/Project";
-import { projectScope, type Scope } from "@storagemaxxing/domain/Scope";
+import {
+  projectScope,
+  zoneScope,
+  type Scope,
+} from "@storagemaxxing/domain/Scope";
+import type { Zone } from "@storagemaxxing/domain/Zone";
 import { micrometres, mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { createRect, type Rect } from "@storagemaxxing/geometry/Outline";
 import type { FillCatalog } from "../src/FillInput";
@@ -55,23 +55,29 @@ export type DrawerOptions = {
   readonly width: number;
   readonly depth: number;
   readonly height?: number;
-  readonly areas?: readonly Rect[];
-  readonly obstructions?: readonly (readonly [Rect, number?])[];
+  /** `zone-0`, `zone-1`, and so on, without a rule. */
+  readonly zones?: readonly Rect[];
+  /** Zones with only a maximum height. Without a number, it is 0. */
+  readonly limits?: readonly (readonly [Rect, number?])[];
   readonly placedParts?: readonly PlacedPart[];
   readonly rules?: readonly Rule[];
   /** Number of equal drawers in the chest. */
   readonly drawers?: number;
 };
 
-const obstruction = (
-  [outline, limit]: readonly [Rect, number?],
-  index: number,
-): Obstruction => ({
-  id: obstructionId(`obstruction-${index}`),
-  name: `Obstruction ${index}`,
-  outline,
-  maxAllowedHeight: limit === undefined ? undefined : mmToUm(limit),
-});
+const zonesOf = ({ zones = [], limits = [] }: DrawerOptions): readonly Zone[] =>
+  [
+    ...zones.map((outline, at) => [`zone-${at}`, outline] as const),
+    ...limits.map(([outline], at) => [`limit-${at}`, outline] as const),
+  ].map(([id, outline]) => ({ id: zoneId(id), name: id, outline }));
+
+const limitRules = (space: Space, { limits = [] }: DrawerOptions) =>
+  limits.map(([, limit = 0], at): Rule => ({
+    id: ruleId(`${space.id}-limit-${at}`),
+    scope: zoneScope(space.id, zoneId(`limit-${at}`)),
+    strength: "hard",
+    content: { kind: "maxHeight", maxHeight: mmToUm(limit) },
+  }));
 
 /** A chest with drawers of one size. All lengths are in millimetres. */
 export const chest = (options: DrawerOptions): Project => {
@@ -82,17 +88,15 @@ export const chest = (options: DrawerOptions): Project => {
     name: `Drawer ${index + 1}`,
     kind: "drawer",
     spaceTypeId: spaceTypeId("spaceType"),
-    areas: (options.areas ?? [outline]).map((box, at) => ({
-      id: areaId(`area-${at}`),
-      name: `Area ${at}`,
-      outline: box,
-    })),
-    obstructions: (options.obstructions ?? []).map(obstruction),
+    zones: zonesOf(options),
     layout: {
       ...createEmptyLayout(),
       placedParts: index === 0 ? (options.placedParts ?? []) : [],
     },
   });
+  const spaces = Array.from({ length: options.drawers ?? 1 }, (_, i) =>
+    space(i),
+  );
   return {
     ...createEmptyProject(projectId("home"), "Home"),
     groups: [{ id: groupId("chest"), name: "Chest" }],
@@ -104,8 +108,11 @@ export const chest = (options: DrawerOptions): Project => {
         usableHeight: mmToUm(options.height ?? 150),
       },
     ],
-    spaces: Array.from({ length: options.drawers ?? 1 }, (_, i) => space(i)),
-    rules: options.rules ?? [],
+    spaces,
+    rules: [
+      ...(options.rules ?? []),
+      ...spaces.flatMap((item) => limitRules(item, options)),
+    ],
   };
 };
 

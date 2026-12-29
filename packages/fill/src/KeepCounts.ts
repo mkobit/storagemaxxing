@@ -3,21 +3,20 @@ import {
   type KeepAtLeastRule,
 } from "@storagemaxxing/domain/Rules";
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
-import type { AreaId, SpaceId } from "@storagemaxxing/domain/Ids";
+import type { SpaceId, ZoneId } from "@storagemaxxing/domain/Ids";
 import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import type { Space } from "@storagemaxxing/domain/Planning";
 import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
 import { scopeMatchesContext, type Scope } from "@storagemaxxing/domain/Scope";
-import { boxContains, toFillBox } from "./Boxes";
+import { outlineContainsPoint } from "@storagemaxxing/geometry/Region";
 import type { PartDemand } from "./Pack";
-import { areaContext } from "./SpaceModel";
+import { zoneContext } from "./SpaceModel";
 
-const areaOf = (space: Space, placedPart: PlacedPart): AreaId | undefined => {
-  const { x, y } = placedPart.position;
-  return space.areas.find((area) =>
-    boxContains(toFillBox(area.outline), { x0: x, y0: y, x1: x, y1: y }),
-  )?.id;
-};
+/** A corner on a shared edge is in only one of the two zones. */
+const zonesAt = (space: Space, { position }: PlacedPart): readonly ZoneId[] =>
+  space.zones
+    .filter((zone) => outlineContainsPoint(zone.outline, position))
+    .map((zone) => zone.id);
 
 /** The placed parts that count for one rule. */
 const countedFor = (
@@ -31,19 +30,19 @@ const countedFor = (
         placedPart.partId === content.partId &&
         scopeMatchesContext(
           scope,
-          areaContext(project, space, areaOf(space, placedPart)),
+          zoneContext(project, space, zonesAt(space, placedPart)),
         ),
     ),
   );
 
-/** What the rules still need from one area. */
-export const areaDemands = (
+/** What the rules still need from one region. */
+export const regionDemands = (
   project: Project,
   space: Space,
-  areaId: AreaId,
+  zoneIds: readonly ZoneId[],
   placed: readonly PlacedPart[],
 ): readonly PartDemand[] => {
-  const context = areaContext(project, space, areaId);
+  const context = zoneContext(project, space, zoneIds);
   const current: Project = {
     ...project,
     spaces: project.spaces.map((item) =>
@@ -76,7 +75,7 @@ export const areaDemands = (
 };
 
 const spaceOfScope = (scope: Scope): SpaceId | undefined =>
-  scope.kind === "space" || scope.kind === "area" ? scope.spaceId : undefined;
+  scope.kind === "space" || scope.kind === "zone" ? scope.spaceId : undefined;
 
 /** The rules that cover one of these spaces and do not have their count. */
 export const countEffects = (

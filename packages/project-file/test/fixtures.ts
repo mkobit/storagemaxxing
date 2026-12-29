@@ -1,6 +1,5 @@
 import type { Event } from "@storagemaxxing/domain/Event";
 import {
-  areaId,
   ruleId,
   eventId,
   groupId,
@@ -9,6 +8,7 @@ import {
   projectId,
   spaceId,
   spaceTypeId,
+  zoneId,
 } from "@storagemaxxing/domain/Ids";
 import {
   DEFAULT_PLACED_PART_SETTINGS,
@@ -19,7 +19,7 @@ import {
   createEmptyProject,
   type Project,
 } from "@storagemaxxing/domain/Project";
-import { projectScope } from "@storagemaxxing/domain/Scope";
+import { projectScope, zoneScope } from "@storagemaxxing/domain/Scope";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { createRect } from "@storagemaxxing/geometry/Outline";
 
@@ -49,8 +49,18 @@ const drawer = (space: number, placedPartCount: number): Space => ({
   name: `Drawer ${space}`,
   kind: "drawer",
   spaceTypeId: spaceTypeId("storklinta"),
-  areas: [{ id: areaId(`area-${space}`), name: "All", outline }],
-  obstructions: [],
+  zones: [
+    {
+      id: zoneId("slide"),
+      name: "Drawer slide",
+      outline: createRect(
+        micrometres(0),
+        micrometres(0),
+        micrometres(10_000),
+        micrometres(400_050),
+      ),
+    },
+  ],
   layout: {
     ...createEmptyLayout(),
     placedParts: Array.from({ length: placedPartCount }, (_, i) =>
@@ -90,6 +100,12 @@ export const chestProject = (
         partId: partId("schaller-1x2"),
         count: 2,
       },
+    },
+    {
+      id: ruleId("slide"),
+      scope: zoneScope(spaceId("drawer-1"), zoneId("slide")),
+      strength: "hard",
+      content: { kind: "maxHeight", maxHeight: micrometres(0) },
     },
   ],
 });

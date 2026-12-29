@@ -1,17 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { createPartColor } from "@storagemaxxing/domain/Colors";
-import type { Rule } from "@storagemaxxing/domain/Rules";
+import type { Rule, RuleContent } from "@storagemaxxing/domain/Rules";
 import {
-  areaId,
   gridId,
   gridInstallationId,
   inventoryItemId,
-  obstructionId,
   partId,
   placedPartId,
-  type ObstructionId,
   type PlacedPartId,
   type SpaceId,
+  zoneId,
+  type ZoneId,
 } from "@storagemaxxing/domain/Ids";
 import { importedPartId } from "@storagemaxxing/domain/ImportedSystem";
 import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
@@ -23,9 +22,9 @@ import {
 import type { Project } from "@storagemaxxing/domain/Project";
 import { validateProject } from "@storagemaxxing/domain/ProjectValidation";
 import {
-  areaScope,
   groupScope,
   spaceScope,
+  zoneScope,
   type Scope,
 } from "@storagemaxxing/domain/Scope";
 import { drawerBins, importedSystemOf } from "@storagemaxxing/domain/testing";
@@ -46,6 +45,7 @@ import {
   HOME,
   part,
   rectMm,
+  rule,
   size,
   systems,
   VIEW,
@@ -132,8 +132,15 @@ const gridTarget = ({ space }: { readonly space: Space }) => ({
     space.layout.gridInstallations[0]?.id ?? gridInstallationId("gone"),
 });
 
+const limit = (height: number): RuleContent => ({
+  kind: "maxHeight",
+  maxHeight: mmToUm(height),
+});
+
 const ruleValue = ({ one }: World) =>
-  one(12, [
+  one<RuleContent>(12, [
+    limit(15),
+    { kind: "leaveOpen" },
     systems("gridfinity"),
     systems("schaller", "gridfinity"),
     atLeast(2, "gridfinity-1x1x1"),
@@ -143,28 +150,22 @@ const ruleScope = ({ one, space, group }: World) =>
   one<Scope>(13, [
     HOME,
     spaceScope(space.id),
-    areaScope(space.id, space.areas[0].id),
+    ...space.zones.map((zone) => zoneScope(space.id, zone.id)),
     group === undefined ? HOME : groupScope(group.id),
   ]);
 
-const onObstruction =
+const onZone =
   (
     change: (
       world: World,
-      target: {
-        readonly spaceId: SpaceId;
-        readonly obstructionId: ObstructionId;
-      },
+      target: { readonly spaceId: SpaceId; readonly zoneId: ZoneId },
     ) => PlanCommand,
   ): Generator =>
   (world) => {
-    const obstruction = world.space.obstructions[0];
-    return obstruction === undefined
+    const { id: spaceId, zones } = world.space;
+    return zones.length === 0
       ? null
-      : change(world, {
-          spaceId: world.space.id,
-          obstructionId: obstruction.id,
-        });
+      : change(world, { spaceId, zoneId: world.one(28, zones).id });
   };
 
 /** Some commands have to fail, for example for a pinned part. */
@@ -213,29 +214,32 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     group ? { kind: "renameGroup", groupId: group.id, name: "Renamed" } : null,
   removeGroup: ({ group }) =>
     group ? { kind: "removeGroup", groupId: group.id } : null,
-  addObstruction: (world) => ({
-    kind: "addObstruction",
+  addZone: (world) => ({
+    kind: "addZone",
     spaceId: world.space.id,
     name: "Slide",
     position: world.position,
     ...area(world),
-    maxAllowedHeight: world.one(16, [undefined, mmToUm(10)]),
+    rules: world
+      .one<readonly RuleContent[]>(16, [
+        [],
+        [limit(0)],
+        [limit(10)],
+        [systems("schaller")],
+      ])
+      .map((content) => ({ strength: "hard" as const, content })),
   }),
-  moveObstruction: onObstruction(({ position }, target) => ({
-    kind: "moveObstruction",
+  moveZone: onZone(({ position }, target) => ({
+    kind: "moveZone",
     ...target,
     position,
   })),
-  resizeObstruction: onObstruction((world, target) => ({
-    kind: "resizeObstruction",
+  resizeZone: onZone((world, target) => ({
+    kind: "resizeZone",
     ...target,
     ...area(world),
-    maxAllowedHeight: world.one(17, [null, mmToUm(15)]),
   })),
-  removeObstruction: onObstruction((_, target) => ({
-    kind: "removeObstruction",
-    ...target,
-  })),
+  removeZone: onZone((_, target) => ({ kind: "removeZone", ...target })),
   addPart: ({ space, one, position }) => ({
     kind: "addPart",
     spaceId: space.id,
@@ -367,33 +371,37 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     displayUnit: one(27, ["mm", "in"] as const),
   }),
   refill: () => ({ kind: "refill", scope: HOME }),
-  divideArea: ({ space, one, number }) => ({
-    kind: "divideArea",
+  splitSpace: ({ space, one, number }) => ({
+    kind: "splitSpace",
     spaceId: space.id,
-    areaId: one(28, space.areas).id,
+    across: one(29, ["width", "depth"] as const),
+    at: mmToUm(number(30, 1, 100)),
+    names: ["First", "Second"],
+  }),
+  splitZone: onZone(({ one, number }, target) => ({
+    kind: "splitZone",
+    ...target,
     across: one(29, ["width", "depth"] as const),
     at: mmToUm(number(30, 1, 100)),
     name: "Part",
-  }),
-  moveAreaEdge: ({ space, one, number }) => ({
-    kind: "moveAreaEdge",
-    spaceId: space.id,
-    areaId: one(28, space.areas).id,
+  })),
+  moveZoneEdge: onZone(({ one, number }, target) => ({
+    kind: "moveZoneEdge",
+    ...target,
     side: one(29, ["left", "right", "front", "back"] as const),
     to: mmToUm(number(30, 1, 100)),
-  }),
-  joinAreas: ({ space, one }) => ({
-    kind: "joinAreas",
-    spaceId: space.id,
-    keepAreaId: one(28, space.areas).id,
-    removeAreaId: one(29, space.areas).id,
-  }),
-  renameArea: ({ space, one }) => ({
-    kind: "renameArea",
-    spaceId: space.id,
-    areaId: one(28, space.areas).id,
+  })),
+  mergeZones: onZone(({ space, one }, { spaceId, zoneId }) => ({
+    kind: "mergeZones",
+    spaceId,
+    keepZoneId: zoneId,
+    removeZoneId: one(29, space.zones).id,
+  })),
+  renameZone: onZone(({ one }, target) => ({
+    kind: "renameZone",
+    ...target,
     name: one(29, ["Front", "Small parts"]),
-  }),
+  })),
   setGridTile: (world) => ({
     kind: "setGridTile",
     ...gridTarget(world),
@@ -474,9 +482,9 @@ const filledDrawers = filled(
   chest([
     drawer("a", [placed("mine", "gridfinity-1x1x1", 84, 42)]),
     drawer("b", [], {
-      areas: [
-        { id: areaId("l"), name: "Left", outline: rectMm(0, 0, 42, 84) },
-        { id: areaId("r"), name: "Right", outline: rectMm(42, 0, 84, 84) },
+      zones: [
+        { id: zoneId("l"), name: "Left", outline: rectMm(0, 0, 42, 84) },
+        { id: zoneId("r"), name: "Right", outline: rectMm(42, 0, 84, 84) },
       ],
     }),
   ]),
@@ -484,9 +492,7 @@ const filledDrawers = filled(
 
 /** Not filled yet, so that a refill has work. Its grid has no tile. */
 const emptyDrawer = drawer("c", [], {
-  obstructions: [
-    { id: obstructionId("rail"), name: "Rail", outline: rectMm(0, 0, 126, 5) },
-  ],
+  zones: [{ id: zoneId("rail"), name: "Rail", outline: rectMm(0, 0, 126, 5) }],
   layout: {
     ...createEmptyLayout(),
     gridInstallations: [
@@ -515,6 +521,10 @@ const base: Plan = {
         owned: true,
       },
     ],
+    rules: [
+      ...filledDrawers.project.rules,
+      rule("rail", limit(0), zoneScope(emptyDrawer.id, zoneId("rail"))),
+    ],
   },
 };
 
@@ -538,7 +548,7 @@ const traceOf = (seed: number): Trace =>
     (trace, _, step) => {
       const pick = pickFor(seed * 1000 + step);
       const before = trace.plans[trace.plans.length - 1];
-      const command = GENERATORS[KINDS[(seed * 5 + step * 7) % KINDS.length]](
+      const command = GENERATORS[KINDS[(seed * 5 + step * 17) % KINDS.length]](
         worldOf(before, pick),
       );
       if (command === null) return trace;

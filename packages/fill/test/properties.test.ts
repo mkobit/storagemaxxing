@@ -55,11 +55,11 @@ const scenario = (seed: number): DrawerOptions => {
     width,
     depth,
     height: between(seed, 4, 10, 100),
-    areas:
+    zones:
       random(seed, 5) < 0.5
         ? undefined
         : [rectMm(0, 0, split, depth), rectMm(split, 0, width - split, depth)],
-    obstructions: Array.from({ length: between(seed, 6, 0, 3) }, (_, i) => [
+    limits: Array.from({ length: between(seed, 6, 0, 3) }, (_, i) => [
       box(10 + i * 4),
       random(seed, 7 + i) < 0.5 ? undefined : between(seed, 8 + i, 5, 40),
     ]),
@@ -96,9 +96,16 @@ const allowedParts = (project: Project) => {
     );
 };
 
+/** The zones cover the drawer, or there is none. */
+const regionsOf = ({ zones, width, depth }: DrawerOptions): readonly Rect[] =>
+  zones ?? [rectMm(0, 0, width, depth)];
+
 /** A part without a grid that fits at a corner that edges make. */
-const gridlessFit = (project: Project, result: SpaceFill): boolean => {
-  const space = project.spaces[0];
+const gridlessFit = (
+  project: Project,
+  options: DrawerOptions,
+  result: SpaceFill,
+): boolean => {
   const height = project.spaceTypes[0].usableHeight;
   const footprints = result.placedParts.map(
     (p) => footprint(p, result).nominal,
@@ -110,16 +117,16 @@ const gridlessFit = (project: Project, result: SpaceFill): boolean => {
     if (part.size.height > height) return false;
     const blocked = [
       ...footprints,
-      ...space.obstructions
-        .filter((o) => (o.maxAllowedHeight ?? 0) < part.size.height)
-        .map((o) => o.outline),
+      ...(options.limits ?? [])
+        .filter(([, limit = 0]) => limit * 1_000 < part.size.height)
+        .map(([outline]) => outline),
     ];
     const clearance = 2 * part.clearancePerSide;
     const sizes = [
       [part.size.width + clearance, part.size.depth + clearance],
       [part.size.depth + clearance, part.size.width + clearance],
     ];
-    return space.areas.some(({ outline }) => {
+    return regionsOf(options).some((outline) => {
       const xs = [outline.x, ...blocked.map((r) => rectRight(r))];
       const ys = [outline.y, ...blocked.map((r) => rectBottom(r))];
       return sizes.some(([w, d]) =>
@@ -134,23 +141,26 @@ const gridlessFit = (project: Project, result: SpaceFill): boolean => {
   });
 };
 
-const brokenRules = (project: Project, result: SpaceFill) => {
-  const space = project.spaces[0];
+const brokenRules = (
+  project: Project,
+  options: DrawerOptions,
+  result: SpaceFill,
+) => {
   const spaceType = project.spaceTypes[0];
   const all = result.placedParts.map((p) => footprint(p, result).nominal);
   const allowed = new Set(allowedParts(project).map((p) => p.id));
   return newParts(project, result).filter((placedPart: PlacedPart) => {
     const { nominal, height } = footprint(placedPart, result);
-    const tooLow = space.obstructions.some(
-      (o) =>
-        (o.maxAllowedHeight ?? 0) < height && overlapsAny(nominal, [o.outline]),
+    const tooLow = (options.limits ?? []).some(
+      ([outline, limit = 0]) =>
+        limit * 1_000 < height && overlapsAny(nominal, [outline]),
     );
     return (
       placedPart.kind !== "catalog" ||
       !allowed.has(placedPart.partId) ||
       height > spaceType.usableHeight ||
       tooLow ||
-      !space.areas.some((area) => isInside(area.outline, nominal)) ||
+      !regionsOf(options).some((region) => isInside(region, nominal)) ||
       all.filter((other) => overlapsAny(nominal, [other])).length !== 1
     );
   });
@@ -159,7 +169,8 @@ const brokenRules = (project: Project, result: SpaceFill) => {
 describe.each(Array.from({ length: 60 }, (_, i) => i + 1))(
   "generated drawer %i",
   (seed) => {
-    const project = chest(scenario(seed));
+    const options = scenario(seed);
+    const project = chest(options);
     const result = fillSpace(project, DRAWER, CATALOG, { idSeed: "s" });
     if (result === null) throw new Error("no space");
     const bounds = project.spaceTypes[0].outline as Rect;
@@ -172,12 +183,12 @@ describe.each(Array.from({ length: 60 }, (_, i) => i + 1))(
     test("keeps the kept parts and adds only legal parts", () => {
       const kept = project.spaces[0].layout.placedParts;
       expect(result.placedParts.slice(0, kept.length)).toEqual([...kept]);
-      expect(brokenRules(project, result)).toEqual([]);
+      expect(brokenRules(project, options, result)).toEqual([]);
     });
 
     test("leaves no space where an allowed part fits", () => {
       expect(gapArea(result.gaps, "free")).toBe(0);
-      expect(gridlessFit(project, result)).toBe(false);
+      expect(gridlessFit(project, options, result)).toBe(false);
     });
 
     test("gives the same result again", () => {

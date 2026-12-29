@@ -8,9 +8,10 @@ import {
 } from "@storagemaxxing/domain/PlacedPart";
 import type { Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
+import type { Rule } from "@storagemaxxing/domain/Rules";
 import { projectScope } from "@storagemaxxing/domain/Scope";
 import { outlineArea } from "@storagemaxxing/geometry/Outline";
-import { boxArea, takeBoxes, totalBoxArea } from "./Boxes";
+import { boxArea, takeBoxes, totalBoxArea, type FillBox } from "./Boxes";
 import { systemCapabilities, type SystemCapabilities } from "./Capabilities";
 import { fillScope, type FillScope, type ScopeFill } from "./Fill";
 import type { FillCatalog, FillSettings } from "./FillInput";
@@ -83,7 +84,10 @@ const gridsFor = (
   };
 };
 
-/** `project` with `systemId` as its only rule about allowed systems. */
+/**
+ * `project` with `systemId` in place of the systems of each rule. The rules stay
+ * in their scopes, so a place that a rule leaves open is also open here.
+ */
 const onlySystem = (
   project: Project,
   systemId: SystemId,
@@ -92,13 +96,20 @@ const onlySystem = (
   ...project,
   spaces: project.spaces.map((space) => gridsFor(space, systemId, catalog)),
   rules: [
-    ...project.rules.filter((item) => item.content.kind !== "allowedSystems"),
     {
       id: ruleId("compared-system"),
       scope: projectScope(project.id),
       strength: "hard",
       content: { kind: "allowedSystems", systemIds: [systemId] },
     },
+    ...project.rules.map((rule): Rule =>
+      rule.content.kind === "allowedSystems"
+        ? {
+            ...rule,
+            content: { kind: "allowedSystems", systemIds: [systemId] },
+          }
+        : rule,
+    ),
   ],
 });
 
@@ -112,13 +123,13 @@ type SpaceTotals = {
 };
 
 const coveredArea = (
-  bounds: Parameters<typeof takeBoxes>[0][number],
+  space: readonly FillBox[],
   parts: readonly ResolvedPart[],
 ): number =>
-  boxArea(bounds) -
+  totalBoxArea(space) -
   totalBoxArea(
     takeBoxes(
-      [bounds],
+      space,
       parts.map((part) => part.body),
     ).rest,
   );
@@ -142,11 +153,11 @@ const spaceTotals = (
   const other = parts.filter((part) => !isOwn(part));
   return [
     {
-      totalArea: boxArea(model.bounds),
+      totalArea: totalBoxArea(model.boxes),
       own,
       other,
-      usedArea: coveredArea(model.bounds, parts),
-      otherUsedArea: coveredArea(model.bounds, other),
+      usedArea: coveredArea(model.boxes, parts),
+      otherUsedArea: coveredArea(model.boxes, other),
       fill,
     },
   ];

@@ -1,17 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import {
-  areaId,
   groupId,
   keepTogetherGroupId,
-  obstructionId,
   projectId,
   spaceId,
   spaceTypeId,
+  zoneId,
 } from "../src/Ids";
 import type { Space } from "../src/Planning";
 import { createEmptyProject, type Project } from "../src/Project";
 import { validateProject } from "../src/ProjectValidation";
-import { areaScope, projectScope, spaceScope } from "../src/Scope";
+import { projectScope, spaceScope, zoneScope } from "../src/Scope";
 import { groupScope } from "../src/Scope";
 import {
   part,
@@ -23,8 +22,8 @@ import {
   ungroupedDrawer,
 } from "./fixtures";
 
-const area = (id: string, x: number, width: number) => ({
-  id: areaId(id),
+const zone = (id: string, x: number, width: number) => ({
+  id: zoneId(id),
   name: id,
   outline: rect(x, 0, width, 100),
 });
@@ -58,8 +57,13 @@ describe("validateProject", () => {
       { ...home(), spaces: [ungroupedDrawer("a"), drawer("b")] },
     ],
     [
-      "two areas that share an edge and cover the space",
-      withFirst({ areas: [area("l", 0, 40), area("r", 40, 60)] }),
+      "two zones that share an edge and cover the space",
+      withFirst({ zones: [zone("l", 0, 40), zone("r", 40, 60)] }),
+    ],
+    ["a space with no zone", withFirst({ zones: [] })],
+    [
+      "zones that do not cover the space, or that go outside it",
+      withFirst({ zones: [zone("l", 10, 20), zone("r", 90, 60)] }),
     ],
   ])("has no issue for %s", (_label, project) => {
     expect(validateProject(project)).toEqual([]);
@@ -67,19 +71,15 @@ describe("validateProject", () => {
 
   const cases: readonly (readonly [string, Project, readonly object[]])[] = [
     [
-      "overlapping areas",
-      withFirst({ areas: [area("l", 0, 60), area("r", 40, 60)] }),
-      [{ kind: "areas-overlap", spaceId: a, areaIds: ["l", "r"] }],
-    ],
-    [
-      "an area outside the space",
-      withFirst({ areas: [area("l", 0, 101)] }),
-      [{ kind: "area-outside-space", spaceId: a, areaId: "l" }],
-    ],
-    [
-      "areas that do not cover the space",
-      withFirst({ areas: [area("l", 0, 40)] }),
-      [{ kind: "space-not-covered", spaceId: a, uncoveredArea: 6000 }],
+      "two zones with a choice that partly overlap",
+      {
+        ...withFirst({ zones: [zone("l", 0, 60), zone("r", 40, 60)] }),
+        rules: [
+          rule("1", zoneScope(a, zoneId("l")), systems),
+          rule("2", zoneScope(a, zoneId("r")), { kind: "leaveOpen" }),
+        ],
+      },
+      [{ kind: "zones-conflict", spaceId: a, zoneIds: ["l", "r"] }],
     ],
     [
       "a missing space type",
@@ -99,11 +99,11 @@ describe("validateProject", () => {
           rule("p", projectScope(projectId("gone")), systems),
           rule("g", groupScope(groupId("gone")), systems),
           rule("s", spaceScope(spaceId("gone")), systems),
-          rule("a", areaScope(a, areaId("gone")), systems),
-          rule("ok", areaScope(a, areaId("a-all")), systems),
+          rule("z", zoneScope(a, zoneId("gone")), systems),
+          rule("ok", zoneScope(a, zoneId("a-all")), systems),
         ],
       },
-      ["p", "g", "s", "a"].map((ruleId) =>
+      ["p", "g", "s", "z"].map((ruleId) =>
         expect.objectContaining({
           kind: "missing-scope-target",
           ruleId,
@@ -151,13 +151,13 @@ describe("validateProject", () => {
     [
       "duplicate IDs in one space",
       withFirst({
-        obstructions: [1, 2].map(() => ({
-          id: obstructionId("o"),
+        zones: [1, 2].map(() => ({
+          id: zoneId("o"),
           name: "Slide",
           outline: rect(0, 0, 1, 1),
         })),
       }),
-      [{ kind: "duplicate-id", entity: "obstruction", id: "o", spaceId: a }],
+      [{ kind: "duplicate-id", entity: "zone", id: "o", spaceId: a }],
     ],
   ];
 
@@ -166,7 +166,7 @@ describe("validateProject", () => {
   });
 
   test("does not change the project", () => {
-    const project = withFirst({ areas: [area("l", 0, 40)] });
+    const project = withFirst({ zones: [zone("l", 0, 40)] });
     const copy = structuredClone(project);
     validateProject(project);
     expect(project).toEqual(copy);

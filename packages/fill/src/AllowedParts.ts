@@ -1,9 +1,9 @@
 import type { ContainerPart, Part } from "@storagemaxxing/domain/Part";
 import { isSystemAllowed } from "@storagemaxxing/domain/Rules";
-import type { AreaId } from "@storagemaxxing/domain/Ids";
 import type { Project } from "@storagemaxxing/domain/Project";
 import type { FillCatalog, FillSettings } from "./FillInput";
-import { areaContext, type SpaceModel } from "./SpaceModel";
+import type { FillRegion } from "./Regions";
+import { zoneContext, type SpaceModel } from "./SpaceModel";
 
 /** True for a container that fill can use at all. */
 export const isUsableContainer = (
@@ -15,14 +15,14 @@ export const isUsableContainer = (
     (part.evidence.footprint !== "illustrative" &&
       part.evidence.height !== "illustrative"));
 
-/** The containers that the rules and the height permit in one area. */
+/** The containers that the rules and the height permit in one region. */
 export const allowedContainers = (
   project: Project,
   model: SpaceModel,
-  areaId: AreaId,
+  region: FillRegion,
   input: { readonly catalog: FillCatalog; readonly settings: FillSettings },
 ): readonly ContainerPart[] => {
-  const context = areaContext(project, model.space, areaId);
+  const context = zoneContext(project, model.space, region.zoneIds);
   return input.catalog.parts
     .filter((part) => isUsableContainer(part, input.settings))
     .filter(

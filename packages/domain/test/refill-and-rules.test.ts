@@ -9,13 +9,13 @@ import {
   type RuleContent,
 } from "../src/Rules";
 import {
-  areaId,
   groupId,
   keepTogetherGroupId,
   partId,
   projectId,
   spaceId,
   systemId,
+  zoneId,
 } from "../src/Ids";
 import { createPartColor } from "../src/Colors";
 import {
@@ -26,11 +26,11 @@ import {
 } from "../src/PlacedPart";
 import { findSpaceScopeContext, listScopeSpaces } from "../src/Project";
 import {
-  areaScope,
   groupScope,
   projectScope,
   resolveNearestScoped,
   spaceScope,
+  zoneScope,
 } from "../src/Scope";
 import { part, drawer, home, rule, ungroupedDrawer } from "./fixtures";
 
@@ -164,9 +164,9 @@ describe("keep at least", () => {
     ["project", projectScope(projectId("home")), ["a", "k", "b"]],
     ["group", groupScope(groupId("chest")), ["a", "b"]],
     ["space", spaceScope(spaceId("b")), ["b"]],
-    ["area", areaScope(spaceId("a"), areaId("a-all")), ["a"]],
+    ["zone", zoneScope(spaceId("a"), zoneId("a-all")), ["a"]],
     ["other project", projectScope(projectId("other")), []],
-    ["missing area", areaScope(spaceId("a"), areaId("nope")), []],
+    ["missing zone", zoneScope(spaceId("a"), zoneId("nope")), []],
   ])("lists the spaces of a %s scope in order", (_label, scope, ids) => {
     expect<unknown>(listScopeSpaces(project, scope).map((s) => s.id)).toEqual(
       ids,

@@ -20,14 +20,9 @@ export type SpaceTypeId = z.infer<typeof SpaceTypeIdSchema>;
 export const spaceTypeId = (value: string): SpaceTypeId =>
   SpaceTypeIdSchema.parse(value);
 
-export const AreaIdSchema = nonEmptyId.brand("AreaId");
-export type AreaId = z.infer<typeof AreaIdSchema>;
-export const areaId = (value: string): AreaId => AreaIdSchema.parse(value);
-
-export const ObstructionIdSchema = nonEmptyId.brand("ObstructionId");
-export type ObstructionId = z.infer<typeof ObstructionIdSchema>;
-export const obstructionId = (value: string): ObstructionId =>
-  ObstructionIdSchema.parse(value);
+export const ZoneIdSchema = nonEmptyId.brand("ZoneId");
+export type ZoneId = z.infer<typeof ZoneIdSchema>;
+export const zoneId = (value: string): ZoneId => ZoneIdSchema.parse(value);
 
 export const RuleIdSchema = nonEmptyId.brand("RuleId");
 export type RuleId = z.infer<typeof RuleIdSchema>;
