@@ -20,12 +20,16 @@ It uses `shellcheck` for the shell scripts only if `shellcheck` is installed, so
 ## Secrets
 
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` go only to the step that calls Cloudflare.
+They are secrets of two environments that only `main` can use.
 
-- The production deploy uses the `production` environment, and the preview sweep uses the `preview` environment. Only `main` can use them.
-- The preview deploy and the preview teardown run for pull requests, so they use no environment now.
-  Before you delete the repository secrets, create a `preview` environment with its own token and add `environment: preview` to these two jobs.
-- A job that holds a token and needs no dependencies, such as the sweep or the teardown, does not run `bun install`.
-- Each checkout sets `persist-credentials: false`, because no workflow pushes.
+- The production deploy uses the `production` environment. Its token can change only the production Worker.
+- The preview deploy, the cleanup, and the sweep use the `preview` environment. Its token needs Workers Admin.
+
+A pull request build has no secrets. It uploads the built site as the `preview-site` artifact.
+`preview.yml` runs from `main`, downloads the artifact, and deploys it as `storagemaxxing-pr-N`.
+It never checks out or runs pull request code.
+It deploys your own pull requests, and other pull requests that have the `preview-approved` label.
+A new commit removes the label.
 
 ## Refresh and verification
 
