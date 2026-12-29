@@ -72,7 +72,7 @@ test("plan with two packs and boxes from the kitchen, reload, undo, and share", 
     kind: "addInventoryItem",
     type: { kind: "part", partId: BOX },
     count: 1,
-    owned: true,
+    owned: false,
   });
   run(tab, {
     kind: "correctPartSize",

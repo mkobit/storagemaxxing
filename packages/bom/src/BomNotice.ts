@@ -2,6 +2,7 @@ import type { HardwareRule } from "@storagemaxxing/domain/HardwareRule";
 import type {
   GridId,
   GridInstallationId,
+  PackId,
   PartId,
   SpaceId,
   SystemId,
@@ -30,6 +31,15 @@ export type BomRuleOwner =
 /** A reason why the list of items is not complete. */
 export type BomNotice =
   | BomTileNotice
+  /** The parts of this pack have no limit and no pack item. */
+  | { readonly kind: "unknownPack"; readonly packId: PackId }
+  /** These placed parts of the scope have no item. */
+  | {
+      readonly kind: "aboveInventoryCount";
+      readonly partId: PartId;
+      readonly name: string;
+      readonly missing: number;
+    }
   | (BomRuleOwner & {
       readonly kind: "ruleNotEvaluated";
       readonly ruleKind: HardwareRule["kind"];

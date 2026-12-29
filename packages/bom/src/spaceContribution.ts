@@ -48,10 +48,15 @@ const outOfScopeNotices = ({ id, name, layout }: Space): readonly BomNotice[] =>
       spaceName: name,
     }));
 
+/**
+ * `isListed` is false for a part that a pack or the user supplies, or that is
+ * above the inventory count. It has no item, but its rules still give notices.
+ */
 export const spaceContribution = (
   space: Space,
   catalog: BomCatalog,
   partLinks: PartLinks,
+  isListed: (placedPart: PlacedPart) => boolean,
 ): BomContribution => {
   const installations = space.layout.gridInstallations.map((installation) =>
     installationContribution(space, installation, catalog, partLinks),
@@ -59,7 +64,9 @@ export const spaceContribution = (
   const { placedParts } = space.layout;
   return {
     items: [
-      ...placedParts.map((p) => placedPartItem(p, catalog, partLinks)),
+      ...placedParts
+        .filter(isListed)
+        .map((p) => placedPartItem(p, catalog, partLinks)),
       ...installations.flatMap((c) => c.items),
     ],
     notices: [

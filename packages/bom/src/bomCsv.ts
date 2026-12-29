@@ -7,6 +7,8 @@ const COLUMNS: readonly (readonly [keyof BomExportRow, string])[] = [
   ["partId", "Part ID"],
   ["params", "Parameters"],
   ["count", "Count"],
+  ["usedInScope", "Used in this list"],
+  ["unused", "Unused in the project"],
   ["color", "Color"],
   ["colorName", "Color name"],
   ["width", "Width"],
