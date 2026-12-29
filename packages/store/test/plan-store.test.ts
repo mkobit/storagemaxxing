@@ -138,7 +138,12 @@ test("a project with problems opens, shows them, and refuses commands", async ()
           id: ruleId("rule"),
           scope: projectScope(projectId("gone")),
           strength: "hard",
-          content: { kind: "keepAtLeast", partId: partId("a"), count: 1 },
+          content: {
+            kind: "keepAtLeast",
+            partId: partId("a"),
+            count: 1,
+            per: "total",
+          },
         },
       ],
     },

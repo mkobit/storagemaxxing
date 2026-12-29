@@ -123,7 +123,12 @@ const fillRegion = (
   );
   const placed = filled.spots.map((spot) => toPlacedPart(spot, "pending"));
   const packed = packRegion(state, variants, {
-    demands: regionDemands(project, model.space, region.zoneIds, placed),
+    demands: regionDemands(
+      project,
+      model.space,
+      { region, placed },
+      input.catalog,
+    ),
     systemIds: orderSystemsByPreference(project.rules, context, [
       ...new Set([
         ...input.catalog.systems.map((system) => system.id),

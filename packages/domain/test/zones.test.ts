@@ -139,12 +139,29 @@ describe("rule kinds", () => {
     expect(parse({ kind: "maxHeight", maxHeight: -1 }, "hard")).toBe(false);
   });
 
+  test.each([
+    ["project", projectScope(projectId("home")), true],
+    ["group", groupScope(groupId("chest")), true],
+    ["space", spaceScope(S), false],
+    ["zone", scopeOf("z"), false],
+  ])("a count in each space of a %s: %p", (_, scope, isValid) => {
+    const parse = (per: string) =>
+      RuleSchema.safeParse({
+        id: "r",
+        scope,
+        strength: "hard",
+        content: { kind: "keepAtLeast", partId: "bin", count: 6, per },
+      }).success;
+    expect([parse("space"), parse("total")]).toEqual([isValid, true]);
+  });
+
   test("a zone with only a height limit has no other rule", () => {
     const low = rule("low", scopeOf("z"), height(5));
     const keep = rule("keep", scopeOf("z"), {
       kind: "keepAtLeast",
       partId: partId("bin"),
       count: 1,
+      per: "total",
     });
     const both = (rules: readonly Rule[]) => [
       hasHeightLimit(rules, S, zoneId("z")),

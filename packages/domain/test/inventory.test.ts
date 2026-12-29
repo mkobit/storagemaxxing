@@ -248,6 +248,7 @@ describe("a project with an inventory", () => {
             kind: "keepAtLeast",
             partId: SMALL,
             count: 1,
+            per: "total",
           }),
           rule("s", projectScope(full.id), {
             kind: "allowedSystems",

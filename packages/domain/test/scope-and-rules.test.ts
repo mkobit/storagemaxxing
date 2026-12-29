@@ -175,13 +175,23 @@ describe("Rules resolution", () => {
       id: ruleId("c-keep-proj"),
       scope: projectScope(proj),
       strength: "soft",
-      content: { kind: "keepAtLeast", partId: partId("bin-1x2"), count: 2 },
+      content: {
+        kind: "keepAtLeast",
+        partId: partId("bin-1x2"),
+        count: 2,
+        per: "total",
+      },
     }),
     RuleSchema.parse({
       id: ruleId("c-keep-surf"),
       scope: spaceScope(surf),
       strength: "hard",
-      content: { kind: "keepAtLeast", partId: partId("bin-1x2"), count: 5 },
+      content: {
+        kind: "keepAtLeast",
+        partId: partId("bin-1x2"),
+        count: 5,
+        per: "total",
+      },
     }),
   ];
 
@@ -233,6 +243,7 @@ describe("Project scope context lookup", () => {
       kind: "keepAtLeast",
       partId: partId("bin-1x1"),
       count: 1,
+      per: "total",
     });
     expect(RuleContentSchema.parse(allowedRule).kind).toBe("allowedSystems");
     expect(RuleContentSchema.parse(keepRule).kind).toBe("keepAtLeast");

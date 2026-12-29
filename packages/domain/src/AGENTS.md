@@ -10,7 +10,7 @@ This package contains the immutable planning data model, discriminated unions, i
 - Hard and soft `allowedSystems` rules resolve separately. A soft rule sets only the order to try systems. With the same kind, strength, and scope, the later rule wins.
 - A zone has no kind. Its rules make the difference: a maximum height of 0 is a blocked zone. All maximum heights apply together. "Systems" and "leave open" are one choice, and the nearest scope wins.
 - `listZoneConflicts` finds two zones with a choice rule that partly overlap. A zone outside its space is not a validation problem; `packages/fill` reports it.
-- A `keepAtLeast` count is a total for the spaces of the rule scope.
+- A `keepAtLeast` count is a total for the spaces of the rule scope, or a count for each of them (`per`). The schema refuses `per: "space"` for a space or a zone. All quantity rules apply, also two rules of one scope.
 - A `ProjectSlice` holds only the changed entities, by ID; `null` means that the entity does not exist on that side. Use `diffProjects` to make a delta.
 - An imported ID starts with `import:`, and `ImportedSystemSchema` requires it. No built-in ID starts with it, so an import cannot replace built-in data. Make these IDs with `importedSystemId`, `importedPartId`, and `importedPackId`.
 - A size of an imported part is `listing` or `measured`. The schema refuses `verified`.
@@ -214,6 +214,7 @@ appendEvent
 applyProjectSlice
 cableRouteId
 canBeSoft
+canCountHere
 capHistory
 catalogEntryShape
 connectionId

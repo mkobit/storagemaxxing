@@ -172,6 +172,48 @@ describe("rules", () => {
     ]);
   });
 
+  test("a count in each drawer does not affect the other drawers", () => {
+    const name = "gridfinity-1x1x1";
+    const from = filled(
+      chest(
+        [drawer("a"), drawer("b")],
+        [
+          rule("systems", systems("gridfinity")),
+          rule("keep", atLeast(2, name, "space")),
+        ],
+      ),
+    );
+    const { plan, effects } = run(from, {
+      kind: "resizeSpace",
+      spaceId: A,
+      size: size(42, 42),
+    });
+    expect(spaceOf(plan, "b")).toEqual(spaceOf(from, "b"));
+    expect(effects.constraintEffects).toMatchObject([
+      { status: "violated", reason: "count-not-met", spaceId: A },
+      { status: "satisfied", target: { ruleId: "systems" } },
+    ]);
+  });
+
+  test("refuses a count in each drawer for one drawer", () => {
+    const scope = { kind: "space", spaceId: A } as const;
+    const content = atLeast(1, "gridfinity-1x1x1", "space");
+    const refused = { reason: "per-space-not-allowed", scope };
+    expect(
+      refusal({ kind: "addRule", scope, strength: "hard", content }),
+    ).toMatchObject(refused);
+    const { plan } = run(start, {
+      kind: "addRule",
+      scope: HOME,
+      strength: "hard",
+      content,
+    });
+    const added = plan.project.rules.at(-1)!;
+    expect(
+      refusal({ kind: "changeRule", ruleId: added.id, scope }, plan),
+    ).toMatchObject(refused);
+  });
+
   test("refuses unknown references", () => {
     const base = {
       kind: "addRule",

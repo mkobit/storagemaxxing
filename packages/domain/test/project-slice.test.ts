@@ -17,6 +17,7 @@ const base: Project = {
       kind: "keepAtLeast",
       partId: partId("bin-1x1"),
       count: 1,
+      per: "total",
     }),
   ],
 };

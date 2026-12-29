@@ -132,7 +132,7 @@ export const only = (...ids: readonly string[]): Rule =>
 export const atLeast = (count: number, part: string, scope?: Scope): Rule =>
   rule(
     `keep-${part}`,
-    { kind: "keepAtLeast", partId: partId(part), count },
+    { kind: "keepAtLeast", partId: partId(part), count, per: "total" },
     scope,
   );
 

@@ -98,6 +98,8 @@ describe.each(scopes)("the views of a %s", (_name, scope, spaces) => {
     expect(conflicts).toMatchObject([{ reason: "overlap" }]);
     expect(views.conflicts(project, scope)).toEqual(conflicts);
 
+    expect(views.quantities(project, scope)).toEqual([]);
+
     const comparison = compareSystems(project, scope, CATALOG, {
       idSeed: "compare",
     });

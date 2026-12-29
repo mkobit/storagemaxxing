@@ -15,6 +15,7 @@ It does not make zones, route channels, apply holder plug clearance, optimize, o
 - `fillRegions` finds the rules of a region from all zones that contain it, with the inner zone first. All height limits apply together.
 - A region gets a new grid only when a part uses it, also when that part is a kept part. The grid starts at the corner of the bounds of the region. Use `newGridExtents`: a region that is not a rectangle gets several extents that do not overlap and have the same cells.
 - Fill keeps each grid for which `isGridKeptOnRefill` is true, and builds the other grids again. Comparison also removes the grids of other systems that no kept part uses.
+- A part counts for a zone only if its complete nominal footprint is in the zone. `quantityResults` (in `KeepCounts.ts`) gives the parts that count for each quantity rule, also when it is met.
 - Gap reasons come from maximal empty rectangles (`splitFree`), not from a division into strips.
 - `FillBox` is the internal rectangle. It avoids schema validation in the inner loops.
 
@@ -33,6 +34,7 @@ PackState
 PartDemand
 PartVariant
 PlanGrid
+QuantityResult
 ResolvedPart
 ResolvedLayout
 ScopeFill
@@ -75,6 +77,7 @@ maximalEmptyBoxes
 modelSpace
 newIds
 reachableBoxes
+quantityResults
 regionDemands
 resolveParts
 sharesEdge

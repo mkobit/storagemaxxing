@@ -97,7 +97,10 @@ export const fillSpace = (
     ? null
     : {
         ...fill,
-        effects: [...fill.effects, ...countEffects(done.project, [spaceId])],
+        effects: [
+          ...fill.effects,
+          ...countEffects(done.project, [spaceId], catalog),
+        ],
       };
 };
 
@@ -117,7 +120,7 @@ export const fillSpaceList = (
   const done = fillSpaces(project, ordered, { catalog, settings });
   return {
     spaces: done.spaces,
-    effects: countEffects(done.project, ordered),
+    effects: countEffects(done.project, ordered, catalog),
   };
 };
 
@@ -151,7 +154,7 @@ export const layoutEffects = (
       ...zoneConflicts(model),
     ];
   }),
-  ...countEffects(project, spaceIds),
+  ...countEffects(project, spaceIds, catalog),
 ];
 
 /** The gaps of the saved layout of one space, without a refill. */
