@@ -77,7 +77,7 @@ const addSpaces = (
  * without a group. An inventory item does not select a system, so without a
  * rule the fill can use a built-in system, also when the pack has no more bins.
  */
-const useImportedRules = (
+const requireImportedSystems = (
   systemIds: readonly SystemId[],
   groups: readonly Group[],
   spaces: readonly Space[],
@@ -147,7 +147,7 @@ export const importDocumentHandler: Pick<CommandHandlers, "importDocument"> = {
     );
     if (!draft.ok) return draft;
     const added = draft.project.spaces.slice(project.spaces.length);
-    const rules = useImportedRules(
+    const rules = requireImportedSystems(
       systems.map((system) => system.id),
       groups,
       added,
