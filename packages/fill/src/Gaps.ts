@@ -90,6 +90,7 @@ const freeRegion = (
     .map((part) => part.occupied)
     .filter((box) => overlapsRegion(box, region));
   const cells = scene.grids.flatMap((grid) => grid.boxes);
+  const needs = variants.flatMap((variant) => variant.cells ?? []);
   return smallestVariants(variants, model.barriers).flatMap((variant) => {
     const count = blockingCount(model.barriers, variant.height);
     const empty = maximalEmptyBoxes(region.bounds, [
@@ -101,7 +102,7 @@ const freeRegion = (
     const lattices =
       variant.cells === null
         ? []
-        : latticesFor(variant.cells, region, area, scene);
+        : latticesFor({ need: variant.cells, needs }, region, area, scene);
     return empty.flatMap((box) => reachableBoxes(variant, box, lattices));
   });
 };
@@ -118,7 +119,7 @@ const gridCells = (
 ): readonly FillBox[] => {
   const needs = variants.flatMap((variant) => variant.cells ?? []);
   const lattices = needs.flatMap((need) =>
-    latticesFor(need, region, area, scene),
+    latticesFor({ need, needs }, region, area, scene),
   );
   const installed = lattices.filter(({ grid }) =>
     scene.grids.some((item) => item.key === grid.key),

@@ -22,15 +22,18 @@ It does not make zones, route channels, apply holder plug clearance, optimize, o
 - A part counts for a zone only if its complete nominal footprint is in the zone. `quantityResults` (in `KeepCounts.ts`) gives the parts that count for each quantity rule, also when it is met.
 - Gap reasons come from maximal empty rectangles (`splitFree`), not from a division into strips.
 - `FillBox` is the internal rectangle. It avoids schema validation in the inner loops.
+- `BaseClaims.ts` decides which grid gets a base when the inventory has too few: first the grids with a `baseChoice`, then the "keep at least" rules for parts that need a base.
 
 ## Type Ownership
 
 ```ts-exports
 Barrier
+BaseClaim
 baseLimit
 basesBelow
 blockedBoxes
 cellsIn
+chosenBases
 FillArea
 FillBox
 FillCatalog
@@ -38,6 +41,7 @@ FillRegion
 FillRequest
 FillScope
 FillSettings
+grantedClaims
 GridNeed
 gridNeedOf
 GridScene
@@ -45,9 +49,11 @@ isGridKept
 isInGrid
 isMountPermitted
 isOnArea
+isOnClaim
 Lattice
 LeftOverReason
 layoutGridsOf
+listBases
 PackState
 partArea
 PartDemand

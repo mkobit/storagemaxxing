@@ -9,7 +9,7 @@ This package contains the immutable planning data model, discriminated unions, i
 - `Space.groupId` is the only record of group membership. A space without it is in no group, and no group rule applies to it.
 - Hard and soft `allowedSystems` rules resolve separately. A soft rule sets only the order to try systems. With the same kind, strength, and scope, the later rule wins.
 - A zone has no kind. Its rules make the difference: a maximum height of 0 is a blocked zone. All maximum heights apply together. "Systems" and "leave open" are one choice, and the nearest scope wins.
-- A `LayoutGrid` is one use of a grid, and its optional `Base` is a placed part without a position of its own. The base goes where the grid goes. A grid without a base only aligns the parts.
+- A `LayoutGrid` is one use of a grid, and its optional `Base` is a placed part without a position of its own. The base goes where the grid goes. A grid without a base only aligns the parts. `baseChoice` is the decision of the user about the base. It says nothing about why a base is not there now.
 - A part on a grid saves the cell and the rotation relative to that grid. Only a loose part saves a position on the space. Use `gridFrame.ts` to go from cells to the space and back, and do not calculate it in another place.
 - The cells of a grid are rectangles that do not overlap. Blocked cells are left out.
 - `listZoneConflicts` finds two zones with a choice rule that partly overlap. A zone outside its space is not a validation problem; `packages/fill` reports it.

@@ -26,7 +26,8 @@ import {
   type ResolvedPart,
   type UnresolvedPlacedPart,
 } from "./KeptParts";
-import { baseLimit, layoutGridsOf } from "./NewGrids";
+import { baseLimit, type BaseClaim } from "./BaseClaims";
+import { layoutGridsOf } from "./NewGrids";
 import { newIds } from "./NewIds";
 import { createPackState, packRegion } from "./Pack";
 import { planGridOf } from "./PlanGrid";
@@ -62,6 +63,8 @@ export type FillRequest = {
   readonly taken: ReadonlySet<string>;
   /** What the inventory has for this space and the spaces after it. */
   readonly stock: Stock;
+  /** The places in this space and the spaces after it that get a base first. */
+  readonly claims: readonly BaseClaim[];
   /** `rules`: put only the parts that "keep at least" rules ask for. */
   readonly parts: "all" | "rules";
 };
@@ -196,11 +199,12 @@ const withIds = (
   }));
 };
 
-type LayoutRequest = Pick<FillRequest, "project" | "model" | "input">;
+type LayoutRequest = Pick<FillRequest, "project" | "model" | "input"> &
+  Partial<Pick<FillRequest, "claims">>;
 
 /** The grids and the kept parts of a space before fill adds something. */
 const startScene = (
-  { project, model, input: { catalog } }: LayoutRequest,
+  { project, model, input: { catalog }, claims = [] }: LayoutRequest,
   parts: readonly ResolvedPart[],
   old: readonly LayoutGrid[],
 ): GridScene => ({
@@ -213,7 +217,10 @@ const startScene = (
     .map((part) => part.occupied),
   old,
   catalog,
-  hasBase: baseLimit(project, catalog.systems),
+  hasBase: baseLimit(project, catalog.systems, {
+    spaceId: model.space.id,
+    claims,
+  }),
 });
 
 /** The parts and the grids of a layout as they are, without a refill. */

@@ -1,10 +1,18 @@
+import { findPartById } from "@storagemaxxing/catalog/catalogLookup";
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { Gap } from "@storagemaxxing/domain/Gap";
 import type { PartId, SpaceId } from "@storagemaxxing/domain/Ids";
 import { isKeptOnRefill } from "@storagemaxxing/domain/PlacedPart";
 import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
-import { listKeepAtLeastTotals } from "@storagemaxxing/domain/Rules";
+import { listKeepAtLeastTotals, type Rule } from "@storagemaxxing/domain/Rules";
 import type { Scope } from "@storagemaxxing/domain/Scope";
+import {
+  chosenBases,
+  grantedClaims,
+  isOnClaim,
+  listBases,
+  type BaseClaim,
+} from "./BaseClaims";
 import { partConflicts } from "./Conflicts";
 import type { FillCatalog, FillSettings } from "./FillInput";
 import {
@@ -17,7 +25,7 @@ import { inventoryEffects } from "./InventoryEffects";
 import { countEffects } from "./KeepCounts";
 import { resolveParts } from "./KeptParts";
 import { isGridKept, modelSpace, withoutReplaced } from "./SpaceModel";
-import { stockOf, type Stock } from "./Stock";
+import { isLimited, stockOf, type Stock } from "./Stock";
 import { zoneConflicts } from "./ZoneConflicts";
 
 /** A space, a group, or the project. */
@@ -72,10 +80,10 @@ const fillEach = (
   project: Project,
   spaceIds: readonly SpaceId[],
   input: Input,
-  plan: Pick<FillRequest, "stock" | "parts">,
+  plan: Pick<FillRequest, "stock" | "claims" | "parts">,
 ): Progress =>
   spaceIds.reduce<Progress>(
-    (progress, spaceId) => {
+    (progress, spaceId, index) => {
       const model = modelSpace(progress.project, spaceId);
       const original = project.spaces.find((item) => item.id === spaceId);
       if (model === null || original === undefined) return progress;
@@ -91,6 +99,9 @@ const fillEach = (
         ),
         taken: new Set([...idsOf(project), ...idsOf(progress.project)]),
         stock: progress.stock,
+        claims: plan.claims.filter((claim) =>
+          spaceIds.slice(index).includes(claim.spaceId),
+        ),
         parts: plan.parts,
       });
       return {
@@ -115,19 +126,103 @@ const heldForRules = (
   project: Project,
   spaceIds: readonly SpaceId[],
   input: Input,
-  stock: Stock,
+  { stock, claims }: Pick<FillRequest, "stock" | "claims">,
 ): Stock["held"] => {
   const limited = listKeepAtLeastTotals(project.rules).filter((rule) =>
     stock.left.has(rule.content.partId),
   );
   if (limited.length === 0) return stock.held;
-  const after = fillEach(project, spaceIds, input, { stock, parts: "rules" });
+  const after = fillEach(project, spaceIds, input, {
+    stock,
+    claims,
+    parts: "rules",
+  });
   return new Map(
     limited.map(({ content: { partId } }): readonly [PartId, number] => [
       partId,
       (stock.left.get(partId) ?? 0) - (after.stock.left.get(partId) ?? 0),
     ]),
   );
+};
+
+/** Bases of the inventory that each mount of the part needs, or `[]`. */
+const limitedBasesOf = (
+  partId: PartId,
+  { parts }: FillCatalog,
+  stock: Stock,
+): readonly PartId[] => {
+  const part = findPartById(parts, partId);
+  const mounts = part?.kind === "container" ? part.mounts : [];
+  return mounts.every((mount) => mount.kind === "base")
+    ? mounts
+        .map((mount) => mount.basePartId)
+        .filter((basePartId) => isLimited(stock, basePartId))
+    : [];
+};
+
+/**
+ * The bases that "keep at least" rules need for a part that can sit only on a
+ * base, when nothing else is placed.
+ */
+const basesForRules = (
+  project: Project,
+  spaceIds: readonly SpaceId[],
+  input: Input,
+  { stock, claims }: Pick<FillRequest, "stock" | "claims">,
+): readonly BaseClaim[] => {
+  const needsBase = ({ content }: Rule) =>
+    content.kind === "keepAtLeast" &&
+    limitedBasesOf(content.partId, input.catalog, stock).length > 0;
+  if (!project.rules.some(needsBase)) return [];
+  const only = {
+    ...project,
+    rules: project.rules.filter(
+      (rule) => rule.content.kind !== "keepAtLeast" || needsBase(rule),
+    ),
+  };
+  const after = fillEach(only, spaceIds, input, {
+    stock,
+    claims,
+    parts: "rules",
+  });
+  const before = [
+    ...listBases(withoutReplaced(project, spaceIds), input.catalog),
+    ...claims,
+  ];
+  return listBases(after.project, input.catalog).filter(
+    (base) =>
+      spaceIds.includes(base.spaceId) &&
+      !before.some((other) => isOnClaim(other, base)),
+  );
+};
+
+/**
+ * Fill all parts. If a claim gets no base, for example because of a height
+ * limit, the other places can have it.
+ */
+const fillWithClaims = (
+  project: Project,
+  spaceIds: readonly SpaceId[],
+  input: Input,
+  { stock, claims }: Pick<FillRequest, "stock" | "claims">,
+): Progress => {
+  const held = heldForRules(project, spaceIds, input, { stock, claims });
+  const done = fillEach(project, spaceIds, input, {
+    stock: { ...stock, held },
+    claims,
+    parts: "all",
+  });
+  const bases = listBases(done.project, input.catalog);
+  const unused = grantedClaims(
+    claims.filter(({ basePartId }) => isLimited(stock, basePartId)),
+    stock.left,
+  ).filter((claim) => !bases.some((base) => isOnClaim(base, claim)));
+  return unused.length === 0
+    ? done
+    : fillWithClaims(project, spaceIds, input, {
+        stock,
+        claims: claims.filter((claim) => !unused.includes(claim)),
+      });
 };
 
 /** Fill these spaces with no more of a part than the inventory has. */
@@ -140,10 +235,14 @@ const fillSpaces = (
     withoutReplaced(project, spaceIds),
     input.catalog.systems,
   );
-  const held = heldForRules(project, spaceIds, input, stock);
-  return fillEach(project, spaceIds, input, {
-    stock: { ...stock, held },
-    parts: "all",
+  const chosen = chosenBases(project, spaceIds, input.catalog);
+  const forRules = basesForRules(project, spaceIds, input, {
+    stock,
+    claims: chosen,
+  });
+  return fillWithClaims(project, spaceIds, input, {
+    stock,
+    claims: [...chosen, ...forRules],
   });
 };
 

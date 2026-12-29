@@ -168,7 +168,8 @@ describe("the base of an automatic grid", () => {
   const [grid] = first.grids;
 
   test("stays removed: then the grid only aligns, with no warning", () => {
-    const { base: _, ...aligned } = grid;
+    const { base: _, ...rest } = grid;
+    const aligned = { ...rest, baseChoice: "none" as const };
     const result = fill(withLayout(project, { grids: [aligned] }));
     expect(result.grids).toEqual([aligned]);
     expect(result.placedParts.length).toBeGreaterThan(0);

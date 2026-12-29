@@ -78,7 +78,7 @@ flowchart TD
   - `Scope` discriminated union (`project` | `group` | `space` | `zone`) with nearest-scope resolution: `inner zone > zone > space > group > project`.
   - `Rule`: hard or soft rule bound to a `Scope`. Covers allowed systems, "leave open", maximum heights, and keep-at-least counts. Its `content` says what must be true. A setting of a placed part is not a rule.
   - Layout entities: `Layout`, `LayoutGrid`, `Base`, `PlacedPart`, `Connection`, `CableRoute`.
-  - `LayoutGrid`: `gridId`, position, rotation, and the cells that exist. Its optional `Base` has a `partId` and the largest plate.
+  - `LayoutGrid`: `gridId`, position, rotation, and the cells that exist. Its optional `Base` has a `partId` and the largest plate. `baseChoice` has the decision of the user about the base.
   - `PlacedPart`: discriminated union to make invalid states unrepresentable:
     - `kind: "catalog"` with `partId` and optional `params: Readonly<Record<string, Micrometres | number | string>>` for parametric parts (validated against the part schema in `packages/catalog`).
     - `kind: "custom"` with explicit `width`, `depth`, and `height` in `Micrometres` for user-defined containers without a catalog part.
@@ -240,7 +240,10 @@ The schemas of a system, a part, and a pack are in `domain`. `catalog` keeps the
 - **Provisional:** to remove an imported system is refused while a rule, or a part that a refill keeps, names it. In other cases, its inventory items, looks, links, and automatic parts go away with it, and one undo brings all of them back.
 - **Provisional:** an import has only containers. A footprint and a height are `listing` or `measured` separately, so a corrected width does not change the evidence of the height.
 - **Provisional:** a base is one part of the inventory, not one part for each plate. When no base is left, fill makes a grid that only aligns the parts. An automatic base gives way to a base that the user sets, and to the base below a part of the user.
-- **Provisional:** a grid that lost its base to the count does not get it back when the count goes up. The project does not save why a grid has no base, so the user adds it again.
+- A grid that lost its base to the count or to a height limit gets it back when that is possible again. The project saves only what the user decided (`baseChoice`): a type of base with its largest plate, or "align only". Without a choice, fill calculates the base again each time.
+- **Provisional:** when the count is not sufficient, a grid for which the user selected a base comes first, then a "keep at least" rule for a part that can sit only on a base, and then the other grids in the order of the drawers. A base that a grid cannot use goes to a different grid.
+- **Provisional:** a selected base uses the count as a part of the user does. Thus, a command that selects one more base than the inventory has is refused.
+- **Provisional:** a refill does not change a grid below a part of the user. If the user puts a part on a grid while no base is available, the user adds the base later.
 - **Provisional:** the BOM leaves out the plates of a base that the user has or that a pack supplies, but keeps the connectors between the plates.
 - **Provisional:** the look of a type has a label and a real color. A placed part cannot remove an item of it, only replace it. The BOM counts the color that results.
 
@@ -323,8 +326,8 @@ The items marked **provisional** are choices of the agent that the owner has not
 - **Provisional:** one automatic base goes below adjacent regions with the same allowed systems, when each allowed part needs a grid. In other cases, each region gets its own grid.
 - **Provisional:** loose parts do not go on the cells of an automatic grid.
 - **Provisional:** a new grid gets a base if the first permitted mount of its parts is on a base. Gridfinity thus gets the thin baseplate. The openGrid bins get a grid that only aligns, and the user can add a board.
-- **Provisional:** a refill keeps a grid that the user changed, and a grid below a kept part. It builds the other grids again. A grid at the same corner keeps its ID and its base.
-- **Provisional:** a grid that the user moved loses the cells that a new blocked zone covers, and gets them back when the zone goes away. It does not grow past its bounds after a resize. `releaseGrid` makes it automatic again.
+- **Provisional:** a refill keeps a grid that the user changed, and a grid below a kept part. It builds the other grids again. A grid at the same place keeps its ID and the choice of its base. The choice goes away when the grid goes away, for example after a change of system.
+- **Provisional:** a grid that the user moved loses the cells that a new blocked zone covers, and gets them back when the zone goes away. It does not grow past its bounds after a resize. `releaseGrid` makes it automatic again. It also cancels "align only", but it keeps a selected type of base and its largest plate.
 - **Provisional:** a zone does not move when the user slides or rotates a base.
 - **Provisional:** a rotation keeps the front left corner of the bounds of the grid. If the grid does not fit there, the rotation is refused, and the user slides it first.
 - **Provisional:** a later refill can put other automatic parts on a base that the user rotated. The rotation itself does not change the parts or their cells.

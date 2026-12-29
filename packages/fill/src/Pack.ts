@@ -60,7 +60,12 @@ const withLattices = (state: Omit<PackState, "lattices">): PackState => ({
   lattices: new Map(
     [...state.needs].map(([key, need]) => [
       key,
-      latticesFor(need, state.region, state.area, state.scene),
+      latticesFor(
+        { need, needs: [...state.needs.values()] },
+        state.region,
+        state.area,
+        state.scene,
+      ),
     ]),
   ),
 });

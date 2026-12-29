@@ -134,10 +134,8 @@ export const gridHandlers: Pick<
           id: placedPartId(id),
         };
         const next = largestPlate === undefined ? old : largestPlate;
-        return {
-          ...grid,
-          base: { ...base, partId, ...(next && { largestPlate: next }) },
-        };
+        const baseChoice = { partId, ...(next && { largestPlate: next }) };
+        return { ...grid, base: { id: base.id, ...baseChoice }, baseChoice };
       },
     });
     return holding(draft, command);
@@ -146,7 +144,7 @@ export const gridHandlers: Pick<
   removeBase: (project, command, tools) =>
     holding(
       editGrid(project, command, tools, {
-        change: ({ base: _, ...grid }) => grid,
+        change: ({ base: _, ...grid }) => ({ ...grid, baseChoice: "none" }),
       }),
       command,
     ),
@@ -168,6 +166,12 @@ export const gridHandlers: Pick<
 
   releaseGrid: (project, command, tools) =>
     editGrid(project, command, tools, {
-      change: (grid) => ({ ...grid, origin: "auto" }),
+      change: ({ baseChoice, ...grid }) => ({
+        ...grid,
+        origin: "auto",
+        ...(baseChoice === undefined || baseChoice === "none"
+          ? {}
+          : { baseChoice }),
+      }),
     }),
 };

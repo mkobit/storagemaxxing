@@ -59,7 +59,7 @@ const refusalOf = (plan: Plan, command: PlanCommand): unknown =>
 const start = filled();
 
 describe("the base of a grid", () => {
-  test("the largest plate changes only the base, and survives a refill", () => {
+  test("the largest plate changes only the base and its choice, and survives a refill", () => {
     const largestPlate = { x: 2, y: 1 };
     const { plan, event } = run(start, {
       kind: "setBase",
@@ -71,6 +71,7 @@ describe("the base of a grid", () => {
     expect(gridOf(plan)).toEqual({
       ...grid,
       base: { ...base, largestPlate },
+      baseChoice: { partId: THIN, largestPlate },
     } as LayoutGrid);
     expect(partsOf(plan, "a")).toEqual(partsOf(start, "a"));
     expect(event.command).toBe("setBase");
@@ -84,7 +85,10 @@ describe("the base of a grid", () => {
       partId: THIN,
       largestPlate: null,
     }).plan;
-    expect(unlimited.project).toEqual(start.project);
+    expect(gridOf(unlimited)).toEqual({
+      ...gridOf(start),
+      baseChoice: { partId: THIN },
+    });
   });
 
   test("goes away and comes back, and the parts and the zones stay", () => {
@@ -184,7 +188,6 @@ describe("the base of a grid", () => {
       setBase("opengrid-board-lite"),
       { reason: "base-of-other-grid", partId: "opengrid-board-lite" },
     ],
-    [setBase("gridfinity-baseplate-thin"), { reason: "no-change" }],
     [
       {
         kind: "removeBase",
