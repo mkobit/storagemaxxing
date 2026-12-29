@@ -5,7 +5,8 @@ import { PartLinkSchema } from "./PartLinks";
 export const AttributionSchema = z
   .object({
     author: z.string().min(1),
-    sourceUrl: PartLinkSchema,
+    /** Absent when the user measured an object and gave no link. */
+    sourceUrl: PartLinkSchema.optional(),
     /** SPDX identifier, or a `LicenseRef-` name when SPDX has none. */
     license: z.string().min(1),
   })

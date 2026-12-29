@@ -16,6 +16,7 @@ import {
   SystemIdSchema,
   ZoneIdSchema,
 } from "@storagemaxxing/domain/Ids";
+import { ImportContentsSchema } from "@storagemaxxing/domain/ImportContents";
 import {
   ImportedSystemSchema,
   type ImportedPart,
@@ -457,6 +458,13 @@ const isPartInRange = ({ size, clearancePerSide }: ImportedPart): boolean =>
   );
 
 const importCommands = [
+  z
+    .object({
+      kind: z.literal("importDocument"),
+      /** What `readImportDocument` of `project-file` gives. */
+      contents: ImportContentsSchema,
+    })
+    .readonly(),
   z
     .object({
       kind: z.literal("addImportedSystem"),

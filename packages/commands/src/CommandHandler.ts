@@ -1,4 +1,5 @@
 import type { Project } from "@storagemaxxing/domain/Project";
+import type { SpaceId } from "@storagemaxxing/domain/Ids";
 import type { FillScope } from "@storagemaxxing/fill/Fill";
 import type { LayoutView } from "./Plan";
 import type { PlanCommand } from "./PlanCommand";
@@ -10,7 +11,11 @@ export type Draft =
       readonly ok: true;
       readonly project: Project;
       /** `affected`: the spaces with a change that the layout depends on. */
-      readonly refill: "affected" | "none" | FillScope;
+      readonly refill:
+        | "affected"
+        | "none"
+        | FillScope
+        | { readonly kind: "spaces"; readonly spaceIds: readonly SpaceId[] };
     }
   | PlanFailure;
 

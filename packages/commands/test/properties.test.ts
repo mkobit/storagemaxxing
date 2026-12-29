@@ -347,6 +347,24 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     kind: "removeImportedSystem",
     systemId: one(31, [drawerBins, boxes]).id,
   }),
+  importDocument: ({ one, number }) => ({
+    kind: "importDocument",
+    contents: {
+      systems: one(31, [[], [boxes]]),
+      partLooks: {},
+      inventory: [],
+      spaces: [
+        {
+          groupName: "Chest",
+          name: "Drawer",
+          kind: "drawer",
+          count: number(32, 1, 2),
+          outline: rectMm(0, 0, 60, 50),
+          usableHeight: mmToUm(60),
+        },
+      ],
+    },
+  }),
   correctPartSize: ({ number }) => ({
     kind: "correctPartSize",
     partId: BOX,
@@ -548,7 +566,7 @@ const traceOf = (seed: number): Trace =>
     (trace, _, step) => {
       const pick = pickFor(seed * 1000 + step);
       const before = trace.plans[trace.plans.length - 1];
-      const command = GENERATORS[KINDS[(seed * 5 + step * 17) % KINDS.length]](
+      const command = GENERATORS[KINDS[(seed * 5 + step * 19) % KINDS.length]](
         worldOf(before, pick),
       );
       if (command === null) return trace;

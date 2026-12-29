@@ -14,6 +14,7 @@ This package contains the immutable planning data model, discriminated unions, i
 - A `ProjectSlice` holds only the changed entities, by ID; `null` means that the entity does not exist on that side. Use `diffProjects` to make a delta.
 - An imported ID starts with `import:`, and `ImportedSystemSchema` requires it. No built-in ID starts with it, so an import cannot replace built-in data. Make these IDs with `importedSystemId`, `importedPartId`, and `importedPackId`.
 - A size of an imported part is `listing` or `measured`. The schema refuses `verified`.
+- `ImportContents` is what an import document adds to a project. `project-file` makes it and `commands` applies it, because these two packages cannot import each other. `IMPORT_LIMITS` has its limits.
 - `listPartCounts` gives the count, used, and left number of each part in the inventory. A part that is not in its result has no limit.
 - A link of a catalog entry can come from a shared link, so each one is `http` or `https`.
 - `validateProject` reports problems and does not repair data. `diffProjects` needs unique IDs.
@@ -44,6 +45,9 @@ Connection
 ConnectionId
 ConnectionIdSchema
 ConnectionSchema
+IMPORT_LIMITS
+ImportContents
+ImportContentsSchema
 MaxHeightRule
 Rule
 ConstraintEffect
