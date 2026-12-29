@@ -27,7 +27,7 @@ jobs:
       cancel-in-progress: false
     runs-on: ubuntu-latest
     # Holds a Cloudflare token and runs only main code.
-    environment: production
+    environment: preview
     steps:
       - uses: actions/checkout@v7.0.1
         with:
