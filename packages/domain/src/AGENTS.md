@@ -61,6 +61,7 @@ EventDeltaSchema
 EventId
 EventIdSchema
 EventSchema
+FixedPosition
 GAP_REASON_PRECEDENCE
 Gap
 GapReason

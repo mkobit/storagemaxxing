@@ -49,16 +49,18 @@ const refused = (
   });
 };
 
-const fix = (
-  setting: "fixedPosition" | "fixedSize" | "fixedSpace",
-  value = true,
-) =>
+const fix = (setting: "fixedSize" | "fixedSpace", value = true) =>
   ({
     kind: "setPartSetting",
     placedPartId: ONE,
     setting,
     value,
   }) as const;
+
+const preferred = (item: PlacedPart): PlacedPart => ({
+  ...item,
+  settings: { ...item.settings, fixedPosition: "prefer" },
+});
 
 describe("add a part", () => {
   test("keeps the part where the user puts it and fills around it", () => {
@@ -76,7 +78,7 @@ describe("add a part", () => {
         position: at(42, 0),
         rotation: 0,
         settings: {
-          fixedPosition: false,
+          fixedPosition: "none",
           fixedSize: false,
           fixedSpace: false,
         },
@@ -142,7 +144,7 @@ describe("add a part", () => {
 });
 
 describe("move, rotate, and swap", () => {
-  test("a move makes the part a part of the user", () => {
+  test("a move makes the part a part of the user that prefers its position", () => {
     const from = filled();
     const auto = autoParts(from, "a")[0];
     const { plan, effects } = run(from, {
@@ -151,7 +153,7 @@ describe("move, rotate, and swap", () => {
       position: at(20, 20),
     });
     expect(partOf(plan, auto.id)).toEqual({
-      ...auto,
+      ...preferred(auto),
       origin: "user",
       position: at(20, 20),
     });
@@ -169,7 +171,7 @@ describe("move, rotate, and swap", () => {
     });
     expect(partsOf(plan, "a").map((item) => item.id)).not.toContain(ONE);
     expect(partsOf(plan, "b").find((item) => item.id === ONE)).toEqual({
-      ...partOf(start, "one"),
+      ...preferred(partOf(start, "one")),
       position: at(84, 42),
     });
     expect(effects.spaceEffects.map((e) => e.spaceId)).toEqual([A, B]);
@@ -276,24 +278,6 @@ describe("label and color", () => {
 });
 
 describe("placed part settings", () => {
-  test("a fixed position stops a move and a rotation until it is clear", () => {
-    const fixed = run(start, fix("fixedPosition")).plan;
-    const move = {
-      kind: "movePart",
-      placedPartId: ONE,
-      position: at(0, 42),
-    } as const;
-    const expected = { reason: "fixed-position", placedPartId: ONE } as never;
-    refused(move, expected, fixed);
-    refused(
-      { kind: "rotatePart", placedPartId: ONE, rotation: 90 },
-      expected,
-      fixed,
-    );
-    const free = run(fixed, fix("fixedPosition", false)).plan;
-    expect(partOf(run(free, move).plan, "one").position).toEqual(at(0, 42));
-  });
-
   test("a fixed size permits only a part of the same size", () => {
     const fixed = run(start, fix("fixedSize")).plan;
     const swap = (to: ReturnType<typeof part | typeof customPart>) =>

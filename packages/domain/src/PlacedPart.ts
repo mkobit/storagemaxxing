@@ -49,12 +49,24 @@ export const KeepTogetherSettingSchema = z
 export type KeepTogetherSetting = z.infer<typeof KeepTogetherSettingSchema>;
 
 /**
+ * How strongly a placed part stays at its position. `prefer`: the user moved it
+ * there by hand. `must`: the user pinned it, and only the user can release it.
+ *
+ * It holds the part on its base or grid, or on the space if the part is loose.
+ * It does not hold the part in a zone or a space: a pinned part moves with its
+ * base.
+ */
+const FixedPositionSchema = z.enum(["none", "prefer", "must"]);
+
+export type FixedPosition = z.infer<typeof FixedPositionSchema>;
+
+/**
  * Four independent settings of a placed part.
  * There is intentionally no single `locked` boolean.
  */
 export const PlacedPartSettingsSchema = z
   .object({
-    fixedPosition: z.boolean(),
+    fixedPosition: FixedPositionSchema,
     fixedSize: z.boolean(),
     fixedSpace: z.boolean(),
     keepTogether: KeepTogetherSettingSchema.optional(),
@@ -64,7 +76,7 @@ export const PlacedPartSettingsSchema = z
 export type PlacedPartSettings = z.infer<typeof PlacedPartSettingsSchema>;
 
 export const DEFAULT_PLACED_PART_SETTINGS: PlacedPartSettings = {
-  fixedPosition: false,
+  fixedPosition: "none",
   fixedSize: false,
   fixedSpace: false,
 };
@@ -148,7 +160,7 @@ export const isKeptOnRefill = (placedPart: PlacedPart): boolean => {
     placedPart.settings;
   return [
     placedPart.origin === "user",
-    fixedPosition,
+    fixedPosition !== "none",
     fixedSize,
     fixedSpace,
     keepTogether !== undefined,

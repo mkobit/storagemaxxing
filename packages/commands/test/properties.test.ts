@@ -156,7 +156,7 @@ const onObstruction =
         });
   };
 
-/** Some commands have to fail, for example for a part with a fixed position. */
+/** Some commands have to fail, for example for a pinned part. */
 const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
   addSpace: ({ number, one, group, space, newSize }) => ({
     kind: "addSpace",
@@ -258,10 +258,15 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     partColor: one(23, [null, createPartColor("#ff0000")]),
   }),
   removePart: ({ target }) => ({ kind: "removePart", placedPartId: target }),
+  setPartPinned: ({ target, number }) => ({
+    kind: "setPartPinned",
+    placedPartId: target,
+    pinned: number(25, 0, 2) > 0,
+  }),
   setPartSetting: ({ target, one, number }) => ({
     kind: "setPartSetting",
     placedPartId: target,
-    setting: one(24, ["fixedPosition", "fixedSize", "fixedSpace"] as const),
+    setting: one(24, ["fixedSize", "fixedSpace"] as const),
     value: number(25, 0, 2) > 0,
   }),
   keepPartsTogether: ({ space }) =>

@@ -45,7 +45,8 @@ describe("refill", () => {
   const cases: readonly (readonly [string, PlacedPart, boolean])[] = [
     ["a part from fill", part("x"), false],
     ["a part from the user", { ...part("x"), origin: fromUser }, true],
-    ["a fixed position", withSettings({ fixedPosition: true }), true],
+    ["a preferred position", withSettings({ fixedPosition: "prefer" }), true],
+    ["a pinned position", withSettings({ fixedPosition: "must" }), true],
     ["a fixed size", withSettings({ fixedSize: true }), true],
     ["a fixed space", withSettings({ fixedSpace: true }), true],
     [

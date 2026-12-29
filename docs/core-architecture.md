@@ -84,7 +84,7 @@ flowchart TD
     - `kind: "custom"` with explicit `width`, `depth`, and `height` in `Micrometres` for user-defined containers without a catalog part.
     - Shared fields: position relative to the space, rotation, optional user label, and optional `partColor`.
   - Two independent colors: `sizeColor` (derived for drawing only) and `partColor` (set by the user, included in the BOM).
-  - Four independent settings of a placed part: `fixedPosition`, `fixedSize`, `fixedSpace`, and `keepTogether`.
+  - Four independent settings of a placed part: `fixedPosition` (`none`, `prefer`, or `must`), `fixedSize`, `fixedSpace`, and `keepTogether`.
   - `keepTogether` MVP semantics: `mode: "adjacent"` for a group of two or more placed parts in the same area/space (must share an edge). If satisfying adjacency conflicts with a `fixedPosition` placed part or an `Obstruction`, `fill` keeps the fixed part and the obstruction intact and reports a constraint conflict effect.
   - `Divider`: linear wall segment geometry (`start`, `end`, `thickness`, `height`) for partitioning areas.
   - `Holder`: plug clearance zone stored separately from the physical body rectangle.
@@ -238,6 +238,11 @@ The items marked **provisional** are choices of the agent that the owner has not
 - Each `PlacedPart` has an `origin`: `auto` for a part from fill, or `user` for a part that the user added, moved, rotated, or swapped.
 - A refill keeps each part that has the origin `user`, a setting, a label, or a part color. It replaces only the other parts. **Provisional:** an edit of the user survives a refill without a lock.
 - Fill does not change a part that it keeps, and it does not move a part to another space.
+- A move by hand sets the fixed position to `prefer`. The command `setPartPinned` sets `must` and releases it. A move of a part with `must` fails with the reason `fixed-position`.
+- **Provisional:** `must` also refuses a rotation and a swap, also a swap for a part of the same size. The user can remove a pinned part, and a copy of a layout copies its pins.
+- **Provisional:** only a move sets `prefer`. An added, rotated, or swapped part keeps its strength, and a new part has `none`. A refill keeps it because its origin is `user`.
+- **Provisional:** a release gives `prefer` to a part with the origin `user`, and `none` to a part from fill, so the next refill can replace that part.
+- **Provisional:** if two parts overlap, the conflict names the part with the stronger position. A conflict of a part with `prefer` or `must` is about its setting `fixedPosition`.
 - Parts that the refill keeps can overlap each other, cover an obstruction, or go past the space. They stay, and the result reports a conflict.
 - Each command that changes a space, a rule, or a part refills the affected spaces.
 

@@ -4,6 +4,7 @@ import {
 } from "@storagemaxxing/domain/Ids";
 import {
   DEFAULT_PLACED_PART_SETTINGS,
+  type FixedPosition,
   type PlacedPart,
 } from "@storagemaxxing/domain/PlacedPart";
 import type { Space } from "@storagemaxxing/domain/Planning";
@@ -51,11 +52,25 @@ const editPart = (
 const withoutRefill = (draft: Draft): Draft =>
   draft.ok ? { ...draft, refill: "none" } : draft;
 
-const refuseFixedPosition = ({
-  id,
-  settings,
-}: PlacedPart): PlanFailure | null =>
-  settings.fixedPosition
+const withFixedPosition = (
+  placedPart: PlacedPart,
+  fixedPosition: FixedPosition,
+): PlacedPart => ({
+  ...placedPart,
+  settings: { ...placedPart.settings, fixedPosition },
+});
+
+/** A released part goes back to what it was: placed by the user, or by fill. */
+const releasePin = (placedPart: PlacedPart): PlacedPart =>
+  placedPart.settings.fixedPosition === "must"
+    ? withFixedPosition(
+        placedPart,
+        placedPart.origin === "user" ? "prefer" : "none",
+      )
+    : placedPart;
+
+const refusePinned = ({ id, settings }: PlacedPart): PlanFailure | null =>
+  settings.fixedPosition === "must"
     ? failure({ reason: "fixed-position", placedPartId: id })
     : null;
 
@@ -67,6 +82,7 @@ export const partHandlers: Pick<
   | "swapPart"
   | "setPartLabel"
   | "setPartColor"
+  | "setPartPinned"
   | "setPartSetting"
   | "removePart"
 > = {
@@ -97,9 +113,13 @@ export const partHandlers: Pick<
     const found = findPart(project, placedPartId);
     if (found === undefined) return unknownTarget("placedPart", placedPartId);
     const { placedPart, space } = found;
-    const moved: PlacedPart = { ...placedPart, origin: "user", position };
+    const moved: PlacedPart = {
+      ...withFixedPosition(placedPart, "prefer"),
+      origin: "user",
+      position,
+    };
     if (spaceId === undefined || spaceId === space.id) {
-      return editPart(project, placedPartId, () => moved, refuseFixedPosition);
+      return editPart(project, placedPartId, () => moved, refusePinned);
     }
     if (findSpace(project, spaceId) === undefined) {
       return unknownTarget("space", spaceId);
@@ -114,7 +134,7 @@ export const partHandlers: Pick<
       ),
     );
     return (
-      refuseFixedPosition(placedPart) ??
+      refusePinned(placedPart) ??
       draftOf(
         updateSpace(removed, spaceId, (to) =>
           withPlacedParts(to, [...to.layout.placedParts, moved]),
@@ -128,7 +148,7 @@ export const partHandlers: Pick<
       project,
       placedPartId,
       (placedPart) => ({ ...placedPart, origin: "user", rotation }),
-      refuseFixedPosition,
+      refusePinned,
     ),
 
   swapPart: (project, { placedPartId, part }, { catalog }) =>
@@ -142,6 +162,7 @@ export const partHandlers: Pick<
       }),
       (placedPart) =>
         refusePartChoice(part, catalog) ??
+        refusePinned(placedPart) ??
         (placedPart.settings.fixedSize &&
         !hasSameSize(placedPart, part, catalog)
           ? failure({ reason: "fixed-size", placedPartId })
@@ -160,6 +181,11 @@ export const partHandlers: Pick<
       editPart(project, placedPartId, ({ partColor: _old, ...placedPart }) =>
         partColor === null ? placedPart : { ...placedPart, partColor },
       ),
+    ),
+
+  setPartPinned: (project, { placedPartId, pinned }) =>
+    editPart(project, placedPartId, (placedPart) =>
+      pinned ? withFixedPosition(placedPart, "must") : releasePin(placedPart),
     ),
 
   setPartSetting: (project, { placedPartId, setting, value }) =>
