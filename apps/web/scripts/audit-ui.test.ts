@@ -316,6 +316,79 @@ describe("audit-ui", () => {
       );
     });
 
+    // Runs the in-page layout measurement against a real DOM with a fixed pane
+    // tree, and returns the squished-pane messages from the report.
+    async function squishedFindingsFor(
+      paneWidths: ReadonlyArray<{
+        readonly testId: string;
+        readonly width: number;
+        readonly shown: boolean;
+      }>,
+    ): Promise<readonly string[]> {
+      const { deps, written } = createMockAuditDeps(0);
+      const page = deps.createPage!({ viewport: { width: 1280, height: 800 } });
+      const evaluate = async (
+        fn: (arg?: unknown) => unknown,
+        arg?: unknown,
+      ): Promise<unknown> =>
+        typeof arg === "boolean"
+          ? fn(arg)
+          : { scrollWidth: 1280, innerWidth: 1280 };
+      const panes = paneWidths.map(({ testId, width, shown }) => {
+        const wrapper = document.createElement("div");
+        wrapper.style.display = shown ? "block" : "none";
+        const pane = document.createElement("div");
+        pane.dataset["testid"] = testId;
+        pane.getBoundingClientRect = () =>
+          new DOMRect(0, 0, shown ? width : 0, 0);
+        wrapper.append(pane);
+        return wrapper;
+      });
+      document.body.replaceChildren(...panes);
+
+      await runCli(["--walkthrough", "--url=http://127.0.0.1:4173"], {
+        ...deps,
+        createPage: () => ({ ...page, evaluate }) as unknown as WebViewPage,
+      });
+
+      // Other test files share this document.
+      document.body.replaceChildren();
+
+      const [, content] = [...written.entries()].find(([k]) =>
+        k.endsWith("walkthrough-report.json"),
+      )!;
+      const report = JSON.parse(content) as WalkthroughReport;
+      return (report.viewports[0]?.steps[0]?.confusionFindings ?? [])
+        .filter((f) => f.kind === "squished-main-pane")
+        .map((f) => f.message);
+    }
+
+    it("measures the shown pane, not a hidden pane that stays mounted", async () => {
+      expect(
+        await squishedFindingsFor([
+          { testId: "layout-viewport", width: 800, shown: false },
+          { testId: "bom-panel", width: 800, shown: true },
+        ]),
+      ).toEqual([]);
+    });
+
+    it("flags a shown pane that is squished", async () => {
+      expect(
+        await squishedFindingsFor([
+          { testId: "layout-viewport", width: 800, shown: false },
+          { testId: "bom-panel", width: 50, shown: true },
+        ]),
+      ).toEqual(["Main pane width 50px is below 200px"]);
+    });
+
+    it("flags a 0 px pane when each mounted pane is hidden", async () => {
+      expect(
+        await squishedFindingsFor([
+          { testId: "layout-viewport", width: 800, shown: false },
+        ]),
+      ).toEqual(["Main pane width 0px is below 200px"]);
+    });
+
     it("exits early without launching browser when --help is passed", async () => {
       const { deps, written, screenshots, state } = createMockAuditDeps(0);
       await runCli(["--help"], deps);

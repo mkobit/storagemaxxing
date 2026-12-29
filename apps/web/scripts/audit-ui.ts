@@ -324,11 +324,16 @@ async function collectLayoutMetricsSnapshot(
   expectActiveCanvas: boolean,
 ): Promise<LayoutMetricsSnapshot> {
   return page.evaluate((spaceActive) => {
-    const mainPaneEl = [
-      document.querySelector('[data-testid="layout-viewport"]'),
-      document.querySelector('[data-testid="bom-panel"]'),
-      document.querySelector('[data-testid="options-panel"]'),
-    ].find((el) => el instanceof HTMLElement && el.closest(".hidden") === null);
+    // The layout viewport stays mounted while another tab hides it, so measure
+    // the pane that is shown. If no pane is shown, measure a hidden one, so that
+    // the report still shows 0px.
+    const panes = ["layout-viewport", "bom-panel", "options-panel"].flatMap(
+      (testId) => {
+        const el = document.querySelector(`[data-testid="${testId}"]`);
+        return el instanceof HTMLElement ? [el] : [];
+      },
+    );
+    const mainPaneEl = panes.find((el) => el.checkVisibility()) ?? panes[0];
     const mainPaneWidth = mainPaneEl
       ? Math.round(mainPaneEl.getBoundingClientRect().width)
       : null;
@@ -371,7 +376,6 @@ async function collectLayoutMetricsSnapshot(
       if (
         style.display === "none" ||
         style.visibility === "hidden" ||
-        el.closest(".hidden") !== null ||
         !el.checkVisibility() ||
         el.closest("details:not([open])") !== null
       ) {
