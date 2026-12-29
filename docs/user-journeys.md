@@ -132,7 +132,7 @@ Grid systems, mixed systems, and later stacking add to this journey. They do not
 
 The data model must include zones and bases from milestone 1, also when the user sees only one zone.
 
-The shared core is the surface, zone, grid, base, placed part, and BOM, with saved plans.
+The shared core is the space, zone, grid, base, placed part, and BOM, with saved plans.
 Complete it first, because the chest and the desk both use it.
 
 ## Out of scope

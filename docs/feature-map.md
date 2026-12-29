@@ -15,7 +15,7 @@ If this map does not agree with one of them, correct this map.
 
 | Feature set    | The question it answers                 | Objects that it changes                      | Milestone                  | Package                              |
 | -------------- | --------------------------------------- | -------------------------------------------- | -------------------------- | ------------------------------------ |
-| Measure        | What do I have to fill?                 | Project, Group, Surface, SurfaceShape, Zone  | 1; groups and zones in 2a  | `domain`, `commands`                 |
+| Measure        | What do I have to fill?                 | Project, Group, Space, SpaceType, Zone       | 1; groups and zones in 2a  | `domain`, `commands`                 |
 | Arrange        | What goes where?                        | Layout, LayoutGrid, Base, PlacedPart         | 1                          | `fill`, `commands`                   |
 | Rules          | What must stay true?                    | Rule                                         | 1; group and zone in 2a    | `domain`, `commands`                 |
 | Inventory      | What can I use, and how many?           | InventoryItem, imported systems              | 1                          | `domain`, `commands`, `project-file` |
@@ -37,7 +37,7 @@ If two feature sets compete for screen space or time, the higher row in this ord
 
 - **Measure and Arrange:** a measurement changes rarely. A placed part changes often. Do not mix the two edit actions in one control.
 - **Rules and Arrange:** a rule says what must be true. It never moves a part by itself. Fill reads the rules and moves the parts.
-- **Rules and settings:** a rule is on a project, a group, a surface, or a zone. A setting, for example a fixed position, is on one placed part.
+- **Rules and settings:** a rule is on a project, a group, a space, or a zone. A setting, for example a fixed position, is on one placed part.
 - **Rules and part facts:** a rule comes from the user. A pitch, a clearance, or a mount comes from the catalog, and the user cannot edit it as a rule.
 - **Inventory and Rules:** the inventory is a hard limit on the number of each part, for the full project. The user changes the count in the inventory, and not in a rule.
 - **Inventory and BOM:** the inventory limits what fill can use. The BOM lists what the user must still buy.
@@ -47,7 +47,7 @@ If two feature sets compete for screen space or time, the higher row in this ord
 - **BOM and the workspace:** the BOM is the last action. It does not have a permanent place in the workspace.
 - **History and Save and share:** history belongs to one project on one device. A shared link does not include it.
 - **Draw channels and Optimize:** drawing records what the user wants, and needs no solver. Optimize proposes a better network, and the user accepts or rejects it. It does not move a pinned part.
-- **All planners:** fill, dividers, and channels use the same surfaces, zones, rules, and BOM. A new planner does not add a second rule system.
+- **All planners:** fill, dividers, and channels use the same spaces, zones, rules, and BOM. A new planner does not add a second rule system.
 
 ## Objects in the UI
 
@@ -55,26 +55,26 @@ This table supports object-oriented UX: design the objects first, then the scree
 An object looks the same and has the same actions in each place where it appears.
 It covers milestones 1 and 2a. The [domain model](domain-model.md) defines each object.
 
-| Object, in the words of the user | Contains                                   | Always shows                                                                            | Actions                                                                                                                 | Feature set |
-| -------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | ----------- |
-| Project                          | Groups, drawers, inventory, rules, changes | Name, units                                                                             | Rename, change units, add a group or a drawer, share, open the BOM, undo, redo                                          | Measure     |
-| Group (chest or room)            | Drawers, rules                             | Name, number of drawers                                                                 | Rename, add a drawer, compare systems, open the BOM, remove                                                             | Measure     |
-| Drawer, counter, or desk         | Zones, bases, bins, rules                  | Name, width × depth × height, shared size, totals of 100%                               | Rename, resize (all or only this one), move to a group, add a zone, add a bin, copy the layout, compare systems, remove | Measure     |
-| Zone                             | Zones, rules                               | Name, size, "Blocked" or its height limit, its use and empty space                      | Add a bin, rename, move, resize, split, merge, block, set a height limit, use a system, leave open, add a rule, remove  | Measure     |
-| Base                             | Nothing                                    | Type, size in cells, tile seams while the user edits it                                 | Slide with its bins, change the type, set the largest tile, align only, remove                                          | Arrange     |
-| Bin                              | Nothing                                    | Size in cells, real size, label if it has one, system icon, type color, part color, pin | Move, rotate, swap, pin, fix size, fix drawer, keep together, label, set part color, remove                             | Arrange     |
-| Rule                             | Nothing                                    | Its text, where it applies, must or prefer, met or not met                              | Show how it is met in each drawer, edit, change where it applies, remove                                                | Rules       |
-| Inventory item                   | Nothing                                    | Pack or part, count, number placed and left over by size, have or may buy               | Change the count, correct a size, drag a left-over bin into a drawer, remove                                            | Inventory   |
-| System                           | Parts, packs                               | Name, print or buy, result for the selected drawer or group                             | Use here                                                                                                                | Compare     |
-| Catalog part                     | Nothing                                    | Name, size, how it mounts, source, price                                                | Add, use as a replacement                                                                                               | Catalog     |
-| BOM item                         | Nothing                                    | Part, dimensions, count, part color, price status, link                                 | Replace the link                                                                                                        | BOM         |
-| Change                           | Nothing                                    | What changed, effect on each drawer, current or undone                                  | Go to this state                                                                                                        | History     |
+| Object, in the words of the user | Contains                                   | Always shows                                                                               | Actions                                                                                                                 | Feature set |
+| -------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------- | ----------- |
+| Project                          | Groups, drawers, inventory, rules, changes | Name, units                                                                                | Rename, change units, add a group or a drawer, share, open the BOM, undo, redo                                          | Measure     |
+| Group (chest or room)            | Drawers, rules                             | Name, number of drawers                                                                    | Rename, add a drawer, compare systems, open the BOM, remove                                                             | Measure     |
+| Space: drawer, shelf, counter    | Zones, bases, bins, rules                  | Name, width × depth × height, shared size, totals of 100%                                  | Rename, resize (all or only this one), move to a group, add a zone, add a bin, copy the layout, compare systems, remove | Measure     |
+| Zone                             | Zones, rules                               | Name, size, "Blocked" or its height limit, its use and unused area                         | Add a bin, rename, move, resize, split, merge, block, set a height limit, use a system, leave open, add a rule, remove  | Measure     |
+| Base                             | Nothing                                    | Type, size in cells, tile seams while the user edits it                                    | Slide with its bins, change the type, set the largest tile, align only, remove                                          | Arrange     |
+| Bin                              | Nothing                                    | Size in cells, real size, label if it has one, system icon, drawing color, real color, pin | Move, rotate, swap, pin, fix size, fix drawer, keep together, set its look (label, real color), remove                  | Arrange     |
+| Rule                             | Nothing                                    | Its text, where it applies, must or prefer, met or not met                                 | Show how it is met in each drawer, edit, change where it applies, remove                                                | Rules       |
+| Inventory item                   | Nothing                                    | Pack or part, count, number placed and left over by size, have or may buy                  | Change the count, correct a size, drag a left-over bin into a drawer, remove                                            | Inventory   |
+| System                           | Parts, packs                               | Name, print or buy, result for the selected drawer or group                                | Use here                                                                                                                | Compare     |
+| Part (the type)                  | Nothing                                    | Name, size, how it mounts, source, price                                                   | Add, use as a replacement, set the look of the type                                                                     | Catalog     |
+| BOM item                         | Nothing                                    | Part, dimensions, count, real color, price status, link                                    | Replace the link                                                                                                        | BOM         |
+| Change                           | Nothing                                    | What changed, effect on each drawer, current or undone                                     | Go to this state                                                                                                        | History     |
 
-The app calculates empty space, BOM items, and system results. The user cannot edit them directly.
+The app calculates unused area, BOM items, and system results. The user cannot edit them directly.
 "Must or prefer" does not apply to a height limit or to "leave open".
 When a zone uses Gridfinity, show the zone and its base together. Do not add a panel for layers in milestone 1.
 
-These are not objects: empty space, because it is what is left in a zone after the bins are placed; a layout, because the user edits it through the drawer; a grid, because the user sees it through the base or "align only"; and a shared size, a mount, and a tile, because each one is a property of another object.
+These are not objects: unused area, because it is what is left in a zone after the bins are placed; a layout, because the user edits it through the drawer; a grid, because the user sees it through the base or "align only"; and a shared size, a mount, and a tile, because each one is a property of another object.
 
 ## Not a feature
 
