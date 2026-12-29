@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { OutlineSchema } from "@storagemaxxing/geometry/Outline";
 import {
+  PartIdSchema,
   RuleIdSchema,
   KeepTogetherGroupIdSchema,
   PlacedPartIdSchema,
@@ -44,6 +45,8 @@ export const ConflictReasonSchema = z.enum([
   "count-not-met",
   "crosses-zone-edge",
   "left-open",
+  /** More of a part is placed than the inventory has. */
+  "above-inventory-count",
 ]);
 
 export type ConflictReason = z.infer<typeof ConflictReasonSchema>;
@@ -51,7 +54,7 @@ export type ConflictReason = z.infer<typeof ConflictReasonSchema>;
 /**
  * What an effect is about. `placedPart` is a part without a related setting,
  * for example one of two user parts that overlap. `zone` is a zone that goes
- * outside its space.
+ * outside its space. `inventory` is the count of one part, for the project.
  */
 const ConstraintTargetSchema = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("rule"), ruleId: RuleIdSchema }).readonly(),
@@ -72,6 +75,7 @@ const ConstraintTargetSchema = z.discriminatedUnion("kind", [
       zoneId: ZoneIdSchema,
     })
     .readonly(),
+  z.object({ kind: z.literal("inventory"), partId: PartIdSchema }).readonly(),
   z
     .object({
       kind: z.literal("keepTogether"),

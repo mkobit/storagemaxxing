@@ -11,7 +11,7 @@ The new plan layer is separate from that state. The app does not use it before t
 - `createPlanStore` (`PlanStore.ts`) — The open plan (`state`) and all that the UI can do with a project (`actions`).
 - `createIndexedDbPlanStorage` (`IndexedDbPlanStorage.ts`) — The `PlanStorage` (`PlanStorage.ts`) in the database `storagemaxxing-plans`.
 - `browserPlanEnvironment` (`planEnvironment.ts`) — Random IDs, ID seeds, and the clock.
-- `createPlanViews` (`planViews.ts`) — The BOM, cost, CSV, gaps, conflicts, quantity rules, and system comparison of a space, a group, or a project.
+- `createPlanViews` (`planViews.ts`) — The BOM, cost, CSV, gaps, conflicts, quantity rules, and system comparison of a space, a group, or a project, and the used and left-over parts of the inventory.
 - `PlanState.ts` — The state and the result types of the actions.
 
 ```ts

@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { createPartColor } from "@storagemaxxing/domain/Colors";
 import {
+  inventoryItemId,
   packId,
   partId,
   placedPartId,
@@ -14,6 +15,7 @@ import type { InventoryType } from "@storagemaxxing/domain/Inventory";
 import { listPartCounts } from "@storagemaxxing/domain/PartCounts";
 import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import type { Project } from "@storagemaxxing/domain/Project";
+import { spaceScope } from "@storagemaxxing/domain/Scope";
 import { drawerBins, importedSystemOf } from "@storagemaxxing/domain/testing";
 import { inchesToUm, mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { applyCommand } from "../src/applyCommand";
@@ -362,6 +364,94 @@ describe("the count of a part", () => {
   });
 });
 
+describe("the count and the automatic parts", () => {
+  const boxesIn = (plan: Plan, id: string) =>
+    partsOf(plan, id).filter(
+      (item) => item.kind === "catalog" && item.partId === SMALL,
+    );
+  /** A drawer has room for 12 small boxes. Drawer C has only Gridfinity. */
+  const withCount = (count: number, first: readonly PlacedPart[] = []) =>
+    filled({
+      ...chest(
+        [drawer("a", first), drawer("b"), drawer("c")],
+        [
+          rule("boxes", systems(boxes.id)),
+          rule("bins", systems("gridfinity"), spaceScope(C)),
+        ],
+      ),
+      importedSystems: [boxes],
+      inventory: [[SMALL, count] as const, [LARGE, 0] as const].map(
+        ([name, limit]) => ({
+          id: inventoryItemId(name),
+          type: { kind: "part", partId: name },
+          count: limit,
+          owned: true,
+        }),
+      ),
+    });
+  const counts = (plan: Plan) => [
+    boxesIn(plan, "a").length,
+    boxesIn(plan, "b").length,
+  ];
+
+  test("an added part replaces an automatic part when none is left", () => {
+    const start = withCount(14);
+    expect(counts(start)).toEqual([12, 2]);
+    const plan = expectOneEvent(start, addPart(SMALL, B));
+    expect(countOf(plan, SMALL)).toMatchObject({ used: 14, missing: 0 });
+    expect(boxesIn(plan, "b").map((item) => item.origin)).toEqual([
+      "user",
+      "auto",
+    ]);
+  });
+
+  test("a part that the user moves uses the same count", () => {
+    const start = withCount(14);
+    const plan = expectOneEvent(start, {
+      kind: "movePart",
+      placedPartId: boxesIn(start, "a")[0].id,
+      position: at(80, 50),
+      spaceId: B,
+    });
+    expect(countOf(plan, SMALL)).toMatchObject({ used: 14, missing: 0 });
+  });
+
+  test("a change of one drawer refills only the drawers that share it", () => {
+    const start = withCount(14, [placed("mine", SMALL, 0, 0)]);
+    const { plan, effects } = run(start, {
+      kind: "addRule",
+      scope: spaceScope(A),
+      strength: "hard",
+      content: { kind: "leaveOpen" },
+    });
+    // The part of the user stays, and drawer B gets the others.
+    expect(counts(plan)).toEqual([1, 12]);
+    expect(partOf(plan, "mine")).toEqual(partOf(start, "mine"));
+    expect(effects.spaceEffects.map((item) => item.spaceId)).toEqual([A, B]);
+    expect(partsOf(plan, "c")).toEqual(partsOf(start, "c"));
+  });
+
+  test("a new count adds or removes automatic parts", () => {
+    const start = withCount(14, [placed("mine", SMALL, 0, 0)]);
+    const change = (count: number): PlanCommand => ({
+      kind: "changeInventoryItem",
+      inventoryItemId: inventoryItemId(SMALL),
+      count,
+    });
+    expect(counts(expectOneEvent(start, change(20)))).toEqual([12, 8]);
+    expect(counts(expectOneEvent(start, change(5)))).toEqual([5, 0]);
+    const { plan, effects } = run(start, change(0));
+    expect(counts(plan)).toEqual([1, 0]);
+    expect(effects.constraintEffects).toContainEqual(
+      expect.objectContaining({
+        reason: "above-inventory-count",
+        target: { kind: "inventory", partId: SMALL },
+        placedPartIds: ["mine"],
+      }),
+    );
+  });
+});
+
 describe("an imported system", () => {
   test("gives its parts to the rules, the fill, and the user", () => {
     const imported = run(planOf(chest([drawer("a")], [])), {
@@ -423,7 +513,7 @@ describe("an imported system", () => {
       ...chest([drawer("a")], [rule("systems", systems(boxes.id))]),
       importedSystems: [boxes, drawerBins],
     };
-    const start = [
+    const planned = [
       addItem(MIXED),
       addItem({ kind: "part", partId: LARGE }, 3),
       addItem(PACK_25),
@@ -435,9 +525,10 @@ describe("an imported system", () => {
       },
     ].reduce(
       (plan: Plan, command) => run(plan, command as PlanCommand).plan,
-      // Without the rule, but with the parts that it gave.
-      planOf({ ...filled(project).project, rules: [] }),
+      filled(project),
     );
+    // Without the rule, but with the parts that it gave.
+    const start = planOf({ ...planned.project, rules: [] });
     const usesBoxes = (plan: Plan) =>
       partsOf(plan, "a").some(
         (item) =>

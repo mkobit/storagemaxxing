@@ -54,12 +54,11 @@ test("paste a document, see its bins in the drawers, save, and undo it", async (
           item.kind === "catalog" && isIdInSystem(system.id, item.partId),
       ),
   ).toBe(true);
-  // Fill does not know the inventory count yet, so each drawer is full. With
-  // sm-td24.24: 25 bins in all drawers, and `used` is equal to `count`.
-  expect(placed.map((items) => items.length)).toEqual([14, 14, 14]);
+  // The drawers together use each bin of the inventory, and no more.
+  expect(placed.flat().length).toBe(25);
   const counts = listPartCounts(project, []);
   expect(counts.map(({ count }) => count)).toEqual([3, 6, 8, 8]);
-  expect(counts.every(({ left }) => left === 0)).toBe(true);
+  expect(counts.map(({ used }) => used)).toEqual([3, 6, 8, 8]);
 
   expect(tab.actions.runCommand(command)).toEqual({
     kind: "refused",

@@ -92,7 +92,10 @@ type FailureDetail =
     }
   /** A count in each space is only for a project or a group. */
   | { readonly reason: "per-space-not-allowed"; readonly scope: Scope }
-  /** `needed` is the number of placed parts that the command would give. */
+  /**
+   * `needed` is the number of parts that the command would give, without the
+   * automatic parts, which a refill can remove.
+   */
   | {
       readonly reason: "above-inventory-count";
       readonly parts: readonly {
