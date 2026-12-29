@@ -18,6 +18,9 @@ It does not calculate a BOM, save data, or read the clock.
 - A move by hand sets the fixed position to `prefer`. Only `setPartPinned` sets `must`, and it also releases it. `must` prevents a move, a rotation, and a swap. Fixed size prevents a swap to a different width, depth, or height. Fixed space prevents a move to another space. Remove and copy are possible, because the user names the part or the space.
 - A resize that leaves no space for an area fails with `area-would-disappear`. It does not remove the area and its rules silently.
 - `copyLayout` replaces the parts and grids of the target. All copied parts get the origin `user`, so a refill keeps them. A grid keeps its origin, but all grids become grids of the user when one does not start at the corner of an area of the target. Connections and cable routes are not copied yet; the desk milestone must add them.
+- `applyCommand` refuses each command that places more of a part than the inventory has (`inventoryLimit.ts`). A handler does not check it. Automatic parts count too. A lower count is accepted, and the placed parts stay.
+- `removeInventoryItem` keeps the placed parts. `removeImportedSystem` fails with `system-in-use` while a rule or a kept part names the system. In other cases, its inventory items, looks, links, and automatic parts go away with it.
+- A command gets the built-in catalog in its context. Use `projectCatalog` with the project before or after the change to find the imported parts.
 - IDs come from `idSeed`: `seed.0` for an entity of a command, and `seed-0` for a part from fill.
 - A length in a command is not more than 10 m, so that all sums and areas are exact.
 
@@ -57,6 +60,8 @@ fitAreas
 gridHandlers
 groupHandlers
 hasSameSize
+importHandlers
+inventoryHandlers
 joinRects
 jumpToEvent
 keepTogetherHandlers
@@ -68,6 +73,7 @@ planEffects
 projectHandlers
 redo
 refillDraft
+refuseAboveInventory
 refusePartChoice
 ruleHandlers
 sharedFields

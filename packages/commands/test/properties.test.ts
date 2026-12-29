@@ -5,6 +5,7 @@ import {
   areaId,
   gridId,
   gridInstallationId,
+  inventoryItemId,
   obstructionId,
   partId,
   placedPartId,
@@ -12,6 +13,7 @@ import {
   type PlacedPartId,
   type SpaceId,
 } from "@storagemaxxing/domain/Ids";
+import { importedPartId } from "@storagemaxxing/domain/ImportedSystem";
 import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import {
   createEmptyLayout,
@@ -26,6 +28,7 @@ import {
   spaceScope,
   type Scope,
 } from "@storagemaxxing/domain/Scope";
+import { drawerBins, importedSystemOf } from "@storagemaxxing/domain/testing";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { applyCommand } from "../src/applyCommand";
 import { jumpToEvent, redo, undo } from "../src/navigateHistory";
@@ -68,12 +71,20 @@ const pickFor = (seed: number): Pick => {
   };
 };
 
+const boxes = importedSystemOf({
+  key: "boxes",
+  parts: { small: [1, 1, 1] },
+  packs: { ten: { small: 10 } },
+});
+const BOX = importedPartId(boxes.id, "small");
+
 const PARTS = [
   part("gridfinity-1x1x1"),
   part("gridfinity-2x1x2"),
   part("schaller-1x1x2"),
   customPart(30, 25),
   part("unknown"),
+  part(BOX),
 ];
 
 const KINDS = PlanCommandSchema.options.map(
@@ -299,6 +310,49 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
       : null,
   removeRule: ({ rule }) =>
     rule ? { kind: "removeRule", ruleId: rule.id } : null,
+  addInventoryItem: ({ one, number }) => ({
+    kind: "addInventoryItem",
+    type: one(31, [
+      { kind: "part", partId: partId("gridfinity-1x1x1") } as const,
+      { kind: "part", partId: BOX } as const,
+      { kind: "pack", packId: boxes.packs[0].id } as const,
+    ]),
+    count: number(32, 0, 3),
+    owned: number(33, 0, 1) === 0,
+  }),
+  changeInventoryItem: ({ project, one, number }) =>
+    project.inventory.length === 0
+      ? null
+      : {
+          kind: "changeInventoryItem",
+          inventoryItemId: one(31, project.inventory).id,
+          count: number(32, 0, 30),
+        },
+  removeInventoryItem: ({ project, one }) =>
+    project.inventory.length === 0
+      ? null
+      : {
+          kind: "removeInventoryItem",
+          inventoryItemId: one(31, project.inventory).id,
+        },
+  addImportedSystem: ({ one }) => ({
+    kind: "addImportedSystem",
+    system: one(31, [drawerBins, boxes]),
+  }),
+  removeImportedSystem: ({ one }) => ({
+    kind: "removeImportedSystem",
+    systemId: one(31, [drawerBins, boxes]).id,
+  }),
+  correctPartSize: ({ number }) => ({
+    kind: "correctPartSize",
+    partId: BOX,
+    height: mmToUm(number(31, 20, 30)),
+  }),
+  setTypeLook: ({ one }) => ({
+    kind: "setTypeLook",
+    partId: partId("gridfinity-1x1x1"),
+    label: one(31, [null, "Screws", "Nails"]),
+  }),
   replacePartLink: ({ one }) => ({
     kind: "replacePartLink",
     partId: partId("gridfinity-1x1x1"),
@@ -452,6 +506,15 @@ const base: Plan = {
   project: {
     ...filledDrawers.project,
     spaces: [...filledDrawers.project.spaces, emptyDrawer],
+    importedSystems: [boxes],
+    inventory: [
+      {
+        id: inventoryItemId("boxes"),
+        type: { kind: "part", partId: BOX },
+        count: 2,
+        owned: true,
+      },
+    ],
   },
 };
 
@@ -468,7 +531,7 @@ type Trace = {
   readonly plans: readonly Plan[];
 };
 
-const STEPS = 25;
+const STEPS = 30;
 
 const traceOf = (seed: number): Trace =>
   Array.from({ length: STEPS }).reduce<Trace>(

@@ -13,6 +13,10 @@ import type {
   SpaceId,
   SpaceTypeId,
 } from "./Ids";
+import {
+  missingImportIssues,
+  type MissingImportIssue,
+} from "./ImportValidation";
 import type { Space } from "./Planning";
 import { listScopeSpaces, type Project } from "./Project";
 import type { Scope } from "./Scope";
@@ -28,10 +32,13 @@ type IdentifiedEntity =
   | "gridInstallation"
   | "divider"
   | "connection"
-  | "cableRoute";
+  | "cableRoute"
+  | "importedSystem"
+  | "inventoryItem";
 
 /** One reason why a project is not consistent. */
 export type ProjectIssue =
+  | MissingImportIssue
   | {
       readonly kind: "duplicate-id";
       readonly entity: IdentifiedEntity;
@@ -114,6 +121,8 @@ const duplicateIssues = (project: Project): readonly ProjectIssue[] => [
   ...duplicates("space", project.spaces),
   ...duplicates("rule", project.rules),
   ...duplicates("placedPart", allPlacedParts(project)),
+  ...duplicates("importedSystem", project.importedSystems),
+  ...duplicates("inventoryItem", project.inventory),
   ...project.spaces.flatMap(spaceDuplicates),
 ];
 
@@ -216,4 +225,5 @@ export const validateProject = (project: Project): readonly ProjectIssue[] => [
   ...project.spaces.flatMap((space) => spaceIssues(project, space)),
   ...scopeIssues(project),
   ...keepTogetherIssues(project),
+  ...missingImportIssues(project),
 ];

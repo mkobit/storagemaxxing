@@ -1,8 +1,8 @@
 import { inchesToUm } from "@storagemaxxing/geometry/Micrometres";
-import type { Attribution } from "./Attribution";
-import type { CatalogLink } from "./CatalogLink";
-import { ContainerPartSchema, type Part } from "./Part";
-import { SystemSchema, type System } from "./System";
+import type { Attribution } from "@storagemaxxing/domain/Attribution";
+import type { CatalogLink } from "@storagemaxxing/domain/CatalogLink";
+import { ContainerPartSchema, type Part } from "@storagemaxxing/domain/Part";
+import { SystemSchema, type System } from "@storagemaxxing/domain/System";
 
 const ATTRIBUTION: Attribution = {
   author: "Schaller Corporation",
@@ -24,6 +24,7 @@ export const SCHALLER_SYSTEM: System = SystemSchema.parse({
   attribution: ATTRIBUTION,
   gridIds: [],
   hardware: [],
+  packs: [],
   links: LINKS,
 });
 

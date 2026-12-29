@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { PartIdSchema, SystemIdSchema } from "@storagemaxxing/domain/Ids";
+import { PartIdSchema, SystemIdSchema } from "./Ids";
 import { AttributionSchema } from "./Attribution";
 import { NonNegativeLengthSchema } from "./CatalogLength";
 import { CatalogLinkSchema } from "./CatalogLink";

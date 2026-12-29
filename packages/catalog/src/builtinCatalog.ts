@@ -14,8 +14,8 @@ import {
 import { SCHALLER_PARTS, SCHALLER_SYSTEM } from "./builtinSchaller";
 import type { Grid } from "./Grid";
 import type { GridTile } from "./GridTile";
-import type { Part } from "./Part";
-import type { System } from "./System";
+import type { Part } from "@storagemaxxing/domain/Part";
+import type { System } from "@storagemaxxing/domain/System";
 
 export const BUILTIN_SYSTEMS: readonly System[] = [
   SCHALLER_SYSTEM,

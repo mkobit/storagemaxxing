@@ -1,7 +1,7 @@
 import { findGridById } from "@storagemaxxing/catalog/catalogLookup";
 import { occupiedLength } from "@storagemaxxing/catalog/Clearance";
 import type { Grid } from "@storagemaxxing/catalog/Grid";
-import type { ContainerPart } from "@storagemaxxing/catalog/Part";
+import type { ContainerPart } from "@storagemaxxing/domain/Part";
 import type { GridId } from "@storagemaxxing/domain/Ids";
 
 /** The grid need of one orientation. A span is the room that its cells need. */

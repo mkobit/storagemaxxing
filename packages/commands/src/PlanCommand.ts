@@ -9,12 +9,22 @@ import {
   RuleIdSchema,
   GridInstallationIdSchema,
   GroupIdSchema,
+  InventoryItemIdSchema,
   ObstructionIdSchema,
   PartIdSchema,
   PlacedPartIdSchema,
   SpaceIdSchema,
   SpaceTypeIdSchema,
+  SystemIdSchema,
 } from "@storagemaxxing/domain/Ids";
+import {
+  ImportedSystemSchema,
+  type ImportedPart,
+} from "@storagemaxxing/domain/ImportedSystem";
+import {
+  InventoryCountSchema,
+  InventoryTypeSchema,
+} from "@storagemaxxing/domain/Inventory";
 import { PartLinkSchema } from "@storagemaxxing/domain/PartLinks";
 import {
   ParamValueSchema,
@@ -406,6 +416,76 @@ const ruleCommands = [
     .readonly(),
 ] as const;
 
+const inventoryCommands = [
+  z
+    .object({
+      kind: z.literal("addInventoryItem"),
+      type: InventoryTypeSchema,
+      count: InventoryCountSchema,
+      owned: z.boolean(),
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("changeInventoryItem"),
+      inventoryItemId: InventoryItemIdSchema,
+      count: InventoryCountSchema.optional(),
+      owned: z.boolean().optional(),
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("removeInventoryItem"),
+      inventoryItemId: InventoryItemIdSchema,
+    })
+    .readonly(),
+] as const;
+
+const isPartInRange = ({ size, clearancePerSide }: ImportedPart): boolean =>
+  [size.width, size.depth, size.height, clearancePerSide].every(
+    (length) => length <= MAX_LENGTH,
+  );
+
+const importCommands = [
+  z
+    .object({
+      kind: z.literal("addImportedSystem"),
+      system: ImportedSystemSchema.refine(
+        ({ parts }) => parts.every(isPartInRange),
+        { message: "Length must be not more than 10 m" },
+      ),
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("removeImportedSystem"),
+      systemId: SystemIdSchema,
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("correctPartSize"),
+      /** A part of an imported system. All placed parts of it change. */
+      partId: PartIdSchema,
+      /** What the user measured. Absent: no change. */
+      footprint: z
+        .object({ width: LengthSchema, depth: LengthSchema })
+        .readonly()
+        .optional(),
+      height: LengthSchema.optional(),
+    })
+    .readonly(),
+  z
+    .object({
+      kind: z.literal("setTypeLook"),
+      partId: PartIdSchema,
+      /** Absent: no change. `null` removes it. */
+      label: NameSchema.nullable().optional(),
+      partColor: PartColorSchema.nullable().optional(),
+    })
+    .readonly(),
+] as const;
+
 const projectCommands = [
   z.object({ kind: z.literal("renameProject"), name: NameSchema }).readonly(),
   z
@@ -434,6 +514,8 @@ export const PlanCommandSchema = z.discriminatedUnion("kind", [
   ...gridCommands,
   ...partCommands,
   ...ruleCommands,
+  ...inventoryCommands,
+  ...importCommands,
   ...projectCommands,
 ]);
 

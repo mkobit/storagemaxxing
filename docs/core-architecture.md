@@ -225,7 +225,22 @@ The inventory needs these changes, also before `apps/web` saves a plan:
 | `bom`          | Count complete packs, without what the user has, and list the unused parts                                                                                      |
 
 `domain` and `project-file` cannot import `catalog`, but a project must save its imported systems.
-Move the schemas of a system, a part, and a pack to `domain`. `catalog` keeps the built-in data and the lookups.
+The schemas of a system, a part, and a pack are in `domain`. `catalog` keeps the built-in data and the lookups.
+
+### Inventory and imported systems
+
+`sm-td24.23` added the inventory, the packs, and the imported systems. These choices are not in the domain model:
+
+- An imported ID starts with `import:`, for example `import:drawer-bins/9x6`, and the schema requires it. A built-in ID cannot start with it. Thus an import, also from a shared link, cannot replace a built-in part.
+- `projectCatalog` in `catalog` joins the built-in catalog and the imported systems of one project. Its result goes to each lookup and calculation. The packs are a field of their system.
+- `listPartCounts` in `domain` returns the count, used, left, and missing number of each part, and the used number in each space.
+- `applyCommand` compares these numbers before and after each command. It refuses a command that places more of a part when the result is above the count. Thus the user can still move or remove a part when the count is not met.
+- **Provisional:** automatic parts use the count too. When fill placed all 25 bins, the user cannot add bin 26 by hand, but can move or swap one. Until `sm-td24.24`, fill does not know the count, so it can place more than the inventory has, and a command can then be refused.
+- **Provisional:** a count can be 0, which means that the project can use none of the part. To remove the item means that the item gives no limit.
+- **Provisional:** to remove an imported system is refused while a rule, or a part that a refill keeps, names it. In other cases, its inventory items, looks, links, and automatic parts go away with it, and one undo brings all of them back.
+- **Provisional:** an import has only containers. A footprint and a height are `listing` or `measured` separately, so a corrected width does not change the evidence of the height.
+- **Provisional:** a base cannot be an inventory item yet, because a grid tile is not a `Part`. `sm-td24.20` makes it a placed part, and then the same item type is sufficient.
+- **Provisional:** the look of a type has a label and a real color. A placed part cannot remove an item of it, only replace it. The BOM counts the color that results.
 
 ## Corrections after the design review
 

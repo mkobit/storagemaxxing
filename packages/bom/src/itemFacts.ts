@@ -1,5 +1,5 @@
-import type { CatalogLink } from "@storagemaxxing/catalog/CatalogLink";
-import type { CatalogPrice } from "@storagemaxxing/catalog/CatalogPrice";
+import type { CatalogLink } from "@storagemaxxing/domain/CatalogLink";
+import type { CatalogPrice } from "@storagemaxxing/domain/CatalogPrice";
 import { HexColorSchema, type PartColor } from "@storagemaxxing/domain/Colors";
 import type { PartId } from "@storagemaxxing/domain/Ids";
 import type { PartLinks } from "@storagemaxxing/domain/PartLinks";

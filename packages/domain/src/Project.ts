@@ -13,7 +13,10 @@ import {
   SpaceTypeSchema,
   type DisplayUnit,
 } from "./Planning";
+import { ImportedSystemSchema } from "./ImportedSystem";
+import { InventoryItemSchema } from "./Inventory";
 import { PartLinksSchema } from "./PartLinks";
+import { PartLooksSchema } from "./PartLook";
 import { scopeMatchesContext, type Scope, type ScopeContext } from "./Scope";
 
 /** Root planning aggregate holding groups, space types, spaces, and scoped rules. */
@@ -28,6 +31,11 @@ export const ProjectSchema = z
     rules: z.array(RuleSchema).readonly(),
     /** Links that the user put in place of catalog links. */
     partLinks: PartLinksSchema,
+    /** Systems that the user imported. The built-in ones are not saved. */
+    importedSystems: z.array(ImportedSystemSchema).readonly(),
+    /** What the project can use. A part that is not in it has no limit. */
+    inventory: z.array(InventoryItemSchema).readonly(),
+    partLooks: PartLooksSchema,
   })
   .readonly();
 
@@ -47,6 +55,9 @@ export const createEmptyProject = (
   spaces: [],
   rules: [],
   partLinks: {},
+  importedSystems: [],
+  inventory: [],
+  partLooks: {},
 });
 
 /** Spaces that `scope` covers, in project order. */

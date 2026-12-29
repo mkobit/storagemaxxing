@@ -6,6 +6,7 @@ import {
 } from "@storagemaxxing/bom/bomCost";
 import { formatBomCsv } from "@storagemaxxing/bom/bomCsv";
 import { listBomExportRows } from "@storagemaxxing/bom/bomExport";
+import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { Gap } from "@storagemaxxing/domain/Gap";
 import type { SpaceId, SystemId } from "@storagemaxxing/domain/Ids";
@@ -46,7 +47,7 @@ export type PlanViews = {
     project: Project,
     scope: ViewScope,
   ) => readonly ConstraintEffect[];
-  /** Without `systemIds`, compare all systems of the catalog. */
+  /** Without `systemIds`, compare the built-in and the imported systems. */
   readonly comparison: (
     project: Project,
     scope: ViewScope,
@@ -73,8 +74,9 @@ const spaceIdsIn = (project: Project, scope: ViewScope): readonly SpaceId[] =>
   listScopeSpaces(project, scope).map((space) => space.id);
 
 /**
- * Pure views for one catalog. Make them one time for each catalog, because the
- * recent results are kept here: an equal request gives the same object.
+ * Pure views for one built-in catalog. Make them one time for each catalog,
+ * because the recent results are kept here: an equal request gives the same
+ * object.
  */
 export const createPlanViews = ({
   catalog,
@@ -85,9 +87,12 @@ export const createPlanViews = ({
   const gapLists = cacheByProject<readonly SpaceGaps[]>();
   const conflictLists = cacheByProject<readonly ConstraintEffect[]>();
   const comparisons = cacheByProject<readonly SystemComparison[]>();
+  const catalogOf = (project: Project) => projectCatalog(project, catalog);
 
   const bom: PlanViews["bom"] = (project, scope) =>
-    boms(project, scopeKey(scope), () => calculateBom(project, catalog, scope));
+    boms(project, scopeKey(scope), () =>
+      calculateBom(project, catalogOf(project), scope),
+    );
 
   return {
     bom,
@@ -101,21 +106,21 @@ export const createPlanViews = ({
       gapLists(project, scopeKey(scope), () =>
         spaceIdsIn(project, scope).map((spaceId) => ({
           spaceId,
-          gaps: spaceGaps(project, spaceId, catalog, {
+          gaps: spaceGaps(project, spaceId, catalogOf(project), {
             includeIllustrative,
           }),
         })),
       ),
     conflicts: (project, scope) =>
       conflictLists(project, scopeKey(scope), () =>
-        layoutEffects(project, spaceIdsIn(project, scope), catalog),
+        layoutEffects(project, spaceIdsIn(project, scope), catalogOf(project)),
       ),
     comparison: (project, scope, systemIds) =>
       comparisons(
         project,
         JSON.stringify([scopeKey(scope), systemIds ?? null]),
         () =>
-          compareSystems(project, scope, catalog, {
+          compareSystems(project, scope, catalogOf(project), {
             idSeed: COMPARISON_SEED,
             includeIllustrative,
             systemIds,

@@ -14,7 +14,7 @@ import { rectContains } from "@storagemaxxing/geometry/Partition";
 import { findGridById, findPartById } from "./catalogLookup";
 import { occupiedLength } from "./Clearance";
 import type { Grid } from "./Grid";
-import type { Part } from "./Part";
+import type { Part } from "@storagemaxxing/domain/Part";
 
 /** The catalog data that a footprint needs. */
 export type FootprintCatalog = {

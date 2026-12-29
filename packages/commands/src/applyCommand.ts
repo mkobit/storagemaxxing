@@ -1,3 +1,4 @@
+import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
 import type { Event } from "@storagemaxxing/domain/Event";
 import { appendEvent } from "@storagemaxxing/domain/History";
 import type { Project } from "@storagemaxxing/domain/Project";
@@ -15,6 +16,9 @@ import type {
 import { copyLayoutHandler } from "./copyLayoutHandler";
 import { gridHandlers } from "./gridHandlers";
 import { groupHandlers } from "./groupHandlers";
+import { importHandlers } from "./importHandlers";
+import { inventoryHandlers } from "./inventoryHandlers";
+import { refuseAboveInventory } from "./inventoryLimit";
 import { keepTogetherHandlers } from "./keepTogetherHandlers";
 import { obstructionHandlers } from "./obstructionHandlers";
 import type { CommandContext, CommandResult, Plan } from "./Plan";
@@ -37,6 +41,8 @@ const HANDLERS: CommandHandlers = {
   ...partHandlers,
   ...keepTogetherHandlers,
   ...ruleHandlers,
+  ...inventoryHandlers,
+  ...importHandlers,
   ...projectHandlers,
 };
 
@@ -101,10 +107,16 @@ export const applyCommand = (
   }
   const { kind } = parsed.data;
   const draft = draftFor(kind, plan.project, parsed.data, {
-    catalog: context.catalog,
+    catalog: projectCatalog(plan.project, context.catalog),
     newIds: newProjectIds(plan.project, context.idSeed),
   });
   if (!draft.ok) return draft;
+  const refusal = refuseAboveInventory(
+    plan.project,
+    draft.project,
+    context.catalog.systems,
+  );
+  if (refusal !== null) return refusal;
   const project = refillDraft(plan.project, draft, context);
   if (isSameData(plan.project, project)) {
     return failure({ reason: "no-change" });

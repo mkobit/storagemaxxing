@@ -4,9 +4,9 @@ import { GridTileSchema } from "@storagemaxxing/catalog/GridTile";
 import {
   HardwareRuleSchema,
   type HardwareRule,
-} from "@storagemaxxing/catalog/HardwareRule";
-import { PartSchema } from "@storagemaxxing/catalog/Part";
-import { SystemSchema } from "@storagemaxxing/catalog/System";
+} from "@storagemaxxing/domain/HardwareRule";
+import { PartSchema } from "@storagemaxxing/domain/Part";
+import { SystemSchema } from "@storagemaxxing/domain/System";
 import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
 import {
   areaId,
@@ -94,6 +94,7 @@ export const testCatalog = (
       attribution,
       gridIds: ["grid"],
       hardware: systemRules,
+      packs: [],
       links: [],
     }),
   ],

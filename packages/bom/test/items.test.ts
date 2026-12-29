@@ -84,6 +84,32 @@ describe("catalog part items", () => {
     ]);
   });
 
+  test("the color of a type counts for each part that has no other color", () => {
+    const black = createPartColor("#000000", "Black");
+    const clear = createPartColor("#ffffff", "Clear");
+    const placedParts = [
+      catalogPart("a", "bin"),
+      catalogPart("b", "bin"),
+      catalogPart("c", "bin", { partColor: clear }),
+      catalogPart("d", "box"),
+    ];
+    const project = home([drawer("a", { placedParts })], {
+      partLooks: { [partId("bin")]: { label: "Screws", partColor: black } },
+    });
+    const { items } = calculateBom(project, testCatalog(), scope);
+    expect(
+      items.map((item) => [
+        item.name,
+        item.kind === "part" ? item.partColor?.name : null,
+        item.count,
+      ]),
+    ).toEqual([
+      ["Bin", "Black", 2],
+      ["Bin", "Clear", 1],
+      ["Box", undefined, 1],
+    ]);
+  });
+
   test("the order does not depend on the order of placed parts", () => {
     const placedParts = [
       catalogPart("a", "tray"),

@@ -1,5 +1,5 @@
 import type { ParamValue } from "@storagemaxxing/domain/PlacedPart";
-import type { ParamSpec, ParamSpecs } from "./ParamSpec";
+import type { ParamSpec, ParamSpecs } from "@storagemaxxing/domain/ParamSpec";
 
 export type ParamErrorReason =
   | "unknownKey"

@@ -5,11 +5,15 @@ import { z } from "zod";
  * - `verified`: agrees with a cited upstream source that was read.
  * - `unverified`: claims to describe a real product, with no confirming source.
  * - `illustrative`: an internal model, not an upstream product.
+ * - `listing`: copied from the page of a seller. An import gives this.
+ * - `measured`: the user measured the object.
  */
 export const EvidenceStatusSchema = z.enum([
   "verified",
   "unverified",
   "illustrative",
+  "listing",
+  "measured",
 ]);
 
 export type EvidenceStatus = z.infer<typeof EvidenceStatusSchema>;

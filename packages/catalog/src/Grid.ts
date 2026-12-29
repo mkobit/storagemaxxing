@@ -1,8 +1,11 @@
 import { z } from "zod";
 import { GridIdSchema } from "@storagemaxxing/domain/Ids";
-import { AttributionSchema } from "./Attribution";
-import { NonNegativeLengthSchema, PositiveLengthSchema } from "./CatalogLength";
-import { EvidenceStatusSchema } from "./Evidence";
+import { AttributionSchema } from "@storagemaxxing/domain/Attribution";
+import {
+  NonNegativeLengthSchema,
+  PositiveLengthSchema,
+} from "@storagemaxxing/domain/CatalogLength";
+import { EvidenceStatusSchema } from "@storagemaxxing/domain/Evidence";
 
 /** A repeated square mounting pattern. */
 export const GridSchema = z
