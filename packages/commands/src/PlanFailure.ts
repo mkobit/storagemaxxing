@@ -44,7 +44,7 @@ type FailureDetail =
       readonly reason: "invalid-params";
       readonly errors: readonly ParamError[];
     }
-  /** The user must clear the setting first. */
+  /** The user must release the pin or clear the setting first. */
   | {
       readonly reason: "fixed-position" | "fixed-size" | "fixed-space";
       readonly placedPartId: PlacedPartId;

@@ -146,7 +146,7 @@ test("plan a chest of three drawers from an empty project to a saved plan", asyn
   ]);
   expect(VIEWS.bom(projectOf(tab), chestScope(tab)).notices).toEqual([]);
 
-  // Put one part in the top drawer by hand, and fix its position.
+  // Put one part in the top drawer by hand, and pin it.
   const others = [partsOf(tab, 1), partsOf(tab, 2)];
   run(tab, {
     kind: "addPart",
@@ -157,13 +157,12 @@ test("plan a chest of three drawers from an empty project to a saved plan", asyn
   const added = partsOf(tab, 0).find((part) => part.origin === "user");
   if (added === undefined) throw new Error("no part of the user");
   const fixed = run(tab, {
-    kind: "setPartSetting",
+    kind: "setPartPinned",
     placedPartId: added.id,
-    setting: "fixedPosition",
-    value: true,
+    pinned: true,
   });
   const mine = partsOf(tab, 0).find((part) => part.id === added.id);
-  expect(mine?.settings.fixedPosition).toBe(true);
+  expect(mine?.settings.fixedPosition).toBe("must");
   expect([partsOf(tab, 1), partsOf(tab, 2)]).toEqual(others);
   expect(
     tab.actions.runCommand({

@@ -6,6 +6,7 @@ import type {
   ConstraintTarget,
 } from "@storagemaxxing/domain/Effects";
 import type { AreaId, KeepTogetherGroupId } from "@storagemaxxing/domain/Ids";
+import type { FixedPosition } from "@storagemaxxing/domain/PlacedPart";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { resolveNearestScoped } from "@storagemaxxing/domain/Scope";
 import {
@@ -27,13 +28,22 @@ type Check = {
 };
 
 const partTarget = ({ placedPart }: ResolvedPart): ConstraintTarget =>
-  placedPart.settings.fixedPosition
+  placedPart.settings.fixedPosition !== "none"
     ? {
         kind: "setting",
         placedPartId: placedPart.id,
         setting: "fixedPosition",
       }
     : { kind: "placedPart", placedPartId: placedPart.id };
+
+const FIXED_POSITION_RANK: Readonly<Record<FixedPosition, number>> = {
+  none: 0,
+  prefer: 1,
+  must: 2,
+};
+
+const fixedRank = ({ placedPart }: ResolvedPart): number =>
+  FIXED_POSITION_RANK[placedPart.settings.fixedPosition];
 
 const conflict = (
   { model }: Check,
@@ -60,15 +70,12 @@ const overlaps = (
     parts
       .slice(index + 1)
       .filter((other) => boxesOverlap(part.nominal, other.nominal))
-      .map((other) => {
-        const fixed = [part, other].find(
-          (item) => item.placedPart.settings.fixedPosition,
-        );
-        return conflict(check, "overlap", [part, other], {
-          target: partTarget(fixed ?? part),
+      .map((other) =>
+        conflict(check, "overlap", [part, other], {
+          target: partTarget(fixedRank(other) > fixedRank(part) ? other : part),
           region: clipBox(part.nominal, other.nominal),
-        });
-      }),
+        }),
+      ),
   );
 
 /** A full obstruction obstructs. A height limit makes a part too high. */

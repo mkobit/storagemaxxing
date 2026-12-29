@@ -78,7 +78,7 @@ describe("Placed part discriminated union and settings", () => {
       mode: "adjacent",
     });
     const settings = PlacedPartSettingsSchema.parse({
-      fixedPosition: true,
+      fixedPosition: "must",
       fixedSize: false,
       fixedSpace: true,
       keepTogether,
@@ -105,7 +105,7 @@ describe("Placed part discriminated union and settings", () => {
     expect(isCatalogPlacedPart(parsed)).toBe(true);
     expect(isCustomPlacedPart(parsed)).toBe(false);
     if (isCatalogPlacedPart(parsed)) {
-      expect(parsed.settings.fixedPosition).toBe(true);
+      expect(parsed.settings.fixedPosition).toBe("must");
       expect(parsed.settings.fixedSize).toBe(false);
       expect(parsed.settings.fixedSpace).toBe(true);
       expect(parsed.settings.keepTogether?.mode).toBe("adjacent");

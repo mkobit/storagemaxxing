@@ -15,7 +15,7 @@ It does not calculate a BOM, save data, or read the clock.
 - A "keep at least" rule also affects all spaces of its scope, because its count is a total.
 - `planEffects` compares two projects. Thus a command and its redo give the same effects.
 - `satisfied` is reported only for a hard systems rule or a "keep at least" rule that is in force on an affected space and is not broken on any space.
-- Fixed position prevents a move and a rotation. Fixed size prevents a swap to a different width, depth, or height. Fixed space prevents a move to another space. Remove and copy are possible, because the user names the part or the space.
+- A move by hand sets the fixed position to `prefer`. Only `setPartPinned` sets `must`, and it also releases it. `must` prevents a move, a rotation, and a swap. Fixed size prevents a swap to a different width, depth, or height. Fixed space prevents a move to another space. Remove and copy are possible, because the user names the part or the space.
 - A resize that leaves no space for an area fails with `area-would-disappear`. It does not remove the area and its rules silently.
 - `copyLayout` replaces the parts and grids of the target. All copied parts get the origin `user`, so a refill keeps them. A grid keeps its origin, but all grids become grids of the user when one does not start at the corner of an area of the target. Connections and cable routes are not copied yet; the desk milestone must add them.
 - IDs come from `idSeed`: `seed.0` for an entity of a command, and `seed-0` for a part from fill.

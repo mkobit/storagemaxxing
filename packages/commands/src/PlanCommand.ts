@@ -344,9 +344,17 @@ const partCommands = [
     .readonly(),
   z
     .object({
+      kind: z.literal("setPartPinned"),
+      placedPartId: PlacedPartIdSchema,
+      /** `true`: the position is "must". `false`: the user releases the part. */
+      pinned: z.boolean(),
+    })
+    .readonly(),
+  z
+    .object({
       kind: z.literal("setPartSetting"),
       placedPartId: PlacedPartIdSchema,
-      setting: z.enum(["fixedPosition", "fixedSize", "fixedSpace"]),
+      setting: z.enum(["fixedSize", "fixedSpace"]),
       value: z.boolean(),
     })
     .readonly(),
