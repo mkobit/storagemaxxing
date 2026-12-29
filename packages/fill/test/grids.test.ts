@@ -20,6 +20,7 @@ import { rectArea, type Rect } from "@storagemaxxing/geometry/Outline";
 import { fillScope, fillSpace } from "../src/Fill";
 import type { FillCatalog } from "../src/FillInput";
 import type { SpaceFill } from "../src/FillLayout";
+import { partUsage } from "../src/PartUsage";
 import {
   CATALOG,
   chest,
@@ -377,6 +378,89 @@ describe("a kept part that cannot sit there", () => {
     );
     expect(result.effects).toMatchObject([
       { reason: "overlap", placedPartIds: ["box", "plate"] },
+    ]);
+  });
+});
+
+describe("the installed height of a bin of 7 mm on a baseplate of 5 mm", () => {
+  const bin = CATALOG.parts.find(
+    (part): part is ContainerPart => part.id === "gridfinity-1x1x1",
+  );
+  const cells = { x: 1, y: 1 };
+  const onBase = (offset?: number): Mount => ({
+    kind: "base",
+    basePartId: THIN,
+    cells,
+    ...(offset !== undefined && {
+      heightOffset: { length: mmToUm(offset), evidence: "measured" },
+    }),
+  });
+  const onGrid: Mount = { kind: "grid", gridId: gridId("gridfinity"), cells };
+  const catalogWith = (...mounts: readonly Mount[]): FillCatalog => ({
+    ...CATALOG,
+    parts: [
+      ...CATALOG.parts.filter((part) => part.kind === "base"),
+      ...(bin === undefined ? [] : [{ ...bin, mounts }]),
+    ],
+  });
+  const drawer = (height: number) => chest({ width: 84, depth: 42, height });
+  const mountsIn = (project: Project, ...mounts: readonly Mount[]) =>
+    fill(project, catalogWith(...mounts)).placedParts.map(
+      ({ mount }) => mount.kind,
+    );
+
+  test.each<readonly [string, number | undefined, number]>([
+    ["goes fully into the base", 0, 7],
+    ["goes partly into the base", 2, 9],
+    ["has no known offset, so the full base counts", undefined, 12],
+  ])("a bin that %s", (_, offset, height) => {
+    expect(mountsIn(drawer(height), onBase(offset))).toEqual(["base", "base"]);
+    expect(mountsIn(drawer(height - 1), onBase(offset))).toEqual([]);
+  });
+
+  test("uses its next mount when it is too high on the base", () => {
+    expect(mountsIn(drawer(8), onBase(2), onGrid)).toEqual(["grid", "grid"]);
+    expect(mountsIn(drawer(9), onBase(2), onGrid)).toEqual(["base", "base"]);
+  });
+
+  test("counts for the height limit of a zone", () => {
+    const limited = (limit: number) =>
+      chest({
+        width: 84,
+        depth: 42,
+        limits: [[rectMm(42, 0, 42, 42), limit]],
+      });
+    expect(mountsIn(limited(8), onBase(2))).toEqual(["base"]);
+    expect(mountsIn(limited(9), onBase(2))).toEqual(["base", "base"]);
+  });
+
+  test("is a conflict for a bin of the user, which stays", () => {
+    const part = userPart("mine", "gridfinity-1x1x1", 0, 0);
+    const reasons = (height: number) =>
+      reasonsOf(
+        fill(
+          { ...chest({ width: 42, depth: 42, height, placedParts: [part] }) },
+          catalogWith(onBase(2)),
+        ),
+      );
+    expect(reasons(8)).toEqual(["too-high"]);
+    expect(reasons(9)).toEqual([]);
+  });
+
+  test("is the reason why a bin of the inventory is left over", () => {
+    const project: Project = {
+      ...drawer(8),
+      inventory: [
+        {
+          id: inventoryItemId("one"),
+          type: { kind: "part", partId: partId("gridfinity-1x1x1") },
+          count: 1,
+          owned: true,
+        },
+      ],
+    };
+    expect(partUsage(project, catalogWith(onBase(2)))).toMatchObject([
+      { used: 0, left: 1, leftOverReason: "too-high" },
     ]);
   });
 });

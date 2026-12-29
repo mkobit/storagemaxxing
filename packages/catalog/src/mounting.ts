@@ -5,7 +5,7 @@ import type {
   LayoutGrid,
 } from "@storagemaxxing/domain/LayoutGrid";
 import type { Mount, PlacedMount } from "@storagemaxxing/domain/Mount";
-import type { Part } from "@storagemaxxing/domain/Part";
+import type { BasePart, Part } from "@storagemaxxing/domain/Part";
 import type {
   CatalogPlacedPart,
   CustomPlacedPart,
@@ -145,4 +145,24 @@ export const cellsOnGrid = (
 ): Pick<CellRect, "columns" | "rows"> => {
   const { x, y } = cellSpan(container, cellSizeOn(container, grid), pitch);
   return isTurned(rotation) ? { columns: y, rows: x } : { columns: x, rows: y };
+};
+
+/**
+ * From the space to the top of a container, with the base below it. A part can
+ * go into its base, so the two heights are not always added. Without a height
+ * offset in the catalog, the full base counts, because the part then fits also
+ * when it does not go into the base.
+ */
+export const installedHeight = (
+  { size, mounts }: Pick<Container, "size" | "mounts">,
+  base: BasePart | undefined,
+): Micrometres => {
+  if (base === undefined) return size.height;
+  const mount = mounts?.find(
+    (item) => item.kind === "base" && item.basePartId === base.id,
+  );
+  const offset =
+    (mount?.kind === "base" ? mount.heightOffset?.length : undefined) ??
+    base.thickness;
+  return micrometres(Math.max(base.thickness, offset + size.height));
 };

@@ -330,7 +330,8 @@ The items marked **provisional** are choices of the agent that the owner has not
 - **Provisional:** a later refill can put other automatic parts on a base that the user rotated. The rotation itself does not change the parts or their cells.
 - **Provisional:** a slide or a rotation that goes on a different grid is refused. A loose part below the moved grid stays, and the app reports the conflict.
 - **Provisional:** a part that the user adds or moves on a grid goes to the nearest cell. If no grid is there, it gets a new automatic grid at its place.
-- No confirmed source gives the height that a base adds, so no mount in the built-in catalog has a height offset yet. `sm-td24.17` adds it, with its evidence.
+- `installedHeight` in `catalog` gives the height from the space to the top of a part: the larger of the base thickness and the height offset plus the height of the part. Fill, conflicts, and comparison use it. A part that is too high on a base uses its next mount.
+- The height offset of a Gridfinity bin on the thin baseplate is 0. It is calculated from the two profiles in Gridfinity Rebuilt, and not measured. **Provisional:** a mount without an offset, or a custom container on a base, counts the full thickness of the base. The openGrid boards have no offset yet.
 
 ### Rules
 

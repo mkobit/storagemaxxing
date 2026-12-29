@@ -82,14 +82,25 @@ const bodyLength = (cells: number) =>
   subUm(mulUm(PITCH, cells), TOTAL_FIT_TOLERANCE);
 
 /**
- * On a baseplate first, so a new grid gets a baseplate. How far a bin goes into
- * the baseplate has no confirmed source, so the mount has no height offset.
+ * The foot of a bin goes into the thin baseplate until its bottom is level with
+ * the bottom of the plate. This comes from `BASE_PROFILE` in
+ * `src/core/standard.scad` and `_BASEPLATE_PROFILE` in
+ * `src/core/gridfinity-baseplate.scad`: the top slopes touch at that height.
+ * A plate with magnets or screws has material below the foot.
  */
+const THIN_HEIGHT_OFFSET = {
+  length: micrometres(0),
+  evidence: "unverified",
+  note: "Calculated from the profiles of the bin and the baseplate, not measured.",
+} as const;
+
+/** On a baseplate first, so a new grid gets a baseplate. */
 const mountsOf = (cells: CellSize): readonly Mount[] => [
   ...GRIDFINITY_BASES.map((base) => ({
     kind: "base" as const,
     basePartId: base.id,
     cells,
+    heightOffset: THIN_HEIGHT_OFFSET,
   })),
   { kind: "grid", gridId: GRIDFINITY_GRID.id, cells },
 ];

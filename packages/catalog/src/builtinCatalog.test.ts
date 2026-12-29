@@ -93,6 +93,15 @@ describe("built-in data integrity", () => {
     expect(firstMounts("schaller")).toEqual(["loose"]);
   });
 
+  test("a Gridfinity bin goes fully into the thin baseplate", () => {
+    const offsets = containersOf("gridfinity").flatMap((part) =>
+      part.mounts.flatMap((mount) =>
+        mount.kind === "base" ? [mount.heightOffset?.length] : [],
+      ),
+    );
+    expect(new Set<number | undefined>(offsets)).toEqual(new Set([0]));
+  });
+
   test("defaults of every entry are valid parameters", () => {
     expect(
       BUILTIN_PARTS.filter((i) => !validateParams(i.params, undefined).ok),

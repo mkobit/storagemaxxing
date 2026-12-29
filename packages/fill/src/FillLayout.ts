@@ -14,7 +14,7 @@ import type { Project } from "@storagemaxxing/domain/Project";
 import { isSameData } from "@storagemaxxing/domain/SameData";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { addTurns, oppositeTurn } from "@storagemaxxing/geometry/QuarterTurn";
-import { allowedContainers } from "./AllowedParts";
+import { allowedVariants } from "./AllowedParts";
 import { toFillRect } from "./Boxes";
 import { partConflicts } from "./Conflicts";
 import type { FillCatalog, FillSettings } from "./FillInput";
@@ -29,7 +29,6 @@ import {
 import { baseLimit, layoutGridsOf } from "./NewGrids";
 import { newIds } from "./NewIds";
 import { createPackState, packRegion } from "./Pack";
-import { variantsOf } from "./PartVariant";
 import { planGridOf } from "./PlanGrid";
 import type { Spot } from "./Positions";
 import type { FillRegion } from "./Regions";
@@ -122,8 +121,7 @@ const fillRegion = (
   filled: Filled,
   region: FillRegion,
 ): Filled => {
-  const parts = allowedContainers(project, model, region, input);
-  const variants = parts.flatMap((part) => variantsOf(part, input.catalog));
+  const variants = allowedVariants(project, model, region, input);
   const context = zoneContext(project, model.space, region.zoneIds);
   const state = createPackState(
     region,

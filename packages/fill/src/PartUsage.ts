@@ -12,7 +12,7 @@ import type { FillCatalog } from "./FillInput";
 import { savedScene } from "./FillLayout";
 import type { GridScene } from "./GridOptions";
 import { createPackState, hasSpot } from "./Pack";
-import { partArea, variantsOf } from "./PartVariant";
+import { partArea, variantsOf, type PartVariant } from "./PartVariant";
 import type { FillRegion } from "./Regions";
 import { modelSpace, zoneContext, type SpaceModel } from "./SpaceModel";
 
@@ -57,9 +57,14 @@ const reasonInRegion = (
   region: FillRegion,
   { part, boxes, scene }: Candidate,
 ): LeftOverReason => {
-  const variants = variantsOf(part, scene.catalog);
+  const all = variantsOf(part, scene.catalog);
+  const low = all.filter((variant) => variant.height <= model.usableHeight);
   const support = model.support.get(region) ?? region;
-  const fits = (own: GridScene, occupied: readonly FillBox[]) =>
+  const fits = (
+    own: GridScene,
+    occupied: readonly FillBox[],
+    variants: readonly PartVariant[] = low,
+  ) =>
     hasSpot(
       createPackState(
         region,
@@ -70,8 +75,8 @@ const reasonInRegion = (
       variants,
     );
   const empty = { ...scene, grids: [], loose: [], hasBase: () => true };
-  if (part.size.height > model.usableHeight || !fits(empty, [])) {
-    return fits({ ...empty, barriers: [] }, []) ? "too-high" : "no-space";
+  if (!fits(empty, [])) {
+    return fits({ ...empty, barriers: [] }, [], all) ? "too-high" : "no-space";
   }
   if (fits(scene, boxes)) return "not-filled";
   // Without a base, a grid only aligns, and a base can still go below it.
