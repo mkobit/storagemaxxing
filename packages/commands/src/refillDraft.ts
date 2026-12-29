@@ -8,19 +8,19 @@ import type { CommandContext } from "./Plan";
 
 type ReadyDraft = Extract<Draft, { readonly ok: true }>;
 
-const refillIds = (
+const requestedIds = (
   before: Project,
   { project, refill }: ReadyDraft,
 ): readonly SpaceId[] => {
   if (refill === "none") return [];
-  return withCountPartners(
-    before,
-    project,
-    refill === "affected"
-      ? changedSpaces(before, project)
-      : listScopeSpaces(project, refill).map((space) => space.id),
-  );
+  if (refill === "affected") return changedSpaces(before, project);
+  return refill.kind === "spaces"
+    ? refill.spaceIds
+    : listScopeSpaces(project, refill).map((space) => space.id);
 };
+
+const refillIds = (before: Project, draft: ReadyDraft): readonly SpaceId[] =>
+  withCountPartners(before, draft.project, requestedIds(before, draft));
 
 /** Fill the affected spaces one time, all in one pass. */
 export const refillDraft = (

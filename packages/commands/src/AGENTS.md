@@ -22,6 +22,7 @@ It does not calculate a BOM, save data, or read the clock.
 - `copyLayout` replaces the parts and grids of the target. All copied parts get the origin `user`, so a refill keeps them. A grid keeps its origin, but all grids become grids of the user when one does not start at the corner of a region of the target. Connections and cable routes are not copied yet; the desk milestone must add them.
 - `applyCommand` refuses each command that places more of a part than the inventory has (`inventoryLimit.ts`). A handler does not check it. Automatic parts count too. A lower count is accepted, and the placed parts stay.
 - `removeInventoryItem` keeps the placed parts. `removeImportedSystem` fails with `system-in-use` while a rule or a kept part names the system. In other cases, its inventory items, looks, links, and automatic parts go away with it.
+- `importDocument` adds the systems, looks, inventory items, and spaces of one import document as one event. It fills only the new spaces, and adds a "prefer" rule for the imported systems to each new group and each new space without a group. Without a new space, it changes no layout. It fails with `system-exists` when the project has one of the systems, and then adds nothing.
 - A command gets the built-in catalog in its context. Use `projectCatalog` with the project before or after the change to find the imported parts.
 - IDs come from `idSeed`: `seed.0` for an entity of a command, and `seed-0` for a part from fill.
 - A length in a command is not more than 10 m, so that all sums and areas are exact.
@@ -50,6 +51,7 @@ applyCommand
 editZone
 findZone
 fitZones
+importDocumentHandler
 partHandlers
 changedSpaces
 copyLayoutHandler

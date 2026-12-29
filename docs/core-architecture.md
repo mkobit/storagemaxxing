@@ -242,6 +242,33 @@ The schemas of a system, a part, and a pack are in `domain`. `catalog` keeps the
 - **Provisional:** a base cannot be an inventory item yet, because a grid tile is not a `Part`. `sm-td24.20` makes it a placed part, and then the same item type is sufficient.
 - **Provisional:** the look of a type has a label and a real color. A placed part cannot remove an item of it, only replace it. The BOM counts the color that results.
 
+### Import document
+
+`sm-td24.26` added the import document. A paste, a file, and later one WebMCP tool use the same JSON text.
+`readImportDocument` in `project-file` reads it, and the command `importDocument` applies the result as one event.
+The complete example is `packages/project-file/test/drawer-organizers.import.json`: one pack of 25 and three drawers.
+
+| Field       | Contents                                                                                                                                                                                                               |
+| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`    | `storagemaxxing-import`                                                                                                                                                                                                |
+| `version`   | `1`                                                                                                                                                                                                                    |
+| `units`     | `in` or `mm`, for each length in the document. Each length is a number                                                                                                                                                 |
+| `systems`   | Optional. `key`, `name`, `sizesFrom` (`listing` or `measured`), an optional `link`, `parts`, and optional `packs`                                                                                                      |
+| Part        | `key`, `name`, `width`, `depth`, `height`, and an optional real `color` with a `hex` value and an optional `name`                                                                                                      |
+| Pack        | `key`, `name`, and `contents`: the number of each part, by its key                                                                                                                                                     |
+| `inventory` | Optional. `system`, one of `pack` or `part`, `count`, and `have`: the user has it, or may buy it                                                                                                                       |
+| `spaces`    | Optional. `name`, `outline`, `height`, and optional `group`, `kind`, and `count`. The kind is `drawer` if it is absent. An outline has a `shape`, which is only `rectangle` in version 1, with a `width` and a `depth` |
+
+- The reader refuses the complete document for one problem, and gives a list of errors. Each error has a path, for example `systems[0].parts[2].width`, and a reason.
+- It refuses an unknown field, HTML in a text, a link that is not HTTPS, a length of 0 or more than 10 m, and a document above the limits in `IMPORT_LIMITS` or 256 Ki characters.
+- `domain` has the type `ImportContents` for the result, because `project-file` and `commands` cannot import each other.
+- **Provisional:** an import only adds. A group with the name of a group in the project is a new group. When the project has one of the systems, the command is refused with `system-exists`, and nothing of the document is added. The user can remove the system first, or import only the spaces.
+- The same event fills the new spaces, so the user sees the bins immediately and one undo removes all of it. It does not refill the other spaces, except those that share a "keep at least" total with a new space. An import without spaces changes no layout.
+- **Provisional:** an import with spaces and systems adds a "must use" rule for its systems to each new group, and to each new space without a group. An inventory item does not select a system, so without this rule the fill can add built-in bins, also when the pack has no more bins. The user can see, change, and remove the rule.
+- **Provisional:** an inventory entry names only a system of the same document, and not a built-in system.
+- **Provisional:** the sizes are the outer sizes, so an imported part has no clearance. All sizes of a system have the same `sizesFrom`.
+- **Provisional:** the link of a system is also the store link of its parts and packs, because one page usually sells all of them. A system without a link has an attribution without a source.
+
 ## Corrections after the design review
 
 An independent review on 2026-12-28 tested this design with concrete cases (sm-td24.9).

@@ -1,0 +1,67 @@
+{
+  "format": "storagemaxxing-import",
+  "inventory": [
+    {
+      "count": 1,
+      "have": false,
+      "pack": "25-pack",
+      "system": "drawer-organizers"
+    }
+  ],
+  "spaces": [
+    {
+      "count": 3,
+      "group": "Chest",
+      "height": 6,
+      "name": "Drawer",
+      "outline": { "depth": 15.75, "shape": "rectangle", "width": 24 }
+    }
+  ],
+  "systems": [
+    {
+      "key": "drawer-organizers",
+      "link": "https://example.com/drawer-organizers",
+      "name": "Drawer organizers",
+      "packs": [
+        {
+          "contents": { "3x3": 8, "6x3": 8, "9x3": 6, "9x6": 3 },
+          "key": "25-pack",
+          "name": "Pack of 25"
+        }
+      ],
+      "parts": [
+        {
+          "depth": 6,
+          "height": 1.8,
+          "key": "9x6",
+          "name": "9 × 6 bin",
+          "width": 9
+        },
+        {
+          "depth": 3,
+          "height": 1.8,
+          "key": "9x3",
+          "name": "9 × 3 bin",
+          "width": 9
+        },
+        {
+          "depth": 3,
+          "height": 1.8,
+          "key": "6x3",
+          "name": "6 × 3 bin",
+          "width": 6
+        },
+        {
+          "depth": 3,
+          "height": 1.8,
+          "key": "3x3",
+          "name": "3 × 3 bin",
+          "width": 3
+        }
+      ],
+      "sizesFrom": "listing"
+    }
+  ],
+  "units": "in",
+  "version": 1
+}

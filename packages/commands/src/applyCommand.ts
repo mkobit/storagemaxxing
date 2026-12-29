@@ -18,6 +18,7 @@ import type {
 import { copyLayoutHandler } from "./copyLayoutHandler";
 import { gridHandlers } from "./gridHandlers";
 import { groupHandlers } from "./groupHandlers";
+import { importDocumentHandler } from "./importDocumentHandler";
 import { importHandlers } from "./importHandlers";
 import { inventoryHandlers } from "./inventoryHandlers";
 import { refuseAboveInventory } from "./inventoryLimit";
@@ -46,6 +47,7 @@ const HANDLERS: CommandHandlers = {
   ...ruleHandlers,
   ...inventoryHandlers,
   ...importHandlers,
+  ...importDocumentHandler,
   ...projectHandlers,
 };
 
