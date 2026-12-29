@@ -14,7 +14,6 @@ import type { FillCatalog } from "./FillInput";
 import {
   blockedBoxes,
   cellsIn,
-  gridNeedOf,
   isOnArea,
   type GridNeed,
   type PlanGrid,
@@ -36,11 +35,15 @@ export type GridScene = {
   readonly grids: readonly PlanGrid[];
   /** The loose parts. A grid does not grow below them. */
   readonly loose: readonly FillBox[];
-  /** Grids that the refill replaces. A new grid keeps the ID and the base. */
+  /** Grids that the refill replaces. A new grid keeps the ID and the choice. */
   readonly old: readonly LayoutGrid[];
   readonly catalog: Pick<FillCatalog, "grids" | "parts">;
-  /** True when the inventory has one more of this base. */
-  readonly hasBase: (basePartId: PartId, grids: readonly PlanGrid[]) => boolean;
+  /** True when the inventory has one more of this base for these cells. */
+  readonly hasBase: (
+    basePartId: PartId,
+    grids: readonly PlanGrid[],
+    cells: readonly FillBox[],
+  ) => boolean;
 };
 
 const isSameNeed = (a: GridNeed, b: GridNeed): boolean =>
@@ -114,64 +117,76 @@ const isOnBoxes = (
     .map(toFillBox)
     .some((box) => cells.some((cell) => boxesOverlap(box, cell)));
 
-type OldGrid = { readonly saved: LayoutGrid; readonly need: GridNeed };
-
-/** The replaced grid of this kind that was on the cells, or `null`. */
+/** The replaced grid of this kind that was on the cells, or `undefined`. */
 const oldGridAt = (
-  { old, grids, catalog, hasBase }: GridScene,
-  need: Pick<GridNeed, "gridId">,
+  { old, grids }: GridScene,
+  { gridId, pitch }: GridNeed,
   cells: readonly FillBox[],
-): OldGrid | null => {
-  const found = old.flatMap((saved) => {
-    const own = gridNeedOf(saved, catalog);
-    const isFree =
-      own !== null &&
-      own.gridId === need.gridId &&
+): LayoutGrid | undefined =>
+  old.find(
+    (saved) =>
+      saved.gridId === gridId &&
       !grids.some((grid) => grid.saved === saved) &&
-      (own.basePartId === null || hasBase(own.basePartId, grids));
-    return isFree && isOnBoxes(saved, own.pitch, cells)
-      ? [{ saved, need: own }]
-      : [];
-  });
-  return found[0] ?? null;
+      isOnBoxes(saved, pitch, cells),
+  );
+
+/** `part`: a part needs the grid now. `chosen`: only what the user decided. */
+type NewGridMode = "part" | "chosen";
+
+type NewGridRequest = {
+  readonly need: GridNeed;
+  /** All that the allowed parts can use. */
+  readonly needs: readonly GridNeed[];
+  readonly mode: NewGridMode;
 };
 
-/** `part`: a part needs the grid now. `old`: only a grid that was there. */
-type NewGridMode = "part" | "old";
-
 /**
- * What a new grid is. The user can remove the base of a grid from fill, or
- * select another one, so an old grid decides the base.
+ * What a new grid is. The choice of the user decides, and a grid only aligns
+ * while the base of the choice is not possible. Without a choice, it is what
+ * the part needs.
  */
 const kindOfNew = (
-  need: GridNeed,
-  old: OldGrid | null,
-  mode: NewGridMode,
-  { grids, hasBase }: GridScene,
+  { need, needs, mode }: NewGridRequest,
+  choice: LayoutGrid["baseChoice"],
+  isPossible: (need: GridNeed) => boolean,
 ): GridNeed | null => {
-  if (old !== null) {
-    return mode === "old" || isSameNeed(old.need, need) ? old.need : null;
+  if (choice === undefined) {
+    return mode === "part" && isPossible(need) ? need : null;
   }
-  const { basePartId } = need;
-  return mode === "part" && (basePartId === null || hasBase(basePartId, grids))
-    ? need
-    : null;
+  const chosen = needs.find(
+    (item) =>
+      choice !== "none" &&
+      item.gridId === need.gridId &&
+      item.basePartId === choice.partId &&
+      isPossible(item),
+  );
+  const kind = chosen ?? { ...need, basePartId: null, thickness: 0 };
+  return mode === "chosen" || isSameNeed(kind, need) ? kind : null;
 };
 
 /** A new grid in all whole cells of an area, from the corner of its bounds. */
 const newGrid = (
-  need: GridNeed,
+  request: NewGridRequest,
   area: FillArea,
   scene: GridScene,
-  mode: NewGridMode,
 ): PlanGrid | null => {
   const key = `new-${scene.grids.length}`;
   if (isTaken(area, scene.grids, key)) return null;
   const { x0: x, y0: y } = area.bounds;
   const cellsFor = ({ pitch, thickness }: GridNeed) =>
     cellsIn(area, { x, y, pitch }, cutsFor(scene, thickness, key));
-  const old = oldGridAt(scene, need, cellsFor(need));
-  const own = kindOfNew(need, old, mode, scene);
+  const isPossible = (need: GridNeed): boolean => {
+    const cells = cellsFor(need);
+    return (
+      cells.length > 0 &&
+      (need.basePartId === null ||
+        scene.hasBase(need.basePartId, scene.grids, cells))
+    );
+  };
+  // The cells that a grid can have here, also where a base cannot be.
+  const all = cellsFor({ ...request.need, thickness: 0 });
+  const old = oldGridAt(scene, request.need, all);
+  const own = kindOfNew(request, old?.baseChoice, isPossible);
   const boxes = own === null ? [] : cellsFor(own);
   if (own === null || boxes.length === 0) return null;
   return {
@@ -180,7 +195,7 @@ const newGrid = (
     x,
     y,
     boxes,
-    saved: old?.saved ?? null,
+    saved: old ?? null,
     isNew: true,
     within: area.bounds,
     areas: [area],
@@ -192,7 +207,7 @@ const newGrid = (
  * the area, a new one can go there, if no other grid is there.
  */
 export const latticesFor = (
-  need: GridNeed,
+  { need, needs }: Omit<NewGridRequest, "mode">,
   region: FillArea,
   area: FillArea,
   scene: GridScene,
@@ -200,7 +215,8 @@ export const latticesFor = (
   const own = scene.grids.filter(
     (grid) => isSameNeed(grid, need) && isOnArea(grid, area),
   );
-  const added = own.length > 0 ? null : newGrid(need, area, scene, "part");
+  const added =
+    own.length > 0 ? null : newGrid({ need, needs, mode: "part" }, area, scene);
   const grids =
     added === null ? own.map((grid) => grow(grid, area, scene)) : [added];
   return grids.flatMap((grid) => {
@@ -214,8 +230,8 @@ export const latticesFor = (
 
 /**
  * Give an area that has only parts on cells its complete grids: each kept part
- * and each grid of the user gets the cells around it, and a grid from the last
- * refill stays, also when no part fits now.
+ * and each grid of the user gets the cells around it. A grid from the last refill
+ * for which the user selected something stays, also when no part fits now.
  */
 export const settleGrids = (
   scene: GridScene,
@@ -230,7 +246,7 @@ export const settleGrids = (
       scene,
     );
   return needs.reduce((current, need) => {
-    const added = newGrid(need, area, current, "old");
+    const added = newGrid({ need, needs, mode: "chosen" }, area, current);
     return added === null ? current : putGrid(current, added);
   }, grown);
 };

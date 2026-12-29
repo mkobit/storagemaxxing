@@ -7,6 +7,7 @@ import {
 } from "./Ids";
 import { OriginSchema } from "./Origin";
 import { RotationQuarterTurnsSchema } from "./Rotation";
+import { isSameData } from "./SameData";
 import { UmPointSchema } from "./UmPoint";
 
 const CellCountSchema = z.number().int().positive();
@@ -52,6 +53,18 @@ const BaseSchema = z
 
 export type Base = z.infer<typeof BaseSchema>;
 
+/** What the user decided about the base of a grid. */
+const BaseChoiceSchema = z.union([
+  /** The grid only aligns the parts. */
+  z.literal("none"),
+  z
+    .object({
+      partId: PartIdSchema,
+      largestPlate: CellSizeSchema.optional(),
+    })
+    .readonly(),
+]);
+
 const areApart = (a: CellRect, b: CellRect): boolean =>
   a.x + a.columns <= b.x ||
   b.x + b.columns <= a.x ||
@@ -85,7 +98,21 @@ export const LayoutGridSchema = z
       .readonly(),
     /** Absent: the grid only aligns the parts. */
     base: BaseSchema.optional(),
+    /**
+     * Absent: the app decides. It stays when the inventory or a height limit
+     * takes the base away, so that the same base can come back.
+     */
+    baseChoice: BaseChoiceSchema.optional(),
   })
+  .refine(
+    ({ base, baseChoice }) =>
+      base === undefined ||
+      baseChoice === undefined ||
+      (baseChoice !== "none" &&
+        baseChoice.partId === base.partId &&
+        isSameData(baseChoice.largestPlate, base.largestPlate)),
+    { message: "The base must agree with the choice of the user" },
+  )
   .readonly();
 
 export type LayoutGrid = z.infer<typeof LayoutGridSchema>;

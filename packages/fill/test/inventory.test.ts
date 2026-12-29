@@ -18,6 +18,7 @@ import { spaceScope, zoneScope } from "@storagemaxxing/domain/Scope";
 import { drawerBins, importedSystemOf } from "@storagemaxxing/domain/testing";
 import { compareSystems } from "../src/Compare";
 import { fillScope, fillSpace, layoutEffects } from "../src/Fill";
+import type { FillCatalog } from "../src/FillInput";
 import { partUsage } from "../src/PartUsage";
 import {
   atLeast,
@@ -322,19 +323,26 @@ describe("the reason for a left-over base", () => {
     ]);
   });
 
-  test("a part that needs a base has no base", () => {
-    const parts = CATALOG.parts.flatMap((part) =>
+  /** The catalog, but a box can sit only on a base. */
+  const strict: FillCatalog = {
+    ...CATALOG,
+    parts: CATALOG.parts.map((part) =>
       part.kind === "container" && part.id === BOX
-        ? [
-            {
-              ...part,
-              mounts: part.mounts.filter((mount) => mount.kind === "base"),
-            },
-          ]
-        : [],
-    );
-    const bases = CATALOG.parts.filter((part) => part.kind === "base");
-    const catalog = { ...CATALOG, parts: [...parts, ...bases] };
+        ? {
+            ...part,
+            mounts: part.mounts.filter((mount) => mount.kind === "base"),
+          }
+        : part,
+    ),
+  };
+
+  test("a part that needs a base has no base", () => {
+    const catalog = {
+      ...strict,
+      parts: strict.parts.filter(
+        (part) => part.id === BOX || part.kind === "base",
+      ),
+    };
     const value = {
       ...project(),
       inventory: [single(THIN, 0), single(BOX, 3)],
@@ -344,6 +352,24 @@ describe("the reason for a left-over base", () => {
     expect(
       partUsage(value, catalog).map((item) => item.leftOverReason),
     ).toEqual([null, "no-base"]);
+  });
+
+  test("a rule on a later drawer gets the only base for such a part", () => {
+    const last = spaceId("drawer-2");
+    const value = {
+      ...project({
+        drawers: 2,
+        rules: [only("gridfinity"), atLeast(1, BOX, spaceScope(last))],
+      }),
+      inventory: [single(THIN, 1)],
+    };
+    const { spaces, effects } = fillScope(value, HOME, strict, { idSeed: "s" });
+    expect(effects).toEqual([]);
+    expect(spaces.map(({ grids }) => grids[0].base?.partId)).toEqual([
+      undefined,
+      THIN,
+    ]);
+    expect(spaces[0].placedParts.length).toBeGreaterThan(0);
   });
 });
 

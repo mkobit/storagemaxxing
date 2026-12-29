@@ -240,6 +240,18 @@ describe("Layout grid", () => {
     expect(LayoutGridSchema.parse({ ...grid, base }).base).toEqual(base);
   });
 
+  test("has only a base that agrees with the choice of the user", () => {
+    const isValid = (item: object) =>
+      LayoutGridSchema.safeParse({ ...grid, ...item }).success;
+    const board = { partId: partId("board"), largestPlate: { x: 6, y: 6 } };
+    const base = { id: placedPartId("base-1"), ...board };
+    expect(isValid({ base, baseChoice: board })).toBe(true);
+    // The base can be away because of the inventory or a height limit.
+    expect(isValid({ baseChoice: board })).toBe(true);
+    expect(isValid({ base, baseChoice: "none" })).toBe(false);
+    expect(isValid({ base, baseChoice: { partId: board.partId } })).toBe(false);
+  });
+
   test("rejects a grid without cells and a cell in two rectangles", () => {
     const cells = [...grid.cells, { x: 2, y: 3, columns: 1, rows: 1 }];
     expect(LayoutGridSchema.safeParse({ ...grid, cells }).success).toBe(false);

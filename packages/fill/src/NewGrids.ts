@@ -5,39 +5,23 @@ import {
   type PlacedPartId,
 } from "@storagemaxxing/domain/Ids";
 import type { Base, LayoutGrid } from "@storagemaxxing/domain/LayoutGrid";
-import { listPartCounts } from "@storagemaxxing/domain/PartCounts";
-import type { Project } from "@storagemaxxing/domain/Project";
-import type { System } from "@storagemaxxing/domain/System";
 import { createUmPoint } from "@storagemaxxing/domain/UmPoint";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { boundsOf } from "./Boxes";
-import type { GridScene } from "./GridOptions";
 import { newIds } from "./NewIds";
 import { gridNeedOf, savedGridOf, type PlanGrid } from "./PlanGrid";
 import type { FillCatalog } from "./FillInput";
-
-/** Fill does not add a base when the inventory has no more of it. */
-export const baseLimit = (
-  project: Project,
-  systems: readonly System[],
-): GridScene["hasBase"] => {
-  const left = new Map(
-    listPartCounts(project, systems).map((item) => [item.partId, item.left]),
-  );
-  return (basePartId, grids) => {
-    const added = grids.filter(
-      (grid) => grid.isNew && grid.basePartId === basePartId,
-    ).length;
-    return added < (left.get(basePartId) ?? Infinity);
-  };
-};
 
 const baseOf = (
   { basePartId, saved }: PlanGrid,
   id: PlacedPartId,
 ): Base | undefined => {
   if (basePartId === null) return undefined;
-  return saved?.base ?? { id, partId: basePartId };
+  if (saved?.base?.partId === basePartId) return saved.base;
+  const choice = saved?.baseChoice;
+  return choice === undefined || choice === "none"
+    ? { id, partId: basePartId }
+    : { id, ...choice };
 };
 
 /** The cell 0, 0 of a new grid is at the corner of its area. */
@@ -48,6 +32,7 @@ const newGridOf = (
   const { gridId, pitch, x, y, boxes, saved } = grid;
   const bounds = boundsOf(boxes);
   const base = baseOf(grid, ids.base);
+  const baseChoice = saved?.baseChoice;
   return {
     id: saved?.id ?? ids.grid,
     origin: "auto",
@@ -61,6 +46,7 @@ const newGridOf = (
       rows: (y1 - y0) / pitch,
     })),
     ...(base === undefined ? {} : { base }),
+    ...(baseChoice === undefined ? {} : { baseChoice }),
   };
 };
 

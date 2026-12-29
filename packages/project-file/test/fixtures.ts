@@ -72,6 +72,10 @@ const grid = (space: number): LayoutGrid => ({
     partId: partId("gridfinity-baseplate-thin"),
     largestPlate: { x: 2, y: 2 },
   },
+  baseChoice: {
+    partId: partId("gridfinity-baseplate-thin"),
+    largestPlate: { x: 2, y: 2 },
+  },
 });
 
 const drawer = (space: number, placedPartCount: number): Space => ({
