@@ -9,8 +9,14 @@ import type { CatalogLink } from "@storagemaxxing/domain/CatalogLink";
 import { clearanceFromTotal } from "./Clearance";
 import { GridSchema, type Grid } from "./Grid";
 import { GRID_COMBINATIONS } from "./gridCombinations";
-import { GridTileSchema, type GridTile } from "./GridTile";
-import { ContainerPartSchema, type Part } from "@storagemaxxing/domain/Part";
+import {
+  BasePartSchema,
+  ContainerPartSchema,
+  type BasePart,
+  type Part,
+} from "@storagemaxxing/domain/Part";
+import type { CellSize } from "@storagemaxxing/domain/LayoutGrid";
+import type { Mount } from "@storagemaxxing/domain/Mount";
 import { SystemSchema, type System } from "@storagemaxxing/domain/System";
 
 const ATTRIBUTION: Attribution = {
@@ -55,9 +61,9 @@ export const GRIDFINITY_SYSTEM: System = SystemSchema.parse({
  * The thin style of Gridfinity Rebuilt. Its height is `BASEPLATE_HEIGHT` in
  * `src/core/gridfinity-baseplate.scad`. Magnets and screws make it higher.
  */
-export const GRIDFINITY_TILES: readonly GridTile[] = [
-  GridTileSchema.parse({
-    kind: "gridTile",
+export const GRIDFINITY_BASES: readonly BasePart[] = [
+  BasePartSchema.parse({
+    kind: "base",
     id: "gridfinity-baseplate-thin",
     systemId: GRIDFINITY_SYSTEM.id,
     name: "Gridfinity baseplate, thin",
@@ -74,6 +80,19 @@ export const GRIDFINITY_TILES: readonly GridTile[] = [
 
 const bodyLength = (cells: number) =>
   subUm(mulUm(PITCH, cells), TOTAL_FIT_TOLERANCE);
+
+/**
+ * On a baseplate first, so a new grid gets a baseplate. How far a bin goes into
+ * the baseplate has no confirmed source, so the mount has no height offset.
+ */
+const mountsOf = (cells: CellSize): readonly Mount[] => [
+  ...GRIDFINITY_BASES.map((base) => ({
+    kind: "base" as const,
+    basePartId: base.id,
+    cells,
+  })),
+  { kind: "grid", gridId: GRIDFINITY_GRID.id, cells },
+];
 
 export const GRIDFINITY_PARTS: readonly Part[] = GRID_COMBINATIONS.map(
   ({ cellsX, cellsY, heightUnits }) =>
@@ -97,6 +116,6 @@ export const GRIDFINITY_PARTS: readonly Part[] = GRID_COMBINATIONS.map(
         depth: bodyLength(cellsY),
         height: mulUm(HEIGHT_UNIT, heightUnits),
       },
-      gridFootprint: { gridId: GRIDFINITY_GRID.id, cellsX, cellsY },
+      mounts: mountsOf({ x: cellsX, y: cellsY }),
     }),
 );

@@ -1,6 +1,9 @@
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { SpaceId } from "@storagemaxxing/domain/Ids";
-import { listPartCounts } from "@storagemaxxing/domain/PartCounts";
+import {
+  listPartCounts,
+  listSpaceParts,
+} from "@storagemaxxing/domain/PartCounts";
 import type { Project } from "@storagemaxxing/domain/Project";
 import type { System } from "@storagemaxxing/domain/System";
 
@@ -19,9 +22,9 @@ export const inventoryEffects = (
       status: "violated",
       reason: "above-inventory-count",
       target: { kind: "inventory", partId },
-      placedPartIds: project.spaces.flatMap(({ layout }) =>
-        layout.placedParts
-          .filter((item) => item.kind === "catalog" && item.partId === partId)
+      placedPartIds: project.spaces.flatMap((space) =>
+        listSpaceParts(space)
+          .filter((item) => item.partId === partId)
           .map((item) => item.id),
       ),
     }));

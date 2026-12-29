@@ -36,6 +36,8 @@ import {
   spaceOf,
   systems,
   VIEW,
+  cellsIn,
+  placeOf,
 } from "./fixtures";
 
 describe("add a space", () => {
@@ -128,9 +130,7 @@ describe("resize", () => {
     expect(spaceOf(plan, "a").spaceTypeId).not.toBe(SPACE_TYPE);
     const { outline } = plan.project.spaceTypes[1];
     expect(outline).toEqual(rectMm(0, 0, 210, 84));
-    expect(spaceOf(plan, "a").layout.gridInstallations[0].extent).toEqual(
-      rectMm(0, 0, 210, 84),
-    );
+    expect(cellsIn(plan, "a")).toEqual([[rectMm(0, 0, 210, 84)]]);
     expect(spaceOf(plan, "b")).toEqual(spaceOf(start, "b"));
     expect(effects.spaceEffects).toMatchObject([
       { spaceId: A, change: "resized", gapAreaChanged: true },
@@ -491,19 +491,26 @@ describe("copy a layout", () => {
       ...item,
       id: "",
       origin: "",
+      mount: placeOf(from, item.id),
       settings: { ...item.settings, keepTogether: undefined },
     }));
 
   test("puts each part and grid of the source on each target", () => {
     expect(looks("b")).toEqual(looks("a"));
     expect(looks("c")).toEqual(looks("a"));
-    expect(
-      spaceOf(plan, "b").layout.gridInstallations.map((g) => g.extent),
-    ).toEqual(spaceOf(plan, "a").layout.gridInstallations.map((g) => g.extent));
+    expect(cellsIn(plan, "b")).toEqual(cellsIn(plan, "a"));
     expect(spaceOf(plan, "a")).toEqual(spaceOf(start, "a"));
     expect(effects.constraintEffects.map((e) => e.status)).not.toContain(
       "conflict",
     );
+  });
+
+  test("gives new IDs to the grids and the bases", () => {
+    const grids = ["a", "b", "c"].flatMap(
+      (id) => spaceOf(plan, id).layout.grids,
+    );
+    expect(new Set(grids.map((grid) => grid.id)).size).toBe(3);
+    expect(new Set(grids.map((grid) => grid.base?.id)).size).toBe(3);
   });
 
   test("gives new IDs to parts and keep-together groups", () => {
@@ -548,38 +555,56 @@ describe("copy a layout", () => {
 
   test("keeps a grid that does not start at the corner of a zone", () => {
     const zones = [
-      { id: zoneId("left"), name: "Left", outline: rectMm(0, 0, 50, 84) },
-      { id: zoneId("right"), name: "Right", outline: rectMm(50, 0, 76, 84) },
+      { id: zoneId("bar"), name: "Bar", outline: rectMm(50, 0, 21, 84) },
     ];
-    const from = filled(chest([drawer("a", [], { zones }), drawer("b")]));
+    const open = rule(
+      "open",
+      { kind: "leaveOpen" },
+      zoneScope(A, zoneId("bar")),
+    );
+    const from = filled(
+      chest(
+        [drawer("a", [], { zones }), drawer("b")],
+        [rule("systems", systems("gridfinity")), open],
+      ),
+    );
     const copied = run(from, {
       kind: "copyLayout",
       fromSpaceId: A,
       toSpaceIds: [B],
     }).plan;
     const corners = (id: string) =>
-      spaceOf(copied, id).layout.gridInstallations.map((grid) => grid.extent.x);
-    expect(corners("a").toSorted()).toEqual([mmToUm(0), mmToUm(50)]);
-    expect(corners("b").toSorted()).toEqual(corners("a").toSorted());
+      cellsIn(copied, id).map(([rect]) => rect.x / 1_000);
+    expect(corners("a")).toEqual([0, 71]);
+    expect(corners("b")).toEqual(corners("a"));
   });
 
-  test("the grids of an L-shaped region also stay automatic", () => {
+  test("the grid of an L-shaped region also stays automatic", () => {
     const zones = [
       { id: zoneId("in"), name: "In", outline: rectMm(0, 0, 42, 42) },
     ];
+    const blocked = (id: typeof A) =>
+      rule(
+        `blocked-${id}`,
+        { kind: "maxHeight", maxHeight: mmToUm(0) },
+        zoneScope(id, zoneId("in")),
+      );
     const from = filled(
-      chest([drawer("a", [], { zones }), drawer("b", [], { zones })]),
+      chest(
+        [drawer("a", [], { zones }), drawer("b", [], { zones })],
+        [rule("systems", systems("gridfinity")), blocked(A), blocked(B)],
+      ),
     );
     const copied = run(from, {
       kind: "copyLayout",
       fromSpaceId: A,
       toSpaceIds: [B],
     }).plan;
-    const { gridInstallations } = spaceOf(copied, "b").layout;
-    expect(gridInstallations.length).toBeGreaterThan(1);
-    expect(new Set(gridInstallations.map((grid) => grid.origin))).toEqual(
-      new Set(["auto"]),
-    );
+    expect(spaceOf(copied, "b").layout.grids).toMatchObject([
+      { origin: "auto" },
+    ]);
+    expect(cellsIn(copied, "b")).toEqual(cellsIn(copied, "a"));
+    expect(cellsIn(copied, "b")[0].length).toBeGreaterThan(1);
   });
 
   test("refuses to copy a space to itself", () => {

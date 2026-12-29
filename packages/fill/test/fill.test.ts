@@ -1,19 +1,20 @@
 import { describe, expect, test } from "bun:test";
 import {
   gridId,
-  gridInstallationId,
   groupId,
   keepTogetherGroupId,
+  layoutGridId,
   partId,
   placedPartId,
   spaceId,
 } from "@storagemaxxing/domain/Ids";
 import { HexColorSchema } from "@storagemaxxing/domain/Colors";
 import type { ConflictReason } from "@storagemaxxing/domain/Effects";
-import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
+import type { LayoutGrid } from "@storagemaxxing/domain/LayoutGrid";
 import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { spaceScope } from "@storagemaxxing/domain/Scope";
+import { createUmPoint } from "@storagemaxxing/domain/UmPoint";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import {
   fillScope,
@@ -36,7 +37,7 @@ import {
   userPart,
   type DrawerOptions,
 } from "./fixtures";
-import { footprint, gapArea, overlapsAny } from "./oracle";
+import { footprint, gapArea, gridCells, overlapsAny } from "./oracle";
 
 const fill = (project: Project, idSeed = "s", includeIllustrative = false) => {
   const result = fillSpace(project, DRAWER, CATALOG, {
@@ -56,7 +57,7 @@ const apply = (project: Project, result: SpaceFill): Project => ({
           layout: {
             ...space.layout,
             placedParts: result.placedParts,
-            gridInstallations: result.gridInstallations,
+            grids: result.grids,
           },
         }
       : space,
@@ -81,9 +82,7 @@ describe("fill on a grid", () => {
 
   test("fills all 14 x 9 cells of the real drawer", () => {
     expect(cellsOf(result)).toBe(126);
-    expect(result.gridInstallations.map((g) => g.extent)).toEqual([
-      rectMm(0, 0, 588, 378),
-    ]);
+    expect(gridCells(result)).toEqual([[rectMm(0, 0, 588, 378)]]);
   });
 
   test("mixes sizes and uses the tallest height", () => {
@@ -374,8 +373,8 @@ describe("gap reasons", () => {
     });
     const result = fill(project);
     expect(gapArea(result.gaps, "reserved")).toBe(2 * 42_000 * 42_000);
-    const low = result.placedParts.filter(
-      (p) => p.position.y === mmToUm(0) && p.position.x === mmToUm(42),
+    const low = result.placedParts.filter((p) =>
+      overlapsAny(footprint(p, result).nominal, [rectMm(42, 0, 42, 42)]),
     );
     expect(partsOf(low)).toEqual([partId("gridfinity-1x1x1")]);
   });
@@ -397,7 +396,7 @@ test("returns null for an unknown space", () => {
   ).toBeNull();
 });
 
-test("does not overlap a custom part that a new grid makes larger", () => {
+test("does not add a grid below a loose part", () => {
   const project = chest({
     width: 126,
     depth: 42,
@@ -410,6 +409,7 @@ test("does not overlap a custom part that a new grid makes larger", () => {
   );
   expect(added.length).toBeGreaterThan(0);
   expect(overlapsAny(custom, added)).toBe(false);
+  expect(overlapsAny(custom, gridCells(result).flat())).toBe(false);
   expect(fill(apply(project, result))).toEqual(result);
 });
 
@@ -417,27 +417,13 @@ describe("grids on a refill", () => {
   const drawer = { width: 420, depth: 336, height: 60 };
   const gridfinity = chest({ ...drawer, rules: [only("gridfinity")] });
   const gridsOf = (result: SpaceFill) =>
-    result.gridInstallations.map((grid) => String(grid.gridId));
-  const withGrid = (
-    project: Project,
-    change: (grid: GridInstallation) => GridInstallation,
-  ): Project => ({
-    ...project,
-    spaces: project.spaces.map((space) => ({
-      ...space,
-      layout: {
-        ...space.layout,
-        gridInstallations: space.layout.gridInstallations.map(change),
-      },
-    })),
-  });
-
+    result.grids.map((grid) => String(grid.gridId));
   test("replaces the automatic grid when the allowed system changes", () => {
     const saved = apply(gridfinity, fill(gridfinity));
     const changed = { ...saved, rules: [only("opengrid")] };
     const result = fill(changed, "t", true);
     expect(result.placedParts.length).toBeGreaterThan(0);
-    expect(result.gridInstallations).toHaveLength(1);
+    expect(result.grids).toHaveLength(1);
     expect(gridsOf(result)).toEqual(gridsOf(fill(changed, "u", true)));
     expect(gridsOf(result)).not.toEqual(gridsOf(fill(gridfinity)));
   });
@@ -445,26 +431,27 @@ describe("grids on a refill", () => {
   test("removes the automatic grid when no part uses it", () => {
     const saved = apply(gridfinity, fill(gridfinity));
     const result = fill({ ...saved, rules: [only("schaller")] });
-    expect(result.gridInstallations).toEqual([]);
+    expect(result.grids).toEqual([]);
   });
 
   test("keeps a grid of the user", () => {
-    const mine: GridInstallation = {
-      id: gridInstallationId("mine"),
+    const mine: LayoutGrid = {
+      id: layoutGridId("mine"),
       origin: "user",
       gridId: gridId("gridfinity"),
-      extent: rectMm(10, 10, 84, 84),
-      splitStrategy: { kind: "none" },
+      position: createUmPoint(mmToUm(10), mmToUm(10)),
+      rotation: 0,
+      cells: [{ x: 0, y: 0, columns: 2, rows: 2 }],
     };
     const project = apply(gridfinity, {
       ...fill(gridfinity),
       placedParts: [],
-      gridInstallations: [mine],
+      grids: [mine],
     });
-    expect(fill(project).gridInstallations).toEqual([mine]);
-    expect(
-      fill({ ...project, rules: [only("schaller")] }).gridInstallations,
-    ).toEqual([mine]);
+    expect(fill(project).grids).toEqual([mine]);
+    expect(fill({ ...project, rules: [only("schaller")] }).grids).toEqual([
+      mine,
+    ]);
   });
 
   test("grows with the drawer when a kept part is on it", () => {
@@ -475,10 +462,8 @@ describe("grids on a refill", () => {
     const large = chest({ ...drawer, width: 630, placedParts, rules });
     const saved = apply(small, first).spaces[0];
     const result = fill({ ...large, spaces: [saved] });
-    expect(result.gridInstallations.map((grid) => grid.extent)).toEqual([
-      rectMm(0, 0, 630, 336),
-    ]);
-    expect(result.gridInstallations[0].id).toBe(first.gridInstallations[0].id);
+    expect(gridCells(result)).toEqual([[rectMm(0, 0, 630, 336)]]);
+    expect(result.grids[0].id).toBe(first.grids[0].id);
     expect(cellsOf(result)).toBe(15 * 8);
   });
 
@@ -493,44 +478,13 @@ describe("grids on a refill", () => {
     expect(gridsOf(result)).toEqual(gridsOf(fill(gridfinity)));
   });
 
-  test("selects the tile of a new grid when the catalog has only one", () => {
-    expect(fill(gridfinity).gridInstallations[0].tilePartId).toBe(
+  test("gives a new grid the first mount of its parts", () => {
+    expect(fill(gridfinity).grids[0].base?.partId).toBe(
       partId("gridfinity-baseplate-thin"),
     );
     // openGrid has two boards, so the user must select one.
     const other = chest({ ...drawer, rules: [only("opengrid")] });
-    expect(
-      fill(other, "s", true).gridInstallations[0].tilePartId,
-    ).toBeUndefined();
-  });
-
-  test("keeps the tile and the split of an automatic grid", () => {
-    const tilePartId = partId("my-baseplate");
-    const splitStrategy = {
-      kind: "uniformGrid",
-      maxTileCellsX: 5,
-      maxTileCellsY: 4,
-    } as const;
-    const saved = withGrid(apply(gridfinity, fill(gridfinity)), (grid) => ({
-      ...grid,
-      tilePartId,
-      splitStrategy,
-    }));
-    const result = fill(saved, "t");
-    expect(result.gridInstallations).toEqual(
-      saved.spaces[0].layout.gridInstallations,
-    );
-  });
-
-  test("does not rebuild a grid with a custom split", () => {
-    const saved = withGrid(apply(gridfinity, fill(gridfinity)), (grid) => ({
-      ...grid,
-      splitStrategy: { kind: "custom", tileExtents: [grid.extent] },
-    }));
-    const result = fill({ ...saved, rules: [only("schaller")] }, "t");
-    expect(result.gridInstallations).toEqual(
-      saved.spaces[0].layout.gridInstallations,
-    );
+    expect(fill(other, "s", true).grids[0].base).toBeUndefined();
   });
 });
 

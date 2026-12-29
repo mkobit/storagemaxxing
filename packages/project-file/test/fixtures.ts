@@ -2,7 +2,9 @@ import type { Event } from "@storagemaxxing/domain/Event";
 import {
   ruleId,
   eventId,
+  gridId,
   groupId,
+  layoutGridId,
   partId,
   placedPartId,
   projectId,
@@ -10,6 +12,7 @@ import {
   spaceTypeId,
   zoneId,
 } from "@storagemaxxing/domain/Ids";
+import type { LayoutGrid } from "@storagemaxxing/domain/LayoutGrid";
 import {
   DEFAULT_PLACED_PART_SETTINGS,
   type PlacedPart,
@@ -20,6 +23,7 @@ import {
   type Project,
 } from "@storagemaxxing/domain/Project";
 import { projectScope, zoneScope } from "@storagemaxxing/domain/Scope";
+import { createUmPoint } from "@storagemaxxing/domain/UmPoint";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { createRect } from "@storagemaxxing/geometry/Outline";
 
@@ -35,12 +39,39 @@ const placedPart = (space: number, index: number): PlacedPart => ({
   id: placedPartId(`placedPart-${space}-${index}`),
   origin: "auto",
   partId: partId(`schaller-${(index % 4) + 1}x2`),
-  position: {
-    x: micrometres((index % 6) * 101_600),
-    y: micrometres(Math.floor(index / 6) * 80_010),
-  },
+  mount:
+    index === 0
+      ? {
+          kind: "base",
+          layoutGridId: layoutGridId(`grid-${space}`),
+          cell: { x: 0, y: 1 },
+        }
+      : {
+          kind: "loose",
+          position: createUmPoint(
+            micrometres((index % 6) * 101_600),
+            micrometres(Math.floor(index / 6) * 80_010),
+          ),
+        },
   rotation: index % 2 === 0 ? 0 : 90,
   settings: DEFAULT_PLACED_PART_SETTINGS,
+});
+
+const grid = (space: number): LayoutGrid => ({
+  id: layoutGridId(`grid-${space}`),
+  origin: "user",
+  gridId: gridId("gridfinity"),
+  position: createUmPoint(micrometres(10_000), micrometres(0)),
+  rotation: 90,
+  cells: [
+    { x: 0, y: 0, columns: 2, rows: 1 },
+    { x: 0, y: 1, columns: 3, rows: 2 },
+  ],
+  base: {
+    id: placedPartId(`base-${space}`),
+    partId: partId("gridfinity-baseplate-thin"),
+    largestPlate: { x: 2, y: 2 },
+  },
 });
 
 const drawer = (space: number, placedPartCount: number): Space => ({
@@ -63,6 +94,7 @@ const drawer = (space: number, placedPartCount: number): Space => ({
   ],
   layout: {
     ...createEmptyLayout(),
+    grids: [grid(space)],
     placedParts: Array.from({ length: placedPartCount }, (_, i) =>
       placedPart(space, i),
     ),

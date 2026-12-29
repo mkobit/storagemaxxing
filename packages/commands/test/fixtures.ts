@@ -1,9 +1,11 @@
 import {
-  BUILTIN_GRID_TILES,
   BUILTIN_GRIDS,
   BUILTIN_PARTS,
   BUILTIN_SYSTEMS,
 } from "@storagemaxxing/catalog/builtinCatalog";
+import { placedPartFootprint } from "@storagemaxxing/catalog/placedPartFootprint";
+import { gridsBelow, mountAt } from "@storagemaxxing/catalog/testing";
+import { gridRects } from "@storagemaxxing/domain/gridFrame";
 import type { Rule, RuleContent } from "@storagemaxxing/domain/Rules";
 import { EMPTY_HISTORY } from "@storagemaxxing/domain/History";
 import {
@@ -48,7 +50,6 @@ const CATALOG: FillCatalog = {
   systems: BUILTIN_SYSTEMS,
   grids: BUILTIN_GRIDS,
   parts: BUILTIN_PARTS,
-  gridTiles: BUILTIN_GRID_TILES,
 };
 
 export const VIEW: LayoutView = { catalog: CATALOG };
@@ -97,7 +98,7 @@ export const placed = (
   id: placedPartId(id),
   origin: "user",
   partId: partId(name),
-  position: at(x, y),
+  mount: mountAt(name, x, y),
   rotation: 0,
   settings: DEFAULT_PLACED_PART_SETTINGS,
 });
@@ -131,7 +132,11 @@ export const drawer = (
   kind: "drawer",
   spaceTypeId: SPACE_TYPE,
   zones: [],
-  layout: { ...createEmptyLayout(), placedParts },
+  layout: {
+    ...createEmptyLayout(),
+    grids: gridsBelow(placedParts),
+    placedParts,
+  },
   ...change,
 });
 
@@ -214,6 +219,38 @@ export const partOf = (plan: Plan, id: string): PlacedPart => {
   if (found === undefined) throw new Error(`no part ${id}`);
   return found;
 };
+
+/** The corner and the size of a part on its space, in millimetres. */
+export const placeOf = (plan: Plan, id: string) => {
+  const space = plan.project.spaces.find(({ layout }) =>
+    layout.placedParts.some((item) => item.id === id),
+  );
+  const footprint = placedPartFootprint(
+    partOf(plan, id),
+    CATALOG,
+    space?.layout.grids ?? [],
+  );
+  if (!footprint.ok) throw new Error(footprint.reason);
+  const { x, y, width, height } = footprint.occupied;
+  return {
+    x: x / 1_000,
+    y: y / 1_000,
+    width: width / 1_000,
+    depth: height / 1_000,
+    rotation: footprint.rotation,
+  };
+};
+
+export const placesIn = (plan: Plan, id: string) =>
+  partsOf(plan, id).map((item) => placeOf(plan, item.id));
+
+/** The cells of the grids of a space, as rectangles on it. */
+export const cellsIn = (plan: Plan, id: string): readonly (readonly Rect[])[] =>
+  spaceOf(plan, id).layout.grids.map((grid) => {
+    const pitch = CATALOG.grids.find((item) => item.id === grid.gridId)?.pitch;
+    if (pitch === undefined) throw new Error("unknown grid");
+    return gridRects(grid, pitch);
+  });
 
 export const autoParts = (plan: Plan, id: string): readonly PlacedPart[] =>
   partsOf(plan, id).filter((placedPart) => placedPart.origin === "auto");

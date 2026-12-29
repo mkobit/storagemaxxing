@@ -1,3 +1,4 @@
+import { placedPartFootprint } from "@storagemaxxing/catalog/placedPartFootprint";
 import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
 import {
   listKeepAtLeastTotals,
@@ -61,9 +62,26 @@ const changeOf = (
 const placedPartsOf = (item: SizedSpace | undefined): readonly PlacedPart[] =>
   item?.space.layout.placedParts ?? [];
 
+/** The corner and the rotation of a part on the space, also with its base. */
+const placeOf = (
+  item: SizedSpace | undefined,
+  placedPart: PlacedPart,
+  { catalog }: LayoutView,
+) => {
+  const footprint = placedPartFootprint(
+    placedPart,
+    catalog,
+    item?.space.layout.grids ?? [],
+  );
+  return footprint.ok
+    ? [footprint.occupied.x, footprint.occupied.y, footprint.rotation]
+    : [placedPart.mount, placedPart.rotation];
+};
+
 const placedPartCounts = (
   oldSpace: SizedSpace | undefined,
   nextSpace: SizedSpace | undefined,
+  view: LayoutView,
 ) => {
   const old = placedPartsOf(oldSpace);
   const next = placedPartsOf(nextSpace);
@@ -76,8 +94,10 @@ const placedPartCounts = (
       const from = before.get(item.id);
       return (
         from !== undefined &&
-        (from.rotation !== item.rotation ||
-          !isSameData(from.position, item.position))
+        !isSameData(
+          placeOf(oldSpace, from, view),
+          placeOf(nextSpace, item, view),
+        )
       );
     }).length,
   };
@@ -122,7 +142,7 @@ const spaceEffects = (
           {
             spaceId,
             change: change ?? "changed",
-            ...placedPartCounts(old, next),
+            ...placedPartCounts(old, next, view),
             gapAreaChanged,
           },
         ];

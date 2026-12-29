@@ -7,6 +7,7 @@ import {
   type InventoryItem,
   type InventoryType,
 } from "../src/Inventory";
+import { LayoutGridSchema } from "../src/LayoutGrid";
 import { listPartCounts } from "../src/PartCounts";
 import { placedPartLook } from "../src/PartLook";
 import type { PlacedPart } from "../src/PlacedPart";
@@ -156,6 +157,35 @@ describe("the used and left number", () => {
         spaces: [{ spaceId: spaceId("c"), used: 1 }],
       },
     ]);
+  });
+
+  test("count one base as one part", () => {
+    const [first] = spaces;
+    const withBase = {
+      ...first,
+      layout: {
+        ...first.layout,
+        grids: [
+          LayoutGridSchema.parse({
+            id: "grid",
+            origin: "auto",
+            gridId: "cells",
+            position: { x: 0, y: 0 },
+            rotation: 0,
+            cells: [{ x: 0, y: 0, columns: 8, rows: 8 }],
+            base: {
+              id: "base",
+              partId: "board",
+              largestPlate: { x: 4, y: 4 },
+            },
+          }),
+        ],
+      },
+    };
+    const value = project([single("i", partId("board"), 2)], {
+      spaces: [withBase],
+    });
+    expect(listPartCounts(value, [])).toMatchObject([{ used: 1, left: 1 }]);
   });
 
   test("say how many are missing when more are placed than the count", () => {

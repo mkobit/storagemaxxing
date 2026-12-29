@@ -4,6 +4,7 @@ import {
 } from "@storagemaxxing/catalog/catalogLookup";
 import type { PartId } from "@storagemaxxing/domain/Ids";
 import type { Pack } from "@storagemaxxing/domain/Pack";
+import { listSpaceParts } from "@storagemaxxing/domain/PartCounts";
 import type { Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import type { BomCatalog } from "./BomCatalog";
@@ -19,12 +20,10 @@ const partsFrom = (
   { sources }: Purchases,
   matches: (source: PartSource) => boolean,
 ): readonly PartId[] =>
-  spaces.flatMap(({ layout }) =>
-    layout.placedParts.flatMap((item) => {
-      const source = sources.get(item.id);
-      return item.kind === "catalog" && source !== undefined && matches(source)
-        ? [item.partId]
-        : [];
+  spaces.flatMap((space) =>
+    listSpaceParts(space).flatMap(({ id, partId }) => {
+      const source = sources.get(id);
+      return source !== undefined && matches(source) ? [partId] : [];
     }),
   );
 

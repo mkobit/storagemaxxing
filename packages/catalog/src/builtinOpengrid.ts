@@ -9,12 +9,18 @@ import type { CatalogLink } from "@storagemaxxing/domain/CatalogLink";
 import { clearanceFromTotal } from "./Clearance";
 import { GridSchema, type Grid } from "./Grid";
 import { GRID_COMBINATIONS } from "./gridCombinations";
-import { GridTileSchema, type GridTile } from "./GridTile";
 import {
   HardwareRuleSchema,
   type HardwareRule,
 } from "@storagemaxxing/domain/HardwareRule";
-import { ContainerPartSchema, type Part } from "@storagemaxxing/domain/Part";
+import type { CellSize } from "@storagemaxxing/domain/LayoutGrid";
+import type { Mount } from "@storagemaxxing/domain/Mount";
+import {
+  BasePartSchema,
+  ContainerPartSchema,
+  type BasePart,
+  type Part,
+} from "@storagemaxxing/domain/Part";
 import { SystemSchema, type System } from "@storagemaxxing/domain/System";
 
 const PRINTABLES_URL =
@@ -81,10 +87,10 @@ const BOARDS: ReadonlyArray<readonly [string, string, number]> = [
   ["lite", "openGrid Lite board", 4],
 ];
 
-export const OPENGRID_TILES: readonly GridTile[] = BOARDS.map(
+export const OPENGRID_BASES: readonly BasePart[] = BOARDS.map(
   ([key, name, thicknessMm]) =>
-    GridTileSchema.parse({
-      kind: "gridTile",
+    BasePartSchema.parse({
+      kind: "base",
       id: `opengrid-board-${key}`,
       systemId: OPENGRID_SYSTEM.id,
       name,
@@ -104,6 +110,16 @@ const TOTAL_DIVIDER_ALLOWANCE = mmToUm(3);
 
 const bodyLength = (cells: number) =>
   subUm(mulUm(PITCH, cells), TOTAL_DIVIDER_ALLOWANCE);
+
+/** Without a board first, because the user must select one of the two. */
+const mountsOf = (cells: CellSize): readonly Mount[] => [
+  { kind: "grid", gridId: OPENGRID_GRID.id, cells },
+  ...OPENGRID_BASES.map((base) => ({
+    kind: "base" as const,
+    basePartId: base.id,
+    cells,
+  })),
+];
 
 export const OPENGRID_PARTS: readonly Part[] = GRID_COMBINATIONS.map(
   ({ cellsX, cellsY, heightUnits }) =>
@@ -127,6 +143,6 @@ export const OPENGRID_PARTS: readonly Part[] = GRID_COMBINATIONS.map(
         depth: bodyLength(cellsY),
         height: mulUm(PITCH, heightUnits),
       },
-      gridFootprint: { gridId: OPENGRID_GRID.id, cellsX, cellsY },
+      mounts: mountsOf({ x: cellsX, y: cellsY }),
     }),
 );

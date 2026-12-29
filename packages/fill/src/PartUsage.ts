@@ -1,17 +1,18 @@
 import { findPartById } from "@storagemaxxing/catalog/catalogLookup";
 import type { PartId } from "@storagemaxxing/domain/Ids";
-import type { ContainerPart } from "@storagemaxxing/domain/Part";
+import type { ContainerPart, Part } from "@storagemaxxing/domain/Part";
 import {
   listPartCounts,
   type PartCount,
 } from "@storagemaxxing/domain/PartCounts";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { isSystemAllowed } from "@storagemaxxing/domain/Rules";
-import { toFillBox } from "./Boxes";
+import type { FillBox } from "./Boxes";
 import type { FillCatalog } from "./FillInput";
-import { resolveParts } from "./KeptParts";
+import { savedScene } from "./FillLayout";
+import type { GridScene } from "./GridOptions";
 import { createPackState, hasSpot } from "./Pack";
-import { variantsOf } from "./PartVariant";
+import { partArea, variantsOf } from "./PartVariant";
 import type { FillRegion } from "./Regions";
 import { modelSpace, zoneContext, type SpaceModel } from "./SpaceModel";
 
@@ -21,12 +22,14 @@ import { modelSpace, zoneContext, type SpaceModel } from "./SpaceModel";
  *
  * - `not-filled`: a place is free, but no fill used it. For example, fill does
  *   not use parts with illustrative dimensions.
+ * - `no-base`: a place is free, but the part needs a base there, and the
+ *   inventory has no more of that base.
  * - `no-space`: the part is permitted, but no free place is large enough.
  * - `too-high`: a height limit stops the part, also in an empty space.
  * - `excluded-by-rule`: no place permits its system.
  */
 export type LeftOverReason =
-  "not-filled" | "no-space" | "too-high" | "excluded-by-rule";
+  "not-filled" | "no-base" | "no-space" | "too-high" | "excluded-by-rule";
 
 /** For example, "2 of 3 used, 1 left". */
 export type PartUsage = PartCount & {
@@ -36,37 +39,78 @@ export type PartUsage = PartCount & {
 
 const REASONS: readonly LeftOverReason[] = [
   "not-filled",
+  "no-base",
   "no-space",
   "too-high",
   "excluded-by-rule",
 ];
 
+/** A part to find a place for, with the part of the saved layout around it. */
+type Candidate = {
+  readonly part: ContainerPart;
+  readonly boxes: readonly FillBox[];
+  readonly scene: GridScene;
+};
+
 const reasonInRegion = (
   model: SpaceModel,
   region: FillRegion,
-  part: ContainerPart,
-  catalog: FillCatalog,
+  { part, boxes, scene }: Candidate,
 ): LeftOverReason => {
-  const variants = variantsOf(part, catalog.grids);
-  const { placedParts, gridInstallations } = model.space.layout;
-  const fits = (
-    barriers: SpaceModel["barriers"],
-    occupied: Parameters<typeof createPackState>[2],
-  ) => hasSpot(createPackState(region, barriers, occupied, variants), variants);
-  const empty = { boxes: [], grids: [] };
-  if (part.size.height > model.usableHeight || !fits(model.barriers, empty)) {
-    return fits([], empty) ? "too-high" : "no-space";
+  const variants = variantsOf(part, scene.catalog);
+  const support = model.support.get(region) ?? region;
+  const fits = (own: GridScene, occupied: readonly FillBox[]) =>
+    hasSpot(
+      createPackState(
+        region,
+        support,
+        { boxes: occupied, scene: own },
+        variants,
+      ),
+      variants,
+    );
+  const empty = { ...scene, grids: [], loose: [], hasBase: () => true };
+  if (part.size.height > model.usableHeight || !fits(empty, [])) {
+    return fits({ ...empty, barriers: [] }, []) ? "too-high" : "no-space";
   }
-  const placed = {
-    boxes: resolveParts(placedParts, catalog, gridInstallations).parts.map(
-      (item) => item.nominal,
-    ),
-    grids: gridInstallations.map(({ gridId, extent }) => ({
-      gridId,
-      extent: toFillBox(extent),
-    })),
-  };
-  return fits(model.barriers, placed) ? "not-filled" : "no-space";
+  if (fits(scene, boxes)) return "not-filled";
+  // Without a base, a grid only aligns, and a base can still go below it.
+  const bases = scene.grids.filter((grid) => grid.basePartId !== null);
+  const open = { ...scene, grids: bases };
+  return !fits(open, boxes) && fits({ ...open, hasBase: () => true }, boxes)
+    ? "no-base"
+    : "no-space";
+};
+
+/**
+ * A base has a place where a part can go on it, and where no other base and no
+ * loose part is. The result has the parts that can use the base, with the lowest
+ * and then the smallest one first.
+ */
+const candidatesFor = (
+  part: Part,
+  { parts, scene }: ReturnType<typeof savedScene>,
+): readonly Candidate[] => {
+  if (part.kind === "container") {
+    return [{ part, boxes: parts.map(({ occupied }) => occupied), scene }];
+  }
+  if (part.kind !== "base") return [];
+  const grids = scene.grids.filter((grid) => grid.basePartId !== null);
+  const boxes = [...scene.loose, ...grids.flatMap((grid) => grid.boxes)];
+  const partsOnBase = scene.catalog.parts.flatMap((item) => {
+    if (item.kind !== "container") return [];
+    const mounts = item.mounts.filter(
+      (mount) => mount.kind === "base" && mount.basePartId === part.id,
+    );
+    return mounts.length === 0
+      ? []
+      : [{ part: { ...item, mounts }, boxes, scene: { ...scene, grids } }];
+  });
+  return partsOnBase.toSorted(
+    (a, b) =>
+      a.part.size.height - b.part.size.height ||
+      partArea(a.part) - partArea(b.part),
+  );
 };
 
 const leftOverReason = (
@@ -75,23 +119,27 @@ const leftOverReason = (
   catalog: FillCatalog,
 ): LeftOverReason => {
   const part = findPartById(catalog.parts, partId);
-  if (part?.kind !== "container") return "not-filled";
+  if (part?.kind !== "container" && part?.kind !== "base") return "not-filled";
   const models = project.spaces.flatMap(
     (space) => modelSpace(project, space.id) ?? [],
   );
   if (models.length === 0) return "no-space";
   const found = new Set(
-    models.flatMap((model) =>
-      model.regions
-        .filter(({ zoneIds }) =>
-          isSystemAllowed(
-            project.rules,
-            zoneContext(project, model.space, zoneIds),
-            part.systemId,
-          ),
-        )
-        .map((region) => reasonInRegion(model, region, part, catalog)),
-    ),
+    models.flatMap((model) => {
+      const { placedParts, grids } = model.space.layout;
+      const input = { catalog, settings: { idSeed: "" } };
+      const saved = savedScene({ project, model, input }, placedParts, grids);
+      const candidates = candidatesFor(part, saved);
+      return model.regions.flatMap((region) => {
+        const context = zoneContext(project, model.space, region.zoneIds);
+        return candidates
+          .filter((item) =>
+            isSystemAllowed(project.rules, context, item.part.systemId),
+          )
+          .slice(0, 1)
+          .map((item) => reasonInRegion(model, region, item));
+      });
+    }),
   );
   return REASONS.find((reason) => found.has(reason)) ?? "excluded-by-rule";
 };

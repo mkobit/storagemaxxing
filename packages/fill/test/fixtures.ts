@@ -1,9 +1,10 @@
 import {
-  BUILTIN_GRID_TILES,
   BUILTIN_GRIDS,
   BUILTIN_PARTS,
   BUILTIN_SYSTEMS,
 } from "@storagemaxxing/catalog/builtinCatalog";
+import { createUmPoint } from "@storagemaxxing/domain/UmPoint";
+import { gridsBelow, mountAt } from "@storagemaxxing/catalog/testing";
 import type { Rule, RuleContent } from "@storagemaxxing/domain/Rules";
 import {
   ruleId,
@@ -31,7 +32,7 @@ import {
   type Scope,
 } from "@storagemaxxing/domain/Scope";
 import type { Zone } from "@storagemaxxing/domain/Zone";
-import { micrometres, mmToUm } from "@storagemaxxing/geometry/Micrometres";
+import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { createRect, type Rect } from "@storagemaxxing/geometry/Outline";
 import type { FillCatalog } from "../src/FillInput";
 
@@ -39,7 +40,6 @@ export const CATALOG: FillCatalog = {
   systems: BUILTIN_SYSTEMS,
   grids: BUILTIN_GRIDS,
   parts: BUILTIN_PARTS,
-  gridTiles: BUILTIN_GRID_TILES,
 };
 
 export const rectMm = (
@@ -91,6 +91,7 @@ export const chest = (options: DrawerOptions): Project => {
     zones: zonesOf(options),
     layout: {
       ...createEmptyLayout(),
+      grids: index === 0 ? gridsBelow(options.placedParts ?? []) : [],
       placedParts: index === 0 ? (options.placedParts ?? []) : [],
     },
   });
@@ -146,7 +147,7 @@ export const userPart = (
   id: placedPartId(id),
   origin: "user",
   partId: partId(part),
-  position: { x: mmToUm(x), y: mmToUm(y) },
+  mount: mountAt(part, x, y),
   rotation: 0,
   settings: DEFAULT_PLACED_PART_SETTINGS,
 });
@@ -159,7 +160,7 @@ export const customPart = (
   kind: "custom",
   id: placedPartId(id),
   origin: "user",
-  position: { x: micrometres(rect.x), y: micrometres(rect.y) },
+  mount: { kind: "loose", position: createUmPoint(rect.x, rect.y) },
   rotation: 0,
   width: rect.width,
   depth: rect.height,

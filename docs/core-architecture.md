@@ -77,12 +77,12 @@ flowchart TD
   - Planning hierarchy: `Project`, `Group`, `Space`, `SpaceType`, `Zone`.
   - `Scope` discriminated union (`project` | `group` | `space` | `zone`) with nearest-scope resolution: `inner zone > zone > space > group > project`.
   - `Rule`: hard or soft rule bound to a `Scope`. Covers allowed systems, "leave open", maximum heights, and keep-at-least counts. Its `content` says what must be true. A setting of a placed part is not a rule.
-  - Layout entities: `Layout`, `GridInstallation`, `PlacedPart`, `Connection`, `CableRoute`.
-  - `GridInstallation`: stores `gridId`, position, and extent on the space (required by [domain-model.md](./domain-model.md)), plus an optional tile `partId` and a typed print-bed split strategy (`none` | `uniformGrid` with max tile cells | `custom`).
+  - Layout entities: `Layout`, `LayoutGrid`, `Base`, `PlacedPart`, `Connection`, `CableRoute`.
+  - `LayoutGrid`: `gridId`, position, rotation, and the cells that exist. Its optional `Base` has a `partId` and the largest plate.
   - `PlacedPart`: discriminated union to make invalid states unrepresentable:
     - `kind: "catalog"` with `partId` and optional `params: Readonly<Record<string, Micrometres | number | string>>` for parametric parts (validated against the part schema in `packages/catalog`).
     - `kind: "custom"` with explicit `width`, `depth`, and `height` in `Micrometres` for user-defined containers without a catalog part.
-    - Shared fields: position relative to the space, rotation, optional user label, and optional `partColor`.
+    - Shared fields: mount (a cell on a grid, or a position on the space for a loose part), rotation, optional user label, and optional `partColor`.
   - Two independent colors: `sizeColor` (derived for drawing only) and `partColor` (set by the user, included in the BOM).
   - Four independent settings of a placed part: `fixedPosition` (`none`, `prefer`, or `must`), `fixedSize`, `fixedSpace`, and `keepTogether`.
   - `keepTogether` MVP semantics: `mode: "adjacent"` for a group of two or more placed parts in the same zone/space (must share an edge). If satisfying adjacency conflicts with a `fixedPosition` placed part or a blocked zone, `fill` keeps the fixed part and the zone intact and reports a constraint conflict effect.
@@ -101,7 +101,7 @@ flowchart TD
 
 - **Purpose:** Definitions, validation, declarative hardware rules, and license-safe built-in data for storage systems, grids, and parts.
 - **Key types and rules:**
-  - `System`, `Grid`, and `Part` discriminated union with four kinds: `Container`, `Divider`, `Channel`, and `Holder`.
+  - `System`, `Grid`, and `Part` discriminated union with five kinds: `Container`, `Base`, `Divider`, `Channel`, and `Holder`.
   - Explicit `attribution` field on `System` and `Part` (`{ author, sourceUrl, license }`) so CC BY 4.0 attribution (`sm-34xl.1`) is testable.
   - Parametric part specs with typed parameter schemas, default values, and min/max bounds. Provides the validation helper for `PlacedPart.params` from `packages/domain` (returning explicit errors on out-of-bounds values and applying defaults when omitted).
   - Explicit `clearancePerSide` field on parts and grids so every system uses one tolerance convention.
@@ -148,7 +148,7 @@ flowchart TD
   - Aggregates at `space`, `group`, or `project` scope.
   - Preserves `partColor` on BOM items and ignores drawing-only `sizeColor`.
   - Applies user link overrides over catalog default links.
-  - Evaluates declarative adjacency-hardware rules from `packages/catalog` over grid installations, seams, perimeters, and divider intersections (no hardcoded system formulas).
+  - Evaluates declarative adjacency-hardware rules from `packages/catalog` over the plates of a base, seams, perimeters, and divider intersections (no hardcoded system formulas).
   - Tracks price status explicitly: `known`, `estimated`, or `unknown`.
   - Supports structured export data (for example CSV rows for print, buy, and cut lists).
   - Provides pure cost-summary helper (`{ scope, knownTotal, estimatedTotal, unknownItemCount, unknownPieceCount }`) to pair with `packages/fill` comparison metrics.
@@ -195,10 +195,10 @@ flowchart TD
 
 The owner reviewed the terms on 2026-12-28 (sm-nagj.7, sm-nagj.8).
 The [domain model](domain-model.md) has the result, and it is correct if another section of this document does not agree.
-The code and the other sections use the new names, except `GridInstallation`. A follow-up bead replaces it, because its meaning also changes.
+The code and the other sections use the new names. `GridInstallation` in the table of findings is now `LayoutGrid` with an optional `Base`.
 The implementation plan and the audit at the end of this document are records, and they keep the old names.
 **Provisional:** a `Rule` has a `content`, not a second `rule`. `ConstraintEffect` and `ConstraintTarget` keep their names, because an effect can be about a rule, a setting, or a placed part, and "constraint" is the name of that family.
-A `Base` is a placed part that other parts sit on.
+A `Base` is a placed part that other parts sit on. It is a field of its `LayoutGrid`, because it has the cells of that grid and no position of its own.
 New code must not assume that the outline of a space is a rectangle, although only rectangles have a schema now.
 A project saves a look for a part type, and a placed part can replace each item of it.
 Make these changes before `apps/web` saves a plan with the new packages, because each one changes the saved data:
@@ -209,7 +209,7 @@ Make these changes before `apps/web` saves a plan with the new packages, because
 | `catalog`      | Each part lists the mounts that it permits, and the height offset that each mount adds, with its evidence. A custom container has its own clearance, and a grid around it does not change its size                                                                                                                                                                                                                                |
 | `fill`         | Calculate the region of each rule from the zones, and keep an L-shaped region complete. Do not select a base from the number of tiles in the catalog. Apply height limits to the base and to the parts on it. Report how each quantity rule is met on each space                                                                                                                                                                  |
 | `commands`     | Add, change, and remove a base. Refuse zones that conflict. Keep the IDs of zones when a base or a size changes                                                                                                                                                                                                                                                                                                                   |
-| `bom`          | Calculate tiles only for a base. Leave out the cells in a blocked region. A grid without a base has no warning                                                                                                                                                                                                                                                                                                                    |
+| `bom`          | Calculate plates only for a base. Leave out the cells in a blocked region. A grid without a base has no warning                                                                                                                                                                                                                                                                                                                   |
 | `project-file` | Change the schema for snapshots, events, and shared links together                                                                                                                                                                                                                                                                                                                                                                |
 | `store`        | Give the result of each rule, and test that supports and rules survive save, load, and undo                                                                                                                                                                                                                                                                                                                                       |
 
@@ -239,7 +239,9 @@ The schemas of a system, a part, and a pack are in `domain`. `catalog` keeps the
 - **Provisional:** a count can be 0, which means that the project can use none of the part. To remove the item means that the item gives no limit.
 - **Provisional:** to remove an imported system is refused while a rule, or a part that a refill keeps, names it. In other cases, its inventory items, looks, links, and automatic parts go away with it, and one undo brings all of them back.
 - **Provisional:** an import has only containers. A footprint and a height are `listing` or `measured` separately, so a corrected width does not change the evidence of the height.
-- **Provisional:** a base cannot be an inventory item yet, because a grid tile is not a `Part`. `sm-td24.20` makes it a placed part, and then the same item type is sufficient.
+- **Provisional:** a base is one part of the inventory, not one part for each plate. When no base is left, fill makes a grid that only aligns the parts. An automatic base gives way to a base that the user sets, and to the base below a part of the user.
+- **Provisional:** a grid that lost its base to the count does not get it back when the count goes up. The project does not save why a grid has no base, so the user adds it again.
+- **Provisional:** the BOM leaves out the plates of a base that the user has or that a pack supplies, but keeps the connectors between the plates.
 - **Provisional:** the look of a type has a label and a real color. A placed part cannot remove an item of it, only replace it. The BOM counts the color that results.
 
 ### Import document
@@ -278,7 +280,7 @@ The complete example is `packages/project-file/test/drawer-organizers.import.jso
 - Fill holds the parts that a "keep at least" rule can use on a later zone or space, so the mix of the first drawer does not use them.
 - **Provisional:** parts that have a count go from the largest size to the smallest, each until there are no more or no space fits. Parts without a count keep the mix rule. The number of 35 bins in the domain model needs this order: with the mix rule, 39 smaller bins cover the same area.
 - Spaces that can use the same part of the inventory share its count. `withRefillPartners` in `commands` refills all of them when one of them, or the count, changes. **Provisional:** an import document does not do this. It fills only its own spaces. The spaces fill in project order.
-- `partUsage` in `fill` adds one reason to each left-over number: `not-filled`, `no-space`, `too-high`, or `excluded-by-rule`. **Provisional:** if places have different reasons, the first of this list applies. A blocked strip gives `no-space`, because the part fits in an empty drawer.
+- `partUsage` in `fill` adds one reason to each left-over number: `not-filled`, `no-base`, `no-space`, `too-high`, or `excluded-by-rule`. **Provisional:** if places have different reasons, the first of this list applies. A blocked strip gives `no-space`, because the part fits in an empty drawer. `no-base` is for a part that can sit only on a base, when the inventory has no more of that base. For a base, the reason is about the places where a part could go on it.
 - **Provisional:** the inventory does not change the reason of an unused area. A place is free if an allowed part fits there, also when the project has no more of this part.
 - Comparison uses the same counts. **Provisional:** when it compares only one drawer, the parts in the other drawers stay in use.
 
@@ -308,13 +310,27 @@ The items marked **provisional** are choices of the agent that the owner has not
 
 ### Position and footprint
 
-- `PlacedPart.position` is the minimum corner of the rotated nominal footprint, which is the body plus its clearance.
-- Collision and "keep together" use the nominal footprint. Used area is the body. The difference is a clearance gap.
-- `GridInstallation` has only an `extent`, relative to the space. It has no second position.
+- A loose part saves the minimum corner of its rotated nominal footprint, which is the body plus its clearance. A part on a grid saves its first cell and its rotation, both relative to the grid.
+- Collision uses the nominal footprint of a loose part, and the full cells of a part on a grid. Used area is the body. The clearance around the body is a clearance gap, and the rest of the cells is off grid.
+- A custom container has its own clearance and its own size in cells. The grid around it does not change its size.
 - **Provisional:** fill puts a new grid at the corner of the bounds of the region, so an off-grid strip is at the right side and the back. A narrow arm of an L can thus be off grid.
-- **Provisional:** a region that is not a rectangle gets several `GridInstallation` items with extents that do not overlap and cells that align. Fill reads them as one grid. Pieces of a space that do not touch have their own corners.
-- **Provisional:** each `GridInstallation` has an `origin`, as a `PlacedPart` has. A refill keeps a grid of the user and a grid with a custom split. It builds the other grids again, so a change of system or drawer size also changes the grid. A grid that stays at the same corner keeps its ID, tile, and split. A kept part that needs a grid always gets one, if no other grid is in its way.
-- **Provisional:** a new grid gets the tile of the catalog if there is only one for that grid, for example the thin Gridfinity baseplate. For openGrid the user selects a board. Without a split, the BOM shows one tile for the complete grid.
+
+### Grids and bases
+
+`sm-td24.20` replaced the grid installations. "Bases and layers" in the domain model has the approved behavior. These are the choices of the agent:
+
+- **Provisional:** one grid can have cells that do not touch each other, for example on two sides of a drawer slide. Its base is one item with more plates.
+- **Provisional:** one automatic base goes below adjacent regions with the same allowed systems, when each allowed part needs a grid. In other cases, each region gets its own grid.
+- **Provisional:** loose parts do not go on the cells of an automatic grid.
+- **Provisional:** a new grid gets a base if the first permitted mount of its parts is on a base. Gridfinity thus gets the thin baseplate. The openGrid bins get a grid that only aligns, and the user can add a board.
+- **Provisional:** a refill keeps a grid that the user changed, and a grid below a kept part. It builds the other grids again. A grid at the same corner keeps its ID and its base.
+- **Provisional:** a grid that the user moved loses the cells that a new blocked zone covers, and gets them back when the zone goes away. It does not grow past its bounds after a resize. `releaseGrid` makes it automatic again.
+- **Provisional:** a zone does not move when the user slides or rotates a base.
+- **Provisional:** a rotation keeps the front left corner of the bounds of the grid. If the grid does not fit there, the rotation is refused, and the user slides it first.
+- **Provisional:** a later refill can put other automatic parts on a base that the user rotated. The rotation itself does not change the parts or their cells.
+- **Provisional:** a slide or a rotation that goes on a different grid is refused. A loose part below the moved grid stays, and the app reports the conflict.
+- **Provisional:** a part that the user adds or moves on a grid goes to the nearest cell. If no grid is there, it gets a new automatic grid at its place.
+- No confirmed source gives the height that a base adds, so no mount in the built-in catalog has a height offset yet. `sm-td24.17` adds it, with its evidence.
 
 ### Rules
 
@@ -362,7 +378,9 @@ Find these regions on the complete empty region, before you divide it into recta
 ### BOM and comparison
 
 - `Project.partLinks` holds the links that the user replaced.
-- A grid tile has one BOM item for each tile size. A custom container has a BOM item with its dimensions and an unknown price.
+- A base has one BOM item for each plate size. A custom container has a BOM item with its dimensions and an unknown price.
+- **Provisional:** a base that is not a rectangle is divided first into boxes of the largest plate. In a box with missing cells, the largest rectangle is the next plate, until all cells have one. This is not always the lowest number of plates.
+- **Provisional:** a plate has no real color in the BOM.
 - A pack is one BOM item with its contents. The contents show the pieces in the packs, the pieces that the scope uses, and the pieces that the project does not use. The cost is the price of the complete packs.
 - The BOM leaves out what the user has. The placed parts use the owned parts first, and then the packs and parts to buy, in inventory order.
 - **Provisional:** the BOM lists only the packs that the placed parts need, and not the full inventory count. If two packs have the same part, the pack that is first in the inventory has priority. The app does not look for the lowest cost.

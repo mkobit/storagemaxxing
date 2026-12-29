@@ -1,3 +1,5 @@
+import { placedPartFootprint } from "@storagemaxxing/catalog/placedPartFootprint";
+import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
 import type { PlanCommand } from "@storagemaxxing/commands/PlanCommand";
 import {
   partId,
@@ -28,6 +30,7 @@ export const VIEWS = createPlanViews({ catalog: CATALOG });
 
 export const GRIDFINITY = systemId("gridfinity");
 export const SCHALLER = systemId("schaller");
+export const BASEPLATE = partId("gridfinity-baseplate-thin");
 export const SMALL_BIN = partId("gridfinity-1x1x1");
 
 /** The pack of 25 drawer bins of the system `drawerBins`. */
@@ -126,13 +129,20 @@ export const addBin = (
 });
 
 /** The bins on the drawing of a drawer: what each one is, and where, in mm. */
-export const binsIn = (tab: PlanStore, name: string) =>
-  drawer(tab, name).layout.placedParts.map((bin) => ({
-    bin: bin.kind === "catalog" ? String(bin.partId) : bin.kind,
-    x: bin.position.x / 1000,
-    y: bin.position.y / 1000,
-    rotation: bin.rotation,
-  }));
+export const binsIn = (tab: PlanStore, name: string) => {
+  const { placedParts, grids } = drawer(tab, name).layout;
+  const catalog = projectCatalog(projectOf(tab), CATALOG);
+  return placedParts.map((part) => {
+    const footprint = placedPartFootprint(part, catalog, grids);
+    if (!footprint.ok) throw new Error(footprint.reason);
+    return {
+      bin: part.kind === "catalog" ? String(part.partId) : part.kind,
+      x: footprint.occupied.x / 1000,
+      y: footprint.occupied.y / 1000,
+      rotation: footprint.rotation,
+    };
+  });
+};
 
 const sum = (values: readonly number[]): number =>
   values.reduce((total, value) => total + value, 0);

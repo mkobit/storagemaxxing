@@ -1,9 +1,11 @@
 import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
 import type { SpaceId } from "@storagemaxxing/domain/Ids";
+import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
 import { fillSpaceList } from "@storagemaxxing/fill/Fill";
 import { changedSpaces, withCountPartners } from "./affectedSpaces";
 import type { Draft } from "./CommandHandler";
+import { updateSpace, withPlacedParts } from "./editProject";
 import { withRefillPartners } from "./inventoryPartners";
 import type { CommandContext } from "./Plan";
 
@@ -30,21 +32,40 @@ const refillIds = (
   );
 };
 
+/** Give each part on the held grid this origin. */
+export const withHeld = (
+  { project, hold }: Pick<ReadyDraft, "project" | "hold">,
+  originOf: (placedPart: PlacedPart) => PlacedPart["origin"] = () => "user",
+): Project =>
+  hold === undefined
+    ? project
+    : updateSpace(project, hold.spaceId, (space) =>
+        withPlacedParts(
+          space,
+          space.layout.placedParts.map((item) =>
+            item.mount.kind !== "loose" &&
+            item.mount.layoutGridId === hold.layoutGridId
+              ? { ...item, origin: originOf(item) }
+              : item,
+          ),
+        ),
+      );
+
 /** Fill the affected spaces one time, all in one pass. */
 export const refillDraft = (
   before: Project,
   draft: ReadyDraft,
   context: CommandContext,
 ): Project => {
-  const { project } = draft;
   const { catalog, idSeed, includeIllustrative } = context;
+  const project = withHeld(draft);
   const { spaces: fills } = fillSpaceList(
     project,
     refillIds(before, draft, context),
     projectCatalog(project, catalog),
     { idSeed, includeIllustrative },
   );
-  return {
+  const filled = {
     ...project,
     spaces: project.spaces.map((space) => {
       const fill = fills.find((item) => item.spaceId === space.id);
@@ -54,10 +75,19 @@ export const refillDraft = (
             ...space,
             layout: {
               ...space.layout,
-              gridInstallations: fill.gridInstallations,
+              grids: fill.grids,
               placedParts: fill.placedParts,
             },
           };
     }),
   };
+  const origins = new Map(
+    draft.project.spaces.flatMap((space) =>
+      space.layout.placedParts.map((item) => [item.id, item.origin] as const),
+    ),
+  );
+  return withHeld(
+    { ...draft, project: filled },
+    ({ id, origin }) => origins.get(id) ?? origin,
+  );
 };

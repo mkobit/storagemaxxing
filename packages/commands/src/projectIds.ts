@@ -13,7 +13,8 @@ const usedIds = (project: Project): ReadonlySet<string> =>
     ...idsOf(project.inventory),
     ...project.spaces.flatMap(({ zones, layout }) => [
       ...idsOf(zones),
-      ...idsOf(layout.gridInstallations),
+      ...idsOf(layout.grids),
+      ...idsOf(layout.grids.flatMap(({ base }) => base ?? [])),
       ...idsOf(layout.placedParts),
       ...layout.placedParts.flatMap(
         (placedPart) => placedPart.settings.keepTogether?.groupId ?? [],

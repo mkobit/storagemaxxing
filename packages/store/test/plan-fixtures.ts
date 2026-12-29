@@ -1,5 +1,4 @@
 import {
-  BUILTIN_GRID_TILES,
   BUILTIN_GRIDS,
   BUILTIN_PARTS,
   BUILTIN_SYSTEMS,
@@ -21,7 +20,6 @@ export const CATALOG = {
   systems: BUILTIN_SYSTEMS,
   grids: BUILTIN_GRIDS,
   parts: BUILTIN_PARTS,
-  gridTiles: BUILTIN_GRID_TILES,
 };
 
 /** A browser profile without data. */

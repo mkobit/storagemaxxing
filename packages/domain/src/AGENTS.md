@@ -9,13 +9,16 @@ This package contains the immutable planning data model, discriminated unions, i
 - `Space.groupId` is the only record of group membership. A space without it is in no group, and no group rule applies to it.
 - Hard and soft `allowedSystems` rules resolve separately. A soft rule sets only the order to try systems. With the same kind, strength, and scope, the later rule wins.
 - A zone has no kind. Its rules make the difference: a maximum height of 0 is a blocked zone. All maximum heights apply together. "Systems" and "leave open" are one choice, and the nearest scope wins.
+- A `LayoutGrid` is one use of a grid, and its optional `Base` is a placed part without a position of its own. The base goes where the grid goes. A grid without a base only aligns the parts.
+- A part on a grid saves the cell and the rotation relative to that grid. Only a loose part saves a position on the space. Use `gridFrame.ts` to go from cells to the space and back, and do not calculate it in another place.
+- The cells of a grid are rectangles that do not overlap. Blocked cells are left out.
 - `listZoneConflicts` finds two zones with a choice rule that partly overlap. A zone outside its space is not a validation problem; `packages/fill` reports it.
 - A `keepAtLeast` count is a total for the spaces of the rule scope, or a count for each of them (`per`). The schema refuses `per: "space"` for a space or a zone. All quantity rules apply, also two rules of one scope.
 - A `ProjectSlice` holds only the changed entities, by ID; `null` means that the entity does not exist on that side. Use `diffProjects` to make a delta.
 - An imported ID starts with `import:`, and `ImportedSystemSchema` requires it. No built-in ID starts with it, so an import cannot replace built-in data. Make these IDs with `importedSystemId`, `importedPartId`, and `importedPackId`.
 - A size of an imported part is `listing` or `measured`. The schema refuses `verified`.
 - `ImportContents` is what an import document adds to a project. `project-file` makes it and `commands` applies it, because these two packages cannot import each other. `IMPORT_LIMITS` has its limits.
-- `listPartCounts` gives the count, used, and left number of each part in the inventory. A part that is not in its result has no limit.
+- `listPartCounts` gives the count, used, and left number of each part in the inventory. A base counts as one part. A part that is not in its result has no limit.
 - A link of a catalog entry can come from a shared link, so each one is `http` or `https`.
 - `validateProject` reports problems and does not repair data. `diffProjects` needs unique IDs.
 
@@ -25,6 +28,9 @@ This package contains the immutable planning data model, discriminated unions, i
 AllowedSystemsContentSchema
 Attribution
 AttributionSchema
+Base
+BasePart
+BasePartSchema
 CableHop
 CableHopSchema
 CableRoute
@@ -37,6 +43,13 @@ CatalogPlacedPart
 CatalogPlacedPartSchema
 CatalogPrice
 CatalogPriceSchema
+cellBounds
+CellRect
+cellsAt
+CellSchema
+CellSize
+CellSizeSchema
+cellsToRect
 ChannelPart
 ChannelPartSchema
 ConflictReason
@@ -48,7 +61,19 @@ ConnectionSchema
 IMPORT_LIMITS
 ImportContents
 ImportContentsSchema
+gridRects
+LayoutGrid
+LayoutGridId
+layoutGridId
+LayoutGridIdSchema
+LayoutGridSchema
+listSpaceParts
 MaxHeightRule
+Mount
+MountSchema
+PlacedMount
+PlacedMountSchema
+rectOfCells
 Rule
 ConstraintEffect
 ConstraintEffectSchema
@@ -91,10 +116,6 @@ GapReasonSchema
 GapSchema
 GridId
 GridIdSchema
-GridInstallation
-GridInstallationId
-GridInstallationIdSchema
-GridInstallationSchema
 Group
 GroupId
 GroupIdSchema
@@ -169,8 +190,6 @@ PortIdSchema
 PortRef
 PortRefSchema
 PositiveLengthSchema
-PrintBedSplitStrategy
-PrintBedSplitStrategySchema
 Project
 ProjectId
 ProjectIdSchema
@@ -209,6 +228,7 @@ SystemIdSchema
 SystemSchema
 UmPoint
 UmPointSchema
+withGridRects
 Zone
 ZoneId
 ZoneIdSchema
@@ -234,7 +254,6 @@ createEmptyProject
 createPartColor
 createSizeColor
 createUmPoint
-customPlacedPartFootprint
 diffProjects
 dividerId
 drawerBins
@@ -243,7 +262,6 @@ findSpaceScopeContext
 gapReasonRank
 getHolderClearanceZone
 gridId
-gridInstallationId
 groupId
 groupScope
 hasScopeTarget
@@ -256,7 +274,6 @@ inventoryItemId
 isCatalogPlacedPart
 isCursorInRange
 isCustomPlacedPart
-isGridKeptOnRefill
 isIdInSystem
 isImportedId
 isKeptOnRefill

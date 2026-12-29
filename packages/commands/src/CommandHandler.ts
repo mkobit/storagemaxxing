@@ -1,5 +1,5 @@
+import type { LayoutGridId, SpaceId } from "@storagemaxxing/domain/Ids";
 import type { Project } from "@storagemaxxing/domain/Project";
-import type { SpaceId } from "@storagemaxxing/domain/Ids";
 import type { FillScope } from "@storagemaxxing/fill/Fill";
 import type { LayoutView } from "./Plan";
 import type { PlanCommand } from "./PlanCommand";
@@ -16,6 +16,11 @@ export type Draft =
         | "none"
         | FillScope
         | { readonly kind: "spaces"; readonly spaceIds: readonly SpaceId[] };
+      /** The refill keeps all parts on this grid, also the ones from fill. */
+      readonly hold?: {
+        readonly spaceId: SpaceId;
+        readonly layoutGridId: LayoutGridId;
+      };
     }
   | PlanFailure;
 

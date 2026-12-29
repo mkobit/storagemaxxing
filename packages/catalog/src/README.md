@@ -6,11 +6,11 @@ Defines the built-in systems, parts, and grids, the schemas of a grid and a bin 
 
 ## Interface
 
-- `GridSchema`, `GridTileSchema` (`Grid.ts`, `GridTile.ts`) — Catalog schemas of a grid and a grid tile. A grid tile is not a `Part`. The schemas of a system, a part, a pack, and their fields are in `packages/domain/src`.
+- `GridSchema` (`Grid.ts`) — Catalog schema of a grid. The schemas of a system, a part, a pack, and their fields are in `packages/domain/src`.
 - `clearanceFromTotal`, `occupiedLength` (`Clearance.ts`) — The `clearancePerSide` convention.
 - `validateParams` (`validateParams.ts`) — Validation of `PlacedPart.params`.
-- `BUILTIN_SYSTEMS`, `BUILTIN_GRIDS`, `BUILTIN_PARTS`, `BUILTIN_GRID_TILES` (`builtinCatalog.ts`) — Built-in data.
-- `findSystemById`, `findGridById`, `findPartById`, `findGridTileById`, `findPackById`, `partsForSystems` (`catalogLookup.ts`) — Pure lookups.
+- `BUILTIN_SYSTEMS`, `BUILTIN_GRIDS`, `BUILTIN_PARTS` (`builtinCatalog.ts`) — Built-in data.
+- `findSystemById`, `findGridById`, `findPartById`, `findBaseById`, `findPackById`, `partsForSystems` (`catalogLookup.ts`) — Pure lookups.
 - `projectCatalog` (`projectCatalog.ts`) — The built-in catalog and the imported systems of one project, for the lookups.
 
 The entries below are the legacy interface.

@@ -6,7 +6,7 @@ import {
   type Micrometres,
 } from "@storagemaxxing/geometry/Micrometres";
 import type { Bom } from "./Bom";
-import type { BomNotice, BomTileNotice } from "./BomNotice";
+import type { BomNotice, BomBaseNotice } from "./BomNotice";
 import type { BomPackContent, BomParam, BomItem } from "./BomItem";
 
 /** One line of an export. All fields are text, and `""` means no value. */
@@ -163,23 +163,19 @@ const NOT_COUNTED = {
   cableRoutes: "Cable routes",
 } as const;
 
-const tileNoticeText = (notice: BomTileNotice): string => {
+const baseNoticeText = (notice: BomBaseNotice): string => {
   switch (notice.kind) {
-    case "noTileSelected":
-      return `No tile is selected for a grid on ${notice.spaceName}`;
     case "unknownGrid":
       return `A grid on ${notice.spaceName} is not in the catalog`;
-    case "unknownTile":
-      return `A tile on ${notice.spaceName} is not in the catalog`;
-    case "tileGridMismatch":
-      return `A tile on ${notice.spaceName} is for a different grid`;
-    case "noWholeCells":
-      return `A grid on ${notice.spaceName} has a part without a whole cell`;
+    case "unknownBase":
+      return `A base on ${notice.spaceName} is not in the catalog`;
+    case "baseGridMismatch":
+      return `A base on ${notice.spaceName} is for a different grid`;
   }
 };
 
 const noticeText = (notice: BomNotice): string => {
-  if ("installationId" in notice) return tileNoticeText(notice);
+  if ("layoutGridId" in notice) return baseNoticeText(notice);
   switch (notice.kind) {
     case "unknownPack":
       return `A pack is not in the catalog: ${notice.packId}`;

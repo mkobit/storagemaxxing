@@ -5,10 +5,17 @@ import {
   totalBoxArea,
   type FillBox,
 } from "./Boxes";
-import { latticesFor, type PlanGrid } from "./Lattice";
-import type { PartVariant } from "./PartVariant";
+import {
+  latticesFor,
+  settleGrids,
+  putGrid,
+  type GridScene,
+  type Lattice,
+} from "./GridOptions";
+import { partArea, partLongSide, type PartVariant } from "./PartVariant";
+import type { GridNeed } from "./PlanGrid";
 import { firstSpot, type Spot } from "./Positions";
-import { overlapsRegion, type FillRegion } from "./Regions";
+import { overlapsRegion, type FillArea, type FillRegion } from "./Regions";
 import { blockingCount, type Barrier } from "./SpaceModel";
 import {
   hasStock,
@@ -18,62 +25,120 @@ import {
   type StockUse,
 } from "./Stock";
 
+/** Maximal empty rectangles, by the count of barriers that apply. */
+type FreeBoxes = ReadonlyMap<number, readonly FillBox[]>;
+
 /** The free space of one region while fill puts parts in it. */
 export type PackState = {
   readonly region: FillRegion;
-  readonly barriers: readonly Barrier[];
-  /** Maximal empty rectangles, by the count of barriers that apply. */
-  readonly free: ReadonlyMap<number, readonly FillBox[]>;
-  readonly grids: readonly PlanGrid[];
+  /** The area that a new grid of this region covers. */
+  readonly area: FillArea;
+  /** For parts on cells. */
+  readonly free: FreeBoxes;
+  /** For loose parts, which cannot be on the cells of a grid. */
+  readonly freeLoose: FreeBoxes;
+  readonly scene: GridScene;
+  readonly needs: ReadonlyMap<string, GridNeed>;
+  /** By the key of the need. */
+  readonly lattices: ReadonlyMap<string, readonly Lattice[]>;
   readonly spots: readonly Spot[];
   readonly stock: Stock;
 };
 
 const NO_LIMITS: Stock = { left: new Map(), held: new Map() };
 
+const needKey = ({ gridId, basePartId }: GridNeed): string =>
+  `${gridId} ${basePartId ?? ""}`;
+
+const without = (free: FreeBoxes, cuts: readonly FillBox[]): FreeBoxes =>
+  new Map(
+    [...free].map(([count, boxes]) => [count, cuts.reduce(splitFree, boxes)]),
+  );
+
+const withLattices = (state: Omit<PackState, "lattices">): PackState => ({
+  ...state,
+  lattices: new Map(
+    [...state.needs].map(([key, need]) => [
+      key,
+      latticesFor(need, state.region, state.area, state.scene),
+    ]),
+  ),
+});
+
+const cellBoxes = ({ grids }: GridScene): readonly FillBox[] =>
+  grids.flatMap((grid) => grid.boxes);
+
+const barriersOf = (
+  barriers: readonly Barrier[],
+  variants: readonly PartVariant[],
+): readonly (readonly [number, readonly FillBox[]])[] =>
+  [
+    ...new Set(variants.map(({ height }) => blockingCount(barriers, height))),
+  ].map((count) => [
+    count,
+    barriers.slice(0, count).map((barrier) => barrier.box),
+  ]);
+
+/**
+ * Start a region. If each allowed part needs a grid, its grid also covers the
+ * regions around it that have the same systems, and it is complete at the
+ * start. If not, the grid is only in this region, and only when a part uses it.
+ */
 export const createPackState = (
   region: FillRegion,
-  barriers: readonly Barrier[],
+  support: FillArea,
   start: {
     /** The space that is not free. */
     readonly boxes: readonly FillBox[];
-    readonly grids: readonly PlanGrid[];
+    readonly scene: GridScene;
     /** Without it, no part has a limit. */
     readonly stock?: Stock;
   },
   variants: readonly PartVariant[],
 ): PackState => {
-  const counts = new Set(
-    variants.map((variant) => blockingCount(barriers, variant.height)),
-  );
-  const near = start.boxes.filter((box) => overlapsRegion(box, region));
-  return {
-    region,
-    barriers,
-    free: new Map(
-      [...counts].map((count) => [
-        count,
-        maximalEmptyBoxes(region.bounds, [
-          ...region.outside,
-          ...barriers.slice(0, count).map((barrier) => barrier.box),
-          ...near,
-        ]),
-      ]),
+  const needs = new Map(
+    variants.flatMap(({ cells }) =>
+      cells === null ? [] : [[needKey(cells), cells] as const],
     ),
-    grids: start.grids,
+  );
+  const needsGrid = variants.every(({ cells }) => cells !== null);
+  const area = needsGrid ? support : region;
+  const scene = needsGrid
+    ? settleGrids(start.scene, area, [...needs.values()])
+    : start.scene;
+  const near = start.boxes.filter((box) => overlapsRegion(box, region));
+  const free = new Map(
+    barriersOf(scene.barriers, variants).map(([count, blocked]) => [
+      count,
+      maximalEmptyBoxes(region.bounds, [
+        ...region.outside,
+        ...blocked,
+        ...near,
+      ]),
+    ]),
+  );
+  const cells = cellBoxes(scene).filter((box) => overlapsRegion(box, region));
+  return withLattices({
+    region,
+    area,
+    free,
+    freeLoose: without(free, cells),
+    scene,
+    needs,
     spots: [],
     stock: start.stock ?? NO_LIMITS,
-  };
+  });
 };
 
-const spotFor = (state: PackState, variant: PartVariant): Spot | null =>
-  firstSpot(
+const spotFor = (state: PackState, variant: PartVariant): Spot | null => {
+  const { cells, height } = variant;
+  const free = cells === null ? state.freeLoose : state.free;
+  return firstSpot(
     variant,
-    state.free.get(blockingCount(state.barriers, variant.height)) ?? [],
-    variant.cells === null
-      ? []
-      : latticesFor(variant.cells, state.region, state.grids),
+    free.get(blockingCount(state.scene.barriers, height)) ?? [],
+    cells === null ? [] : (state.lattices.get(needKey(cells)) ?? []),
   );
+};
 
 /** True when one of these variants can go in the free space. */
 export const hasSpot = (
@@ -89,29 +154,56 @@ const bySpotPreference = (a: Spot, b: Spot): number =>
   a.variant.rotation - b.variant.rotation ||
   a.variant.part.id.localeCompare(b.variant.part.id);
 
+/** A mount of a part is possible only when no earlier mount of it is. */
+const onFirstMount = (spots: readonly Spot[]): readonly Spot[] =>
+  spots.filter(
+    ({ variant }) =>
+      !spots.some(
+        (other) =>
+          other.variant.part === variant.part &&
+          other.variant.mountRank < variant.mountRank,
+      ),
+  );
+
 const bestSpot = (
   state: PackState,
   variants: readonly PartVariant[],
   use: StockUse,
 ): Spot | undefined =>
-  [
-    ...variants
+  onFirstMount(
+    variants
       .filter(({ part }) => hasStock(state.stock, part.id, use))
       .flatMap((variant) => spotFor(state, variant) ?? []),
-  ].sort(bySpotPreference)[0];
+  ).toSorted(bySpotPreference)[0];
+
+const boxOf = ({ x, y, variant }: Spot): FillBox => ({
+  x0: x,
+  y0: y,
+  x1: x + variant.width,
+  y1: y + variant.depth,
+});
 
 const place = (state: PackState, spot: Spot, use: StockUse): PackState => {
-  const { x, y, variant, added } = spot;
-  const box = { x0: x, y0: y, x1: x + variant.width, y1: y + variant.depth };
-  return {
+  const box = boxOf(spot);
+  const { grid } = spot;
+  const scene =
+    grid === null
+      ? { ...state.scene, loose: [...state.scene.loose, box] }
+      : putGrid(state.scene, grid);
+  const isNewGrid = grid !== null && scene !== state.scene;
+  const next = {
     ...state,
-    free: new Map(
-      [...state.free].map(([count, free]) => [count, splitFree(free, box)]),
-    ),
-    grids: [...state.grids, ...added],
+    scene,
+    free: without(state.free, [box]),
+    freeLoose: without(state.freeLoose, [
+      box,
+      ...(isNewGrid ? grid.boxes : []),
+    ]),
     spots: [...state.spots, spot],
-    stock: takeFromStock(state.stock, variant.part.id, use),
+    stock: takeFromStock(state.stock, spot.variant.part.id, use),
   };
+  // Only a new grid or a loose part changes where a grid can go.
+  return scene === state.scene ? next : withLattices(next);
 };
 
 /** A number of one part that a "keep at least" rule asks for. */
@@ -120,12 +212,11 @@ export type PartDemand = {
   readonly count: number;
 };
 
-const footprintArea = ({ width, depth }: PartVariant): number => width * depth;
-
 /** A bound on the number of these parts that the region can hold. */
 const roomFor = (state: PackState, variants: readonly PartVariant[]): number =>
   Math.floor(
-    totalBoxArea(state.region.boxes) / Math.min(...variants.map(footprintArea)),
+    totalBoxArea(state.region.boxes) /
+      Math.min(...variants.map(({ part }) => partArea(part))),
   ) + 1;
 
 const placeDemand = (
@@ -142,20 +233,20 @@ const placeDemand = (
   }, state);
 };
 
-const longSide = ({ width, depth }: PartVariant): number =>
-  Math.max(width, depth);
+const sizeKey = ({ part }: PartVariant): string =>
+  `${partArea(part)} ${partLongSide(part)}`;
 
-const sizeKey = ({ width, depth }: PartVariant): string =>
-  `${Math.min(width, depth)}x${Math.max(width, depth)}`;
-
-/** Variants of one size in either orientation, with the largest size first. */
+/**
+ * Variants of parts with one size, with the largest size first. The size is of
+ * the part itself, so that all mounts of a part are in one group.
+ */
 const groupBySize = (
   variants: readonly PartVariant[],
 ): readonly (readonly PartVariant[])[] => {
   const sorted = [...variants].sort(
     (a, b) =>
-      footprintArea(b) - footprintArea(a) ||
-      longSide(b) - longSide(a) ||
+      partArea(b.part) - partArea(a.part) ||
+      partLongSide(b.part) - partLongSide(a.part) ||
       a.part.id.localeCompare(b.part.id),
   );
   return [...new Set(sorted.map(sizeKey))].map((key) =>

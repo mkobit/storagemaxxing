@@ -1,14 +1,15 @@
 import type { FillBox } from "./Boxes";
-import type { Lattice, PlanGrid } from "./Lattice";
-import type { PartVariant, VariantCells } from "./PartVariant";
+import type { Lattice } from "./GridOptions";
+import type { PartVariant } from "./PartVariant";
+import type { PlanGrid } from "./PlanGrid";
 
 /** One feasible minimum corner for a variant. */
 export type Spot = {
   readonly variant: PartVariant;
   readonly x: number;
   readonly y: number;
-  /** The grids that fill must install for this position, or none. */
-  readonly added: readonly PlanGrid[];
+  /** The grid that the part is on. It can be new. `null`: loose. */
+  readonly grid: PlanGrid | null;
 };
 
 /** The first and last cell position on one axis, or `null` when none fits. */
@@ -25,21 +26,20 @@ const cellRange = (
 
 const cellRanges = (
   variant: PartVariant,
-  cells: VariantCells,
   empty: FillBox,
-  { originX, originY, limit }: Lattice,
+  { grid, limit }: Lattice,
 ) => {
   const x = cellRange(
-    originX,
-    cells.pitch,
+    grid.x,
+    grid.pitch,
     Math.max(empty.x0, limit.x0),
-    Math.min(empty.x1 - variant.width, limit.x1 - cells.spanX),
+    Math.min(empty.x1, limit.x1) - variant.width,
   );
   const y = cellRange(
-    originY,
-    cells.pitch,
+    grid.y,
+    grid.pitch,
     Math.max(empty.y0, limit.y0),
-    Math.min(empty.y1 - variant.depth, limit.y1 - cells.spanY),
+    Math.min(empty.y1, limit.y1) - variant.depth,
   );
   return x === null || y === null ? null : { x, y };
 };
@@ -53,15 +53,14 @@ const spotsIn = (
   lattices: readonly Lattice[],
 ): readonly Spot[] => {
   if (!fits(variant, empty)) return [];
-  const { cells } = variant;
-  if (cells === null) {
-    return [{ variant, x: empty.x0, y: empty.y0, added: [] }];
+  if (variant.cells === null) {
+    return [{ variant, x: empty.x0, y: empty.y0, grid: null }];
   }
   return lattices.flatMap((lattice) => {
-    const range = cellRanges(variant, cells, empty, lattice);
+    const range = cellRanges(variant, empty, lattice);
     return range === null
       ? []
-      : [{ variant, x: range.x[0], y: range.y[0], added: lattice.added }];
+      : [{ variant, x: range.x[0], y: range.y[0], grid: lattice.grid }];
   });
 };
 
@@ -78,22 +77,6 @@ export const firstSpot = (
     .flatMap((empty) => spotsIn(variant, empty, lattices))
     .reduce<Spot | null>(earlier, null);
 
-/** Spans that the footprints of equally spaced positions cover. */
-const covered = (
-  [first, last]: readonly [number, number],
-  length: number,
-  pitch: number,
-): readonly (readonly [number, number])[] =>
-  length >= pitch
-    ? [[first, last + length]]
-    : Array.from(
-        { length: (last - first) / pitch + 1 },
-        (_, index): readonly [number, number] => [
-          first + index * pitch,
-          first + index * pitch + length,
-        ],
-      );
-
 /** The union of all feasible footprints of a variant in one empty rectangle. */
 export const reachableBoxes = (
   variant: PartVariant,
@@ -101,18 +84,19 @@ export const reachableBoxes = (
   lattices: readonly Lattice[],
 ): readonly FillBox[] => {
   if (!fits(variant, empty)) return [];
-  const { cells } = variant;
-  if (cells === null) return [empty];
+  if (variant.cells === null) return [empty];
+  // A part has one cell or more, so the positions leave nothing between them.
   return lattices.flatMap((lattice) => {
-    const range = cellRanges(variant, cells, empty, lattice);
-    if (range === null) return [];
-    return covered(range.x, variant.width, cells.pitch).flatMap(([x0, x1]) =>
-      covered(range.y, variant.depth, cells.pitch).map(([y0, y1]) => ({
-        x0,
-        x1,
-        y0,
-        y1,
-      })),
-    );
+    const range = cellRanges(variant, empty, lattice);
+    return range === null
+      ? []
+      : [
+          {
+            x0: range.x[0],
+            x1: range.x[1] + variant.width,
+            y0: range.y[0],
+            y1: range.y[1] + variant.depth,
+          },
+        ];
   });
 };

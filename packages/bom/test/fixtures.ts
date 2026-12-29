@@ -1,17 +1,16 @@
 import type { BomCatalog } from "@storagemaxxing/bom/BomCatalog";
 import { GridSchema } from "@storagemaxxing/catalog/Grid";
-import { GridTileSchema } from "@storagemaxxing/catalog/GridTile";
 import {
   HardwareRuleSchema,
   type HardwareRule,
 } from "@storagemaxxing/domain/HardwareRule";
 import { PartSchema } from "@storagemaxxing/domain/Part";
 import { SystemSchema } from "@storagemaxxing/domain/System";
-import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
+import type { Base, LayoutGrid } from "@storagemaxxing/domain/LayoutGrid";
 import {
   gridId,
-  gridInstallationId,
   groupId,
+  layoutGridId,
   partId,
   placedPartId,
   projectId,
@@ -32,8 +31,8 @@ import {
   createEmptyProject,
   type Project,
 } from "@storagemaxxing/domain/Project";
+import { createUmPoint } from "@storagemaxxing/domain/UmPoint";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
-import { createRect, type Rect } from "@storagemaxxing/geometry/Outline";
 
 const attribution = {
   author: "test",
@@ -83,7 +82,7 @@ export const junctionRule: HardwareRule = HardwareRuleSchema.parse({
 });
 
 export const testCatalog = (
-  tileRules: readonly HardwareRule[] = [seamRule()],
+  baseRules: readonly HardwareRule[] = [seamRule()],
   systemRules: readonly HardwareRule[] = [],
 ): BomCatalog => ({
   systems: [
@@ -111,6 +110,7 @@ export const testCatalog = (
     PartSchema.parse({
       ...entry("bin", "Bin"),
       kind: "container",
+      mounts: [{ kind: "loose" }],
       sku: "B-1",
       size: { width: 101_600, depth: 50_800, height: 25_400 },
       links: [
@@ -122,12 +122,14 @@ export const testCatalog = (
     PartSchema.parse({
       ...entry("box", "Box"),
       kind: "container",
+      mounts: [{ kind: "loose" }],
       size: { width: 10_000, depth: 10_000, height: 10_000 },
       price: { amountCents: 40, currency: "USD", status: "estimated" },
     }),
     PartSchema.parse({
       ...entry("tray", "Tray"),
       kind: "container",
+      mounts: [{ kind: "loose" }],
       size: { width: 20_000, depth: 20_000, height: 10_000 },
       params: {
         lip: {
@@ -139,25 +141,23 @@ export const testCatalog = (
         slots: { kind: "integer", default: 2, min: 1, max: 4 },
       },
     }),
-  ],
-  gridTiles: [
-    GridTileSchema.parse({
-      ...entry("tile", "Tile"),
-      kind: "gridTile",
+    PartSchema.parse({
+      ...entry("plate", "Baseplate"),
+      kind: "base",
       gridId: "grid",
       thickness: 4_000,
-      hardware: tileRules,
+      hardware: baseRules,
     }),
   ],
 });
 
-export const um = (x: number, y: number, w: number, h: number): Rect =>
-  createRect(micrometres(x), micrometres(y), micrometres(w), micrometres(h));
-
 const shared = (id: string) => ({
   id: placedPartId(id),
   origin: "auto" as const,
-  position: { x: micrometres(0), y: micrometres(0) },
+  mount: {
+    kind: "loose" as const,
+    position: createUmPoint(micrometres(0), micrometres(0)),
+  },
   rotation: 0 as const,
   settings: DEFAULT_PLACED_PART_SETTINGS,
 });
@@ -186,18 +186,27 @@ export const customPart = (
   ...extra,
 });
 
-/** A grid of `cellsX` by `cellsY` cells of 28 mm. */
-export const installation = (
-  cellsX: number,
-  cellsY: number,
-  extra: Partial<GridInstallation> = {},
-): GridInstallation => ({
-  id: gridInstallationId("install"),
+/** A base with plates of 5 by 5 cells of 28 mm or smaller. */
+export const baseOn = (extra: Partial<Base> = {}): Base => ({
+  id: placedPartId("base"),
+  partId: partId("plate"),
+  largestPlate: { x: 5, y: 5 },
+  ...extra,
+});
+
+/** A grid of `x` by `y` cells of 28 mm with a base. */
+export const gridOf = (
+  x: number,
+  y: number,
+  extra: Partial<LayoutGrid> = {},
+): LayoutGrid => ({
+  id: layoutGridId("layout-grid"),
   origin: "auto",
   gridId: gridId("grid"),
-  extent: um(0, 0, cellsX * 28_000, cellsY * 28_000),
-  tilePartId: partId("tile"),
-  splitStrategy: { kind: "uniformGrid", maxTileCellsX: 5, maxTileCellsY: 5 },
+  position: createUmPoint(micrometres(0), micrometres(0)),
+  rotation: 0,
+  cells: [{ x: 0, y: 0, columns: x, rows: y }],
+  base: baseOn(),
   ...extra,
 });
 

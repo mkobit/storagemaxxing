@@ -3,9 +3,9 @@ import { createPartColor } from "@storagemaxxing/domain/Colors";
 import type { Rule, RuleContent } from "@storagemaxxing/domain/Rules";
 import {
   gridId,
-  gridInstallationId,
   inventoryItemId,
   keepTogetherGroupId,
+  layoutGridId,
   partId,
   placedPartId,
   type PlacedPartId,
@@ -134,8 +134,7 @@ const area = ({ number }: World) => ({
 
 const gridTarget = ({ space }: { readonly space: Space }) => ({
   spaceId: space.id,
-  installationId:
-    space.layout.gridInstallations[0]?.id ?? gridInstallationId("gone"),
+  layoutGridId: space.layout.grids[0]?.id ?? layoutGridId("gone"),
 });
 
 const limit = (height: number): RuleContent => ({
@@ -435,20 +434,28 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     ...target,
     name: one(29, ["Front", "Small parts"]),
   })),
-  setGridTile: (world) => ({
-    kind: "setGridTile",
+  setBase: ({ number, ...world }) => ({
+    kind: "setBase",
     ...gridTarget(world),
-    tilePartId: partId("gridfinity-baseplate-thin"),
+    partId: partId("gridfinity-baseplate-thin"),
+    largestPlate:
+      number(28, 0, 2) === 0
+        ? null
+        : { x: number(28, 1, 4), y: number(29, 1, 4) },
   }),
-  setGridSplit: ({ number, ...world }) => ({
-    kind: "setGridSplit",
+  removeBase: (world) => ({ kind: "removeBase", ...gridTarget(world) }),
+  slideGrid: ({ one, ...world }) => ({
+    kind: "slideGrid",
     ...gridTarget(world),
-    split: {
-      kind: "uniformGrid",
-      maxTileCellsX: number(28, 1, 4),
-      maxTileCellsY: number(29, 1, 4),
-    },
+    // Only the grid without a base has space beside it.
+    by: at(one(28, [2, 10, 42]), one(29, [0, 0, -1])),
   }),
+  rotateGrid: ({ one, ...world }) => ({
+    kind: "rotateGrid",
+    ...gridTarget(world),
+    rotation: one(28, [0, 90, 180, 270] as const),
+  }),
+  releaseGrid: (world) => ({ kind: "releaseGrid", ...gridTarget(world) }),
 };
 
 const partMap = (project: Project): ReadonlyMap<string, PlacedPart> =>
@@ -478,6 +485,29 @@ const namedParts = (
   return command.kind === "removeSpace" ? all([command.spaceId]) : [];
 };
 
+/** The mount follows the base of the grid. The cell must stay. */
+const withoutMountKind = ({
+  mount: { kind, ...mount },
+  ...rest
+}: PlacedPart) => ({
+  ...rest,
+  mount,
+  isLoose: kind === "loose",
+});
+
+/** What must stay of a part of the user that a command does not name. */
+const lastingData = (
+  item: PlacedPart | undefined,
+  command: PlanCommand,
+  lostGroup: boolean,
+) => {
+  if (item === undefined) return undefined;
+  if (command.kind === "setBase" || command.kind === "removeBase") {
+    return withoutMountKind(item);
+  }
+  return lostGroup ? withoutGroup(item) : item;
+};
+
 /** A part can lose its group only when the group has no other member. */
 const expectUserParts = (
   before: Project,
@@ -500,8 +530,8 @@ const expectUserParts = (
             item.settings.keepTogether?.groupId,
       );
       expect(partners).toEqual([]);
-      expect<unknown>(now && lostGroup ? withoutGroup(now) : now).toEqual(
-        lostGroup ? withoutGroup(item) : item,
+      expect<unknown>(lastingData(now, command, lostGroup)).toEqual(
+        lastingData(item, command, lostGroup),
       );
     });
 };
@@ -535,18 +565,19 @@ const filledDrawers = filled(
   ]),
 );
 
-/** Not filled yet, so that a refill has work. Its grid has no tile. */
+/** Not filled yet, so that a refill has work. Its grid has no base. */
 const emptyDrawer = drawer("c", [], {
   zones: [{ id: zoneId("rail"), name: "Rail", outline: rectMm(0, 0, 126, 5) }],
   layout: {
     ...createEmptyLayout(),
-    gridInstallations: [
+    grids: [
       {
-        id: gridInstallationId("no-tile"),
+        id: layoutGridId("no-base"),
         origin: "user",
         gridId: gridId("gridfinity"),
-        extent: rectMm(0, 0, 126, 84),
-        splitStrategy: { kind: "none" },
+        position: at(0, 0),
+        rotation: 0,
+        cells: [{ x: 0, y: 0, columns: 2, rows: 2 }],
       },
     ],
   },

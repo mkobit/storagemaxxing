@@ -1,12 +1,19 @@
 import { describe, expect, test } from "bun:test";
+import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import {
+  gridId,
   groupId,
   keepTogetherGroupId,
+  layoutGridId,
+  partId,
+  placedPartId,
   projectId,
   spaceId,
   spaceTypeId,
   zoneId,
 } from "../src/Ids";
+import type { LayoutGrid } from "../src/LayoutGrid";
+import type { PlacedPart } from "../src/PlacedPart";
 import type { Space } from "../src/Planning";
 import { createEmptyProject, type Project } from "../src/Project";
 import { validateProject } from "../src/ProjectValidation";
@@ -47,6 +54,26 @@ const together = (id: string) => ({
 });
 
 const a = spaceId("a");
+const { layout } = drawer("a");
+
+const onGrid = (id: string, grid: string): PlacedPart => ({
+  ...part(id),
+  mount: {
+    kind: "base",
+    layoutGridId: layoutGridId(grid),
+    cell: { x: 0, y: 0 },
+  },
+});
+
+const grid = (base: string): LayoutGrid => ({
+  id: layoutGridId("grid"),
+  origin: "auto",
+  gridId: gridId("cells"),
+  position: { x: micrometres(0), y: micrometres(0) },
+  rotation: 0,
+  cells: [{ x: 0, y: 0, columns: 2, rows: 2 }],
+  base: { id: placedPartId(base), partId: partId("plate") },
+});
 
 describe("validateProject", () => {
   test.each([
@@ -158,6 +185,27 @@ describe("validateProject", () => {
         })),
       }),
       [{ kind: "duplicate-id", entity: "zone", id: "o", spaceId: a }],
+    ],
+    [
+      "a part on a grid that the space does not have",
+      withFirst({
+        layout: { ...layout, placedParts: [onGrid("1", "gone")] },
+      }),
+      [
+        {
+          kind: "missing-layout-grid",
+          spaceId: a,
+          placedPartId: "1",
+          layoutGridId: "gone",
+        },
+      ],
+    ],
+    [
+      "a base with the ID of a placed part",
+      withFirst({
+        layout: { ...layout, grids: [grid("1")], placedParts: [part("1")] },
+      }),
+      [{ kind: "duplicate-id", entity: "placedPart", id: "1" }],
     ],
   ];
 

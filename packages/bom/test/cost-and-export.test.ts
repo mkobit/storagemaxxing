@@ -15,7 +15,8 @@ import {
   customPart,
   drawer,
   home,
-  installation,
+  baseOn,
+  gridOf,
   testCatalog,
 } from "./fixtures";
 
@@ -25,7 +26,7 @@ const project = (extra: Partial<Project> = {}) =>
   home(
     [
       drawer("a", {
-        gridInstallations: [installation(10, 5)],
+        grids: [gridOf(10, 5)],
         placedParts: [
           catalogPart("1", "bin"),
           catalogPart("2", "bin"),
@@ -55,7 +56,7 @@ describe("cost summary", () => {
     expect(summary).toEqual({
       scope,
       totals: [usd],
-      // Custom (1), tray (1), tile (1 item, 2 pieces).
+      // Custom (1), tray (1), plate (1 item, 2 pieces).
       unknownItemCount: 3,
       unknownPieceCount: 4,
     });
@@ -119,7 +120,7 @@ describe("export rows", () => {
       calculateBom(
         home([
           drawer("a", {
-            gridInstallations: [installation(2, 2, { tilePartId: undefined })],
+            grids: [gridOf(2, 2, { base: baseOn({ partId: partId("gone") }) })],
           }),
         ]),
         testCatalog(),
@@ -129,7 +130,7 @@ describe("export rows", () => {
     expect(rows).toMatchObject([
       {
         category: "notice",
-        name: "No tile is selected for a grid on Drawer a",
+        name: "A base on Drawer a is not in the catalog",
         count: "",
       },
     ]);

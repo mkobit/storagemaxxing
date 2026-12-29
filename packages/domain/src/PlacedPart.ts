@@ -1,33 +1,22 @@
 import { z } from "zod";
 import { MicrometresSchema } from "@storagemaxxing/geometry/Micrometres";
-import {
-  createRect,
-  OutlineSchema,
-  type Outline,
-  type Rect,
-} from "@storagemaxxing/geometry/Outline";
+import { OutlineSchema, type Outline } from "@storagemaxxing/geometry/Outline";
 import { PartColorSchema } from "./Colors";
-import { UmPointSchema } from "./GridInstallation";
 import {
   DividerIdSchema,
   KeepTogetherGroupIdSchema,
   PartIdSchema,
   PlacedPartIdSchema,
 } from "./Ids";
+import { CellSizeSchema } from "./LayoutGrid";
+import { PlacedMountSchema } from "./Mount";
 import { OriginSchema } from "./Origin";
+import { RotationQuarterTurnsSchema } from "./Rotation";
+import { UmPointSchema } from "./UmPoint";
 
 const PositiveUmSchema = MicrometresSchema.refine((v) => v > 0, {
   message: "Dimension must be positive",
 });
-
-export const RotationQuarterTurnsSchema = z.union([
-  z.literal(0),
-  z.literal(90),
-  z.literal(180),
-  z.literal(270),
-]);
-
-export type RotationQuarterTurns = z.infer<typeof RotationQuarterTurnsSchema>;
 
 /** Opaque parametric override value validated against part schemas in `packages/catalog`. */
 export const ParamValueSchema = z.union([
@@ -87,11 +76,8 @@ export type PlacedPartOrigin = z.infer<typeof OriginSchema>;
 const SharedPlacedPartFields = {
   id: PlacedPartIdSchema,
   origin: OriginSchema,
-  /**
-   * Minimum corner of the rotated nominal footprint (body plus clearance),
-   * relative to the space.
-   */
-  position: UmPointSchema,
+  mount: PlacedMountSchema,
+  /** Relative to the space, or to the grid that the part is on. */
   rotation: RotationQuarterTurnsSchema,
   label: z.string().min(1).optional(),
   partColor: PartColorSchema.optional(),
@@ -119,6 +105,10 @@ export const CustomPlacedPartSchema = z
     width: PositiveUmSchema,
     depth: PositiveUmSchema,
     height: PositiveUmSchema,
+    /** Room that it needs on each side. Absent: none. */
+    clearancePerSide: MicrometresSchema.refine((v) => v >= 0).optional(),
+    /** Its size on a grid or a base. Absent: it can only be loose. */
+    cells: CellSizeSchema.optional(),
   })
   .readonly();
 
@@ -174,19 +164,6 @@ export const getHolderClearanceZone = (
   placedPart: PlacedPart,
 ): Outline | null =>
   placedPart.kind === "catalog" ? (placedPart.plugClearance ?? null) : null;
-
-/** Compute the axis-aligned footprint of a custom placed part after quarter-turn rotation. */
-export const customPlacedPartFootprint = (
-  placedPart: CustomPlacedPart,
-): Rect => {
-  const rotated = placedPart.rotation === 90 || placedPart.rotation === 270;
-  return createRect(
-    placedPart.position.x,
-    placedPart.position.y,
-    rotated ? placedPart.depth : placedPart.width,
-    rotated ? placedPart.width : placedPart.depth,
-  );
-};
 
 /** True when a divider segment has non-zero length and positive thickness and height. */
 export const isValidDividerSegment = (segment: DividerSegment): boolean => {

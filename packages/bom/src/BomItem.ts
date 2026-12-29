@@ -68,9 +68,9 @@ export type BomCustomItem = BomItemBase & {
   readonly partColor?: PartColor;
 };
 
-/** Grid tiles of one size. */
-export type BomGridTileItem = BomItemBase & {
-  readonly kind: "gridTile";
+/** Plates of one size, for the bases of one type. */
+export type BomPlateItem = BomItemBase & {
+  readonly kind: "plate";
   readonly partId: PartId;
   readonly sku?: string;
   readonly cells: { readonly long: number; readonly short: number };
@@ -120,6 +120,6 @@ export type BomItem =
   | BomPackItem
   | BomPartItem
   | BomCustomItem
-  | BomGridTileItem
+  | BomPlateItem
   | BomHardwareItem
   | BomUnresolvedItem;

@@ -105,5 +105,6 @@ export const SCHALLER_PARTS: readonly Part[] = ROWS.map(
         depth: inchesToUm(depth),
         height: inchesToUm(height),
       },
+      mounts: [{ kind: "loose" }],
     }),
 );

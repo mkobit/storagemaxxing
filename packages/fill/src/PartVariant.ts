@@ -1,73 +1,87 @@
-import { findGridById } from "@storagemaxxing/catalog/catalogLookup";
-import { occupiedLength } from "@storagemaxxing/catalog/Clearance";
-import type { Grid } from "@storagemaxxing/catalog/Grid";
+import { cellSpan, nominalSize } from "@storagemaxxing/catalog/mounting";
 import type { ContainerPart } from "@storagemaxxing/domain/Part";
-import type { GridId } from "@storagemaxxing/domain/Ids";
+import type { Mount } from "@storagemaxxing/domain/Mount";
+import { findBaseById } from "@storagemaxxing/catalog/catalogLookup";
+import type { FillCatalog } from "./FillInput";
+import { gridNeedOf, type GridNeed } from "./PlanGrid";
 
-/** The grid need of one orientation. A span is the room that its cells need. */
-export type VariantCells = {
-  readonly gridId: GridId;
-  readonly pitch: number;
-  readonly spanX: number;
-  readonly spanY: number;
-};
-
-/** One part in one orientation, with its nominal footprint. */
+/** One part with one of its mounts in one orientation. */
 export type PartVariant = {
   readonly part: ContainerPart;
+  /** Relative to the space. */
   readonly rotation: 0 | 90;
+  /** The room that no other part can use. On a grid, these are full cells. */
   readonly width: number;
   readonly depth: number;
   readonly height: number;
-  readonly cells: VariantCells | null;
+  /** `null`: loose. */
+  readonly cells: GridNeed | null;
+  /** The place of the mount in the catalog data. The first is preferred. */
+  readonly mountRank: number;
 };
 
-const cellsOf = (
+const bothTurns = (
+  variant: Omit<PartVariant, "rotation">,
+): readonly PartVariant[] => [
+  { ...variant, rotation: 0 },
+  ...(variant.width === variant.depth
+    ? []
+    : [
+        {
+          ...variant,
+          rotation: 90 as const,
+          width: variant.depth,
+          depth: variant.width,
+        },
+      ]),
+];
+
+const needOf = (
+  mount: Exclude<Mount, { readonly kind: "loose" }>,
+  catalog: Pick<FillCatalog, "grids" | "parts">,
+): GridNeed | null => {
+  if (mount.kind === "grid") return gridNeedOf(mount, catalog);
+  const base = findBaseById(catalog.parts, mount.basePartId);
+  return base === undefined
+    ? null
+    : gridNeedOf({ gridId: base.gridId, base: { partId: base.id } }, catalog);
+};
+
+const variantsOn = (
   part: ContainerPart,
-  rotation: 0 | 90,
-  footprint: { readonly width: number; readonly depth: number },
-  grid: Grid,
-): VariantCells => {
-  const { cellsX, cellsY } = part.gridFootprint ?? { cellsX: 1, cellsY: 1 };
-  const [across, along] = rotation === 90 ? [cellsY, cellsX] : [cellsX, cellsY];
-  return {
-    gridId: grid.id,
-    pitch: grid.pitch,
-    spanX: Math.max(footprint.width, across * grid.pitch),
-    spanY: Math.max(footprint.depth, along * grid.pitch),
-  };
+  mountRank: number,
+  catalog: Pick<FillCatalog, "grids" | "parts">,
+): readonly PartVariant[] => {
+  const mount = part.mounts[mountRank];
+  const container = { size: part.size, clearance: part.clearancePerSide };
+  const shared = { part, height: part.size.height, mountRank };
+  if (mount.kind === "loose") {
+    return bothTurns({ ...shared, ...nominalSize(container), cells: null });
+  }
+  const cells = needOf(mount, catalog);
+  if (cells === null) return [];
+  const { x, y } = cellSpan(container, mount.cells, cells.pitch);
+  const size = { width: x * cells.pitch, depth: y * cells.pitch };
+  return bothTurns({ ...shared, ...size, cells });
 };
 
-const orient = (
-  part: ContainerPart,
-  rotation: 0 | 90,
-  grid: Grid | null,
-): PartVariant => {
-  const across = occupiedLength(part.size.width, part.clearancePerSide);
-  const along = occupiedLength(part.size.depth, part.clearancePerSide);
-  const [width, depth] = rotation === 90 ? [along, across] : [across, along];
-  return {
-    part,
-    rotation,
-    width,
-    depth,
-    height: part.size.height,
-    cells:
-      grid === null ? null : cellsOf(part, rotation, { width, depth }, grid),
-  };
-};
-
-/** Both orientations of a part. A part on an unknown grid has none. */
+/** Each mount and orientation of a part that the catalog data permits. */
 export const variantsOf = (
   part: ContainerPart,
-  grids: readonly Grid[],
-): readonly PartVariant[] => {
-  const gridId = part.gridFootprint?.gridId;
-  const grid = gridId === undefined ? null : findGridById(grids, gridId);
-  if (grid === undefined) return [];
-  const first = orient(part, 0, grid);
-  const second = orient(part, 90, grid);
-  return first.width === second.width && first.depth === second.depth
-    ? [first]
-    : [first, second];
+  catalog: Pick<FillCatalog, "grids" | "parts">,
+): readonly PartVariant[] =>
+  part.mounts.flatMap((_, index) => variantsOn(part, index, catalog));
+
+const nominalOf = ({ size, clearancePerSide }: ContainerPart) =>
+  nominalSize({ size, clearance: clearancePerSide });
+
+/** The area of the body plus its clearance. */
+export const partArea = (part: ContainerPart): number => {
+  const { width, depth } = nominalOf(part);
+  return width * depth;
+};
+
+export const partLongSide = (part: ContainerPart): number => {
+  const { width, depth } = nominalOf(part);
+  return Math.max(width, depth);
 };

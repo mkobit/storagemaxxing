@@ -12,6 +12,7 @@ import {
   autoParts,
   B,
   placed,
+  placeOf,
   partsOf,
   partOf,
   chest,
@@ -75,7 +76,7 @@ describe("add a part", () => {
       {
         kind: "catalog",
         partId: partId("gridfinity-1x1x2"),
-        position: at(42, 0),
+        mount: { kind: "base", cell: { x: 1, y: 0 } },
         rotation: 0,
         settings: {
           fixedPosition: "none",
@@ -98,9 +99,11 @@ describe("add a part", () => {
       position: at(5, 5),
       rotation: 90,
     });
-    expect(partsOf(plan, "a")[0]).toMatchObject({
-      kind: "custom",
+    expect(
+      partsOf(plan, "a").find((item) => item.kind === "custom"),
+    ).toMatchObject({
       origin: "user",
+      mount: { kind: "loose", position: at(5, 5) },
       width: mmToUm(30),
       depth: mmToUm(50),
       rotation: 90,
@@ -150,13 +153,14 @@ describe("move, rotate, and swap", () => {
     const { plan, effects } = run(from, {
       kind: "movePart",
       placedPartId: auto.id,
-      position: at(20, 20),
+      position: at(50, 10),
     });
+    // The nearest cell to 50 mm.
     expect(partOf(plan, auto.id)).toEqual({
       ...preferred(auto),
       origin: "user",
-      position: at(20, 20),
-    });
+      mount: { ...auto.mount, cell: { x: 1, y: 0 } },
+    } as PlacedPart);
     expect(effects.spaceEffects).toMatchObject([
       { spaceId: A, change: "changed", placedPartsMoved: 1 },
     ]);
@@ -170,9 +174,10 @@ describe("move, rotate, and swap", () => {
       position: at(84, 42),
     });
     expect(partsOf(plan, "a").map((item) => item.id)).not.toContain(ONE);
-    expect(partsOf(plan, "b").find((item) => item.id === ONE)).toEqual({
+    const [grid] = spaceOf(plan, "b").layout.grids;
+    expect(partOf(plan, ONE)).toEqual({
       ...preferred(partOf(start, "one")),
-      position: at(84, 42),
+      mount: { kind: "base", layoutGridId: grid.id, cell: { x: 2, y: 1 } },
     });
     expect(effects.spaceEffects.map((e) => e.spaceId)).toEqual([A, B]);
   });
@@ -222,7 +227,7 @@ describe("remove a part", () => {
     const { plan } = run(start, { kind: "removePart", placedPartId: ONE });
     expect(partsOf(plan, "a").map((item) => item.id)).not.toContain(ONE);
     expect(
-      autoParts(plan, "a").some((item) => item.position.x === mmToUm(0)),
+      autoParts(plan, "a").some((item) => placeOf(plan, item.id).x === 0),
     ).toBe(true);
   });
 
@@ -309,7 +314,7 @@ describe("placed part settings", () => {
       spaceId: A,
       position: at(0, 42),
     });
-    expect(partOf(moved.plan, "one").position).toEqual(at(0, 42));
+    expect(placeOf(moved.plan, "one")).toMatchObject({ x: 0, y: 42 });
   });
 
   const keep = {

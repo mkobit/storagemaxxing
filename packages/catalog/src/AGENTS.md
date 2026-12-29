@@ -2,11 +2,15 @@
 
 ## Responsibility
 
-This package contains the built-in systems, parts, grids, and grid tiles, the schemas of a grid and a grid tile, pure lookup functions, and parameter validation. The schemas of a system, a part, and a pack are in `domain/`, because a project saves the systems that the user imports. The legacy `BinSpec` catalogs stay beside them until the cutover.
+This package contains the built-in systems, parts, bases, and grids, the schema of a grid, pure lookup functions, and parameter validation. The schemas of a system, a part, and a pack are in `domain/`, because a project saves the systems that the user imports. The legacy `BinSpec` catalogs stay beside them until the cutover.
 
 `projectCatalog` joins the built-in catalog and the imported systems of a project. Give its result to each lookup and calculation, and do not join them in another place.
 
 The new types use integer `Micrometres`, one `clearancePerSide` convention, `attribution`, and an evidence status. Do not present `illustrative` or `unverified` data as vendor facts. It has no layout planning, no BOM totals, no React, and no browser APIs.
+
+A container lists the mounts that it permits, with the first one preferred. A mount names its grid or its base, because an equal pitch does not prove that a part fits. `heightOffset` stays absent until a source gives it. Do not use the thickness of the base.
+
+`placedPartFootprint` is the only function that gives the area of a placed part. It needs the grids of the space.
 
 ## Type Ownership
 
@@ -16,36 +20,42 @@ AKROMILS_PARTS
 AKROMILS_SYSTEM
 ALL_BINS
 BUILTIN_GRIDS
-BUILTIN_GRID_TILES
 BUILTIN_PARTS
 BUILTIN_SYSTEMS
 BinId
 BinSpec
 CatalogSource
+cellsOnGrid
+cellSpan
+findBaseById
+findContainer
 FootprintCatalog
 GOLDEN_PATH_STARTER_BIN_IDS
 GOLDEN_PATH_SYSTEM
+GRIDFINITY_BASES
 GRIDFINITY_CATALOG
 GRIDFINITY_GRID
 GRIDFINITY_PARTS
 GRIDFINITY_SYSTEM
-GRIDFINITY_TILES
 GRID_COMBINATIONS
 GRID_PITCH_MM
 Grid
 GridCombination
+gridsBelow
 GridSchema
-GridTile
-GridTileSchema
 InstallationRequirement
+mountAt
+mountKindOn
+nominalSize
+OPENGRID_BASES
 OPENGRID_CATALOG
 OPENGRID_GRID
 OPENGRID_PARTS
 OPENGRID_SYSTEM
-OPENGRID_TILES
 ParamError
 ParamErrorReason
 ParamValidation
+PartContent
 PartIdSchema
 PlacedPartFootprint
 SCHALLER_CATALOG
@@ -69,7 +79,6 @@ createPartDimensionsSchema
 findBinById
 findGridById
 findGridPitch
-findGridTileById
 findPackById
 findPartById
 findSystemById

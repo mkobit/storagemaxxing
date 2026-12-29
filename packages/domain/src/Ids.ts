@@ -32,10 +32,10 @@ export const GridIdSchema = nonEmptyId.brand("GridId");
 export type GridId = z.infer<typeof GridIdSchema>;
 export const gridId = (value: string): GridId => GridIdSchema.parse(value);
 
-export const GridInstallationIdSchema = nonEmptyId.brand("GridInstallationId");
-export type GridInstallationId = z.infer<typeof GridInstallationIdSchema>;
-export const gridInstallationId = (value: string): GridInstallationId =>
-  GridInstallationIdSchema.parse(value);
+export const LayoutGridIdSchema = nonEmptyId.brand("LayoutGridId");
+export type LayoutGridId = z.infer<typeof LayoutGridIdSchema>;
+export const layoutGridId = (value: string): LayoutGridId =>
+  LayoutGridIdSchema.parse(value);
 
 export const SystemIdSchema = nonEmptyId.brand("SystemId");
 export type SystemId = z.infer<typeof SystemIdSchema>;

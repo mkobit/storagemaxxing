@@ -9,13 +9,22 @@ import {
   inventoryItemId,
   packId,
   partId,
+  placedPartId,
   projectId,
   spaceId,
 } from "@storagemaxxing/domain/Ids";
 import type { InventoryItem } from "@storagemaxxing/domain/Inventory";
 import { PackSchema } from "@storagemaxxing/domain/Pack";
 import type { Space } from "@storagemaxxing/domain/Planning";
-import { catalogPart, customPart, drawer, home, testCatalog } from "./fixtures";
+import {
+  baseOn,
+  catalogPart,
+  customPart,
+  drawer,
+  gridOf,
+  home,
+  testCatalog,
+} from "./fixtures";
 
 const pack = (
   id: string,
@@ -332,5 +341,44 @@ describe("cost and export of a pack", () => {
       },
     ]);
     expect(formatBomCsv(rows).split("\r\n")).toHaveLength(6);
+  });
+});
+
+describe("a base in the inventory", () => {
+  const withBase = (id: string) =>
+    drawer(id, {
+      grids: [gridOf(10, 5, { base: baseOn({ id: placedPartId(id) }) })],
+    });
+  const spaces = [withBase("a"), withBase("b")];
+  const connectors = ["hardware", "Connector", 8];
+
+  test("has plates only when the user buys it", () => {
+    expect(listOf([["part", "plate", 2]], spaces)).toEqual([
+      ["plate", "Baseplate", 4],
+      connectors,
+    ]);
+    expect(
+      listOf(
+        [
+          ["part", "plate", 1, "owned"],
+          ["part", "plate", 1],
+        ],
+        spaces,
+      ),
+    ).toEqual([["plate", "Baseplate", 2], connectors]);
+    expect(listOf([["part", "plate", 2, "owned"]], spaces)).toEqual([
+      connectors,
+    ]);
+  });
+
+  test("above the count has a notice and no plates", () => {
+    const { items, notices } = bomOf([["part", "plate", 1]], spaces);
+    expect(items).toMatchObject([
+      { kind: "plate", count: 2 },
+      { kind: "hardware" },
+    ]);
+    expect(notices).toMatchObject([
+      { kind: "aboveInventoryCount", partId: "plate", missing: 1 },
+    ]);
   });
 });

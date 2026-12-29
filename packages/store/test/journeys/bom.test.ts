@@ -8,6 +8,7 @@ import {
   addRule,
   addToInventory,
   at,
+  BASEPLATE,
   binsIn,
   CHEST_DRAWER,
   drawer,
@@ -30,16 +31,17 @@ test("the BOM has each bin, and the baseplates in pieces for the printer", async
   names.forEach((name) => {
     const { id: spaceId, layout } = drawer(tab, name);
     run(tab, {
-      kind: "setGridSplit",
+      kind: "setBase",
       spaceId,
-      installationId: layout.gridInstallations[0].id,
-      split: { kind: "uniformGrid", maxTileCellsX: 5, maxTileCellsY: 5 },
+      layoutGridId: layout.grids[0].id,
+      partId: BASEPLATE,
+      largestPlate: { x: 5, y: 5 },
     });
   });
 
   const { items, notices } = VIEWS.bom(projectOf(tab), everywhere);
   const plates = items.flatMap((item) =>
-    item.kind === "gridTile"
+    item.kind === "plate"
       ? [[item.cells.long, item.cells.short, item.count]]
       : [],
   );

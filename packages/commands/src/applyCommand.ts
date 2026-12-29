@@ -29,7 +29,7 @@ import { planEffects } from "./planEffects";
 import { failure, type PlanFailure } from "./PlanFailure";
 import { projectHandlers } from "./projectHandlers";
 import { newProjectIds } from "./projectIds";
-import { refillDraft } from "./refillDraft";
+import { refillDraft, withHeld } from "./refillDraft";
 import { ruleHandlers } from "./ruleHandlers";
 import { spaceHandlers } from "./spaceHandlers";
 import { zoneEdgeHandlers } from "./zoneEdgeHandlers";
@@ -131,8 +131,8 @@ export const applyCommand = (
   });
   if (!draft.ok) return draft;
   const refusal = refuseAboveInventory(
-    plan.project,
-    draft.project,
+    withHeld({ project: plan.project, hold: draft.hold }),
+    withHeld(draft),
     context.catalog.systems,
   );
   if (refusal !== null) return refusal;

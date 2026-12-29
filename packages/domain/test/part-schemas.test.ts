@@ -36,7 +36,12 @@ const fixtures = {
     ...shared,
     kind: "container",
     size: { width: 1, depth: 2, height: 3 },
+    mounts: [
+      { kind: "base", basePartId: "fixture-base", cells: { x: 1, y: 2 } },
+      { kind: "loose" },
+    ],
   },
+  base: { ...shared, kind: "base", gridId: "fixture-grid", thickness: 5_000 },
   divider: { ...shared, kind: "divider", thickness: 3_000, height: 40_000 },
   channel: {
     ...shared,
@@ -78,7 +83,8 @@ describe("PartSchema", () => {
     { ...fixtures.container, size: { width: 1.5, depth: 2, height: 3 } },
     { ...fixtures.container, size: { width: 0, depth: 2, height: 3 } },
     { ...fixtures.channel, ports: fixtures.channel.ports.slice(0, 1) },
-    { ...fixtures.container, kind: "gridTile" },
+    { ...fixtures.container, mounts: [] },
+    { ...fixtures.base, thickness: 0 },
     {
       ...fixtures.container,
       attribution: { ...shared.attribution, sourceUrl: "not a url" },

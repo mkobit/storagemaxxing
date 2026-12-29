@@ -11,10 +11,10 @@ import {
 } from "./Boxes";
 import type { FillCatalog, FillSettings } from "./FillInput";
 import type { ResolvedPart } from "./KeptParts";
-import { fullCells, latticesFor, type PlanGrid } from "./Lattice";
+import { latticesFor, settleGrids, type GridScene } from "./GridOptions";
 import { variantsOf, type PartVariant } from "./PartVariant";
 import { reachableBoxes } from "./Positions";
-import { overlapsRegion, type FillRegion } from "./Regions";
+import { overlapsRegion, type FillArea, type FillRegion } from "./Regions";
 import { blockingCount, zoneContext, type SpaceModel } from "./SpaceModel";
 
 type GapScene = {
@@ -25,20 +25,13 @@ type GapScene = {
     readonly settings: FillSettings;
   };
   readonly parts: readonly ResolvedPart[];
-  readonly grids: readonly PlanGrid[];
+  readonly scene: GridScene;
 };
 
-const isWholeCells = ({ width, depth, cells }: PartVariant): boolean =>
-  cells !== null &&
-  width === cells.spanX &&
-  depth === cells.spanY &&
-  width % cells.pitch === 0 &&
-  depth % cells.pitch === 0;
-
-const sameLattice = (small: PartVariant, large: PartVariant): boolean =>
-  small.cells?.gridId === large.cells?.gridId &&
-  isWholeCells(small) &&
-  isWholeCells(large);
+/** Loose parts and parts on cells have different free space. */
+const isSameMount = (a: PartVariant, b: PartVariant): boolean =>
+  a.cells?.gridId === b.cells?.gridId &&
+  a.cells?.basePartId === b.cells?.basePartId;
 
 /**
  * True when each position of `large` is made of positions of `small`, so that
@@ -53,7 +46,7 @@ const covers = (
   small.depth <= large.depth &&
   blockingCount(barriers, small.height) <=
     blockingCount(barriers, large.height) &&
-  (small.cells === null || sameLattice(small, large));
+  isSameMount(small, large);
 
 const smallestVariants = (
   variants: readonly PartVariant[],
@@ -69,60 +62,72 @@ const smallestVariants = (
       [],
     );
 
-/** Where an allowed part can still go. */
-const freeRegion = (
-  { model, parts, grids }: GapScene,
+/** The grids of one region, as they are when one more part goes there. */
+type RegionGrids = {
+  readonly scene: GridScene;
+  /** The area that a new grid covers. */
+  readonly area: FillArea;
+};
+
+const regionGrids = (
+  { model, scene }: GapScene,
   region: FillRegion,
   variants: readonly PartVariant[],
+): RegionGrids => {
+  const needs = variants.flatMap((variant) => variant.cells ?? []);
+  if (needs.length < variants.length) return { scene, area: region };
+  const area = model.support.get(region) ?? region;
+  return { scene: settleGrids(scene, area, needs), area };
+};
+
+/** Where an allowed part can still go. */
+const freeRegion = (
+  { model, parts }: GapScene,
+  region: FillRegion,
+  variants: readonly PartVariant[],
+  { scene, area }: RegionGrids,
 ): readonly FillBox[] => {
   const occupied = parts
-    .map((part) => part.nominal)
+    .map((part) => part.occupied)
     .filter((box) => overlapsRegion(box, region));
-  const smallest = smallestVariants(variants, model.barriers);
-  const counts = new Set(
-    smallest.map((v) => blockingCount(model.barriers, v.height)),
-  );
-  const empty = new Map(
-    [...counts].map((count) => [
-      count,
-      maximalEmptyBoxes(region.bounds, [
-        ...region.outside,
-        ...model.barriers.slice(0, count).map((barrier) => barrier.box),
-        ...occupied,
-      ]),
-    ]),
-  );
-  return smallest.flatMap((variant) => {
+  const cells = scene.grids.flatMap((grid) => grid.boxes);
+  return smallestVariants(variants, model.barriers).flatMap((variant) => {
+    const count = blockingCount(model.barriers, variant.height);
+    const empty = maximalEmptyBoxes(region.bounds, [
+      ...region.outside,
+      ...model.barriers.slice(0, count).map((barrier) => barrier.box),
+      ...occupied,
+      ...(variant.cells === null ? cells : []),
+    ]);
     const lattices =
-      variant.cells === null ? [] : latticesFor(variant.cells, region, grids);
-    return (
-      empty.get(blockingCount(model.barriers, variant.height)) ?? []
-    ).flatMap((box) => reachableBoxes(variant, box, lattices));
+      variant.cells === null
+        ? []
+        : latticesFor(variant.cells, region, area, scene);
+    return empty.flatMap((box) => reachableBoxes(variant, box, lattices));
   });
 };
 
 /**
- * The full cells that decide what is off grid: the installed grids of the
- * allowed parts. Without one, and when each allowed part needs a grid, the
- * grid that fill would install.
+ * The whole cells that decide what is off grid: the grids of the allowed parts.
+ * Without one, and when each allowed part needs a grid, the grid that fill
+ * would install.
  */
 const gridCells = (
-  { grids }: GapScene,
   region: FillRegion,
   variants: readonly PartVariant[],
+  { scene, area }: RegionGrids,
 ): readonly FillBox[] => {
   const needs = variants.flatMap((variant) => variant.cells ?? []);
-  const installed = needs.flatMap(({ gridId, pitch }) =>
-    grids
-      .filter(
-        (grid) => grid.gridId === gridId && overlapsRegion(grid.extent, region),
-      )
-      .map((grid) => fullCells(grid.extent, pitch)),
+  const lattices = needs.flatMap((need) =>
+    latticesFor(need, region, area, scene),
   );
-  if (installed.length > 0 || needs.length < variants.length) return installed;
-  return needs.flatMap((cells) =>
-    latticesFor(cells, region, grids).map((lattice) => lattice.limit),
+  const installed = lattices.filter(({ grid }) =>
+    scene.grids.some((item) => item.key === grid.key),
   );
+  if (installed.length > 0) return installed.map(({ limit }) => limit);
+  return needs.length < variants.length
+    ? []
+    : lattices.map(({ limit }) => limit);
 };
 
 type Sorted = {
@@ -161,9 +166,7 @@ const classifyRegion = (
 ): Sorted => {
   const { project, model, input } = scene;
   const parts = allowedContainers(project, model, region, input);
-  const variants = parts.flatMap((part) =>
-    variantsOf(part, input.catalog.grids),
-  );
+  const variants = parts.flatMap((part) => variantsOf(part, input.catalog));
   const reserved = take(
     { gaps: [], rest: empty },
     "reserved",
@@ -182,8 +185,19 @@ const classifyRegion = (
   if (choice?.content.kind === "leaveOpen") {
     return take(clearance, "free", clearance.rest);
   }
-  const free = take(clearance, "free", freeRegion(scene, region, variants));
-  const cells = gridCells(scene, region, variants);
+  const grids = regionGrids(scene, region, variants);
+  const open = take(
+    clearance,
+    "free",
+    freeRegion(scene, region, variants, grids),
+  );
+  // The part of its cells that a body does not use.
+  const free = take(
+    open,
+    "off-grid",
+    scene.parts.map((part) => part.occupied),
+  );
+  const cells = gridCells(region, variants, grids);
   if (cells.length === 0) return take(free, "too-small", free.rest);
   const onGrid = takeBoxes(free.rest, cells);
   const small = take(

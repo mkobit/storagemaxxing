@@ -45,6 +45,7 @@ export const importedSystemOf = ({
       params: {},
       hardware: [],
       links: [],
+      mounts: [{ kind: "loose" }],
       size: {
         width: inchesToUm(width),
         depth: inchesToUm(depth),

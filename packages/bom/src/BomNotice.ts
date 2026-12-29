@@ -1,36 +1,34 @@
 import type { HardwareRule } from "@storagemaxxing/domain/HardwareRule";
 import type {
   GridId,
-  GridInstallationId,
+  LayoutGridId,
   PackId,
   PartId,
   SpaceId,
   SystemId,
 } from "@storagemaxxing/domain/Ids";
 
-type InstallationRef = {
+type LayoutGridRef = {
   readonly spaceId: SpaceId;
   readonly spaceName: string;
-  readonly installationId: GridInstallationId;
+  readonly layoutGridId: LayoutGridId;
 };
 
-/** Why the tiles of one installation are missing or incomplete. */
-export type BomTileNotice = InstallationRef &
+/** Why the plates of one base are missing. */
+export type BomBaseNotice = LayoutGridRef &
   (
-    | { readonly kind: "noTileSelected" }
     | { readonly kind: "unknownGrid"; readonly gridId: GridId }
-    | { readonly kind: "unknownTile"; readonly partId: PartId }
-    | { readonly kind: "tileGridMismatch"; readonly partId: PartId }
-    | { readonly kind: "noWholeCells" }
+    | { readonly kind: "unknownBase"; readonly partId: PartId }
+    | { readonly kind: "baseGridMismatch"; readonly partId: PartId }
   );
 
 export type BomRuleOwner =
-  | { readonly ownerKind: "part" | "gridTile"; readonly ownerId: PartId }
+  | { readonly ownerKind: "part"; readonly ownerId: PartId }
   | { readonly ownerKind: "system"; readonly ownerId: SystemId };
 
 /** A reason why the list of items is not complete. */
 export type BomNotice =
-  | BomTileNotice
+  | BomBaseNotice
   /** The parts of this pack have no limit and no pack item. */
   | { readonly kind: "unknownPack"; readonly packId: PackId }
   /** These placed parts of the scope have no item. */

@@ -39,7 +39,10 @@ export const part = (id: string): PlacedPart => ({
   id: placedPartId(id),
   origin: "auto",
   partId: partId("bin-1x1"),
-  position: { x: micrometres(0), y: micrometres(0) },
+  mount: {
+    kind: "loose",
+    position: { x: micrometres(0), y: micrometres(0) },
+  },
   rotation: 0,
   settings: DEFAULT_PLACED_PART_SETTINGS,
 });

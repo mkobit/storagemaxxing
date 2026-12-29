@@ -93,7 +93,7 @@ It has the same priority as the chest.
 2. The user puts an openGrid grid on the underside.
 3. The user places devices with holders.
 4. The user draws cable routes between the devices, and the app selects the channels.
-5. The user gets the BOM, which includes the grid tiles, channels, and holders.
+5. The user gets the BOM, which includes the plates, channels, and holders.
 
 The owner wants Underware 2.0. Its source uses a 25 mm grid by default and has no openGrid snap.
 "Underware for openGrid" is a different set of parts for the 28 mm grid.
