@@ -10,7 +10,7 @@ import { A, context, filled, HOME, run, size, systems, VIEW } from "./fixtures";
 const start = filled();
 
 const rename = (plan: Plan, name: string, step?: number) =>
-  run(plan, { kind: "renameSurface", surfaceId: A, name }, step);
+  run(plan, { kind: "renameSpace", spaceId: A, name }, step);
 
 const moved = (result: NavigationResult): Plan => {
   if (!result.ok) throw new Error(result.reason);
@@ -18,15 +18,15 @@ const moved = (result: NavigationResult): Plan => {
 };
 
 const first = run(start, {
-  kind: "resizeSurface",
-  surfaceId: A,
+  kind: "resizeSpace",
+  spaceId: A,
   size: size(210, 84),
 });
 const second = run(first.plan, {
   kind: "addRule",
   scope: HOME,
   strength: "hard",
-  rule: systems("schaller"),
+  content: systems("schaller"),
 });
 const third = rename(second.plan, "Last");
 
@@ -53,7 +53,7 @@ describe("events", () => {
     expect(
       applyCommand(
         first.plan,
-        { kind: "renameSurface", surfaceId: A, name: "X" },
+        { kind: "renameSpace", spaceId: A, name: "X" },
         { ...context(5), eventId: first.event.id },
       ),
     ).toEqual({ ok: false, reason: "duplicate-event-id" });
@@ -73,18 +73,18 @@ describe("undo and redo", () => {
     expect(moved(redo(moved(undone), VIEW))).toEqual(third.plan);
   });
 
-  test("return the effects on the surfaces", () => {
+  test("return the effects on the spaces", () => {
     const redone = redo(moved(undo(second.plan, VIEW)), VIEW);
     expect(redone.ok && redone.effects).toEqual(second.effects);
     const undone = undo(second.plan, VIEW);
     expect(
       undone.ok &&
-        undone.effects.surfaceEffects.map((effect) => ({
+        undone.effects.spaceEffects.map((effect) => ({
           ...effect,
-          placementsAdded: effect.placementsRemoved,
-          placementsRemoved: effect.placementsAdded,
+          placedPartsAdded: effect.placedPartsRemoved,
+          placedPartsRemoved: effect.placedPartsAdded,
         })),
-    ).toEqual([...second.effects.surfaceEffects]);
+    ).toEqual([...second.effects.spaceEffects]);
   });
 
   test("have a reason when there is nothing to do", () => {

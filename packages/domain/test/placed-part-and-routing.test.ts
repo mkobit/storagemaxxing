@@ -23,28 +23,28 @@ import {
   gridInstallationId,
   keepTogetherGroupId,
   partId,
-  placementId,
+  placedPartId,
   portId,
 } from "../src/Ids";
 import {
-  CatalogPlacementSchema,
-  customPlacementFootprint,
-  CustomPlacementSchema,
-  DEFAULT_PLACEMENT_CONSTRAINTS,
+  CatalogPlacedPartSchema,
+  customPlacedPartFootprint,
+  CustomPlacedPartSchema,
+  DEFAULT_PLACED_PART_SETTINGS,
   DividerSegmentSchema,
   getHolderClearanceZone,
-  isCatalogPlacement,
-  isCustomPlacement,
+  isCatalogPlacedPart,
+  isCustomPlacedPart,
   isValidDividerSegment,
-  KeepTogetherConstraintSchema,
+  KeepTogetherSettingSchema,
   ParamValueSchema,
-  PlacementConstraintsSchema,
-  PlacementSchema,
+  PlacedPartSettingsSchema,
+  PlacedPartSchema,
   RotationQuarterTurnsSchema,
-  type KeepTogetherConstraint,
+  type KeepTogetherSetting,
   type ParamValue,
   type RotationQuarterTurns,
-} from "../src/Placement";
+} from "../src/PlacedPart";
 import {
   CableHopSchema,
   CableRouteSchema,
@@ -69,25 +69,24 @@ describe("Colors", () => {
   });
 });
 
-describe("Placement discriminated union and constraints", () => {
-  test("catalog placement carries opaque params and independent constraints", () => {
+describe("Placed part discriminated union and settings", () => {
+  test("catalog placed part carries opaque params and independent settings", () => {
     const paramVal: ParamValue = ParamValueSchema.parse(6);
     const rotation: RotationQuarterTurns = RotationQuarterTurnsSchema.parse(0);
-    const keepTogether: KeepTogetherConstraint =
-      KeepTogetherConstraintSchema.parse({
-        groupId: keepTogetherGroupId("kt-1"),
-        mode: "adjacent",
-      });
-    const constraints = PlacementConstraintsSchema.parse({
+    const keepTogether: KeepTogetherSetting = KeepTogetherSettingSchema.parse({
+      groupId: keepTogetherGroupId("kt-1"),
+      mode: "adjacent",
+    });
+    const settings = PlacedPartSettingsSchema.parse({
       fixedPosition: true,
       fixedSize: false,
-      fixedSurface: true,
+      fixedSpace: true,
       keepTogether,
     });
-    const parsed = PlacementSchema.parse(
-      CatalogPlacementSchema.parse({
+    const parsed = PlacedPartSchema.parse(
+      CatalogPlacedPartSchema.parse({
         kind: "catalog",
-        id: placementId("pl-1"),
+        id: placedPartId("pl-1"),
         origin: "auto",
         partId: partId("gridfinity-bin-2x3"),
         params: {
@@ -99,61 +98,61 @@ describe("Placement discriminated union and constraints", () => {
         rotation,
         label: "Screws",
         partColor: createPartColor("#111111", "Black"),
-        constraints,
+        settings,
       }),
     );
 
-    expect(isCatalogPlacement(parsed)).toBe(true);
-    expect(isCustomPlacement(parsed)).toBe(false);
-    if (isCatalogPlacement(parsed)) {
-      expect(parsed.constraints.fixedPosition).toBe(true);
-      expect(parsed.constraints.fixedSize).toBe(false);
-      expect(parsed.constraints.fixedSurface).toBe(true);
-      expect(parsed.constraints.keepTogether?.mode).toBe("adjacent");
+    expect(isCatalogPlacedPart(parsed)).toBe(true);
+    expect(isCustomPlacedPart(parsed)).toBe(false);
+    if (isCatalogPlacedPart(parsed)) {
+      expect(parsed.settings.fixedPosition).toBe(true);
+      expect(parsed.settings.fixedSize).toBe(false);
+      expect(parsed.settings.fixedSpace).toBe(true);
+      expect(parsed.settings.keepTogether?.mode).toBe("adjacent");
       expect(parsed.params?.heightUnits).toBe(6);
     }
   });
 
-  test("custom placement validates positive dimensions and swaps footprint on 90/270 rotation", () => {
-    const base = PlacementSchema.parse(
-      CustomPlacementSchema.parse({
+  test("custom placed part validates positive dimensions and swaps footprint on 90/270 rotation", () => {
+    const base = PlacedPartSchema.parse(
+      CustomPlacedPartSchema.parse({
         kind: "custom",
-        id: placementId("pl-custom"),
+        id: placedPartId("pl-custom"),
         origin: "user",
         width: mmToUm(100),
         depth: mmToUm(50),
         height: mmToUm(40),
         position: createUmPoint(mmToUm(10), mmToUm(20)),
         rotation: 90,
-        constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+        settings: DEFAULT_PLACED_PART_SETTINGS,
       }),
     );
 
-    expect(isCustomPlacement(base)).toBe(true);
-    expect(isCatalogPlacement(base)).toBe(false);
+    expect(isCustomPlacedPart(base)).toBe(true);
+    expect(isCatalogPlacedPart(base)).toBe(false);
     expect(getHolderClearanceZone(base)).toBeNull();
-    if (isCustomPlacement(base)) {
-      expect(customPlacementFootprint(base)).toEqual(
+    if (isCustomPlacedPart(base)) {
+      expect(customPlacedPartFootprint(base)).toEqual(
         createRect(mmToUm(10), mmToUm(20), mmToUm(50), mmToUm(100)),
       );
     }
   });
 
-  test("holder plugClearance is returned separately from body placement", () => {
+  test("holder plugClearance is returned separately from the body of the placed part", () => {
     const clearance = createRect(
       mmToUm(120),
       mmToUm(20),
       mmToUm(35),
       mmToUm(40),
     );
-    const holder = PlacementSchema.parse({
+    const holder = PlacedPartSchema.parse({
       kind: "catalog",
-      id: placementId("pl-psu"),
+      id: placedPartId("pl-psu"),
       origin: "user",
       partId: partId("psu-holder"),
       position: createUmPoint(mmToUm(20), mmToUm(20)),
       rotation: 0,
-      constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+      settings: DEFAULT_PLACED_PART_SETTINGS,
       plugClearance: clearance,
     });
     expect(getHolderClearanceZone(holder)).toEqual(clearance);
@@ -161,39 +160,39 @@ describe("Placement discriminated union and constraints", () => {
 
   test("requires an origin", () => {
     expect(
-      PlacementSchema.safeParse({
+      PlacedPartSchema.safeParse({
         kind: "catalog",
-        id: placementId("pl-1"),
+        id: placedPartId("pl-1"),
         partId: partId("bin"),
         position: createUmPoint(mmToUm(0), mmToUm(0)),
         rotation: 0,
-        constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+        settings: DEFAULT_PLACED_PART_SETTINGS,
       }).success,
     ).toBe(false);
   });
 
-  test("rejects catalog placement without partId and custom placement with non-positive dimension", () => {
+  test("rejects catalog placed part without partId and custom placed part with non-positive dimension", () => {
     expect(() =>
-      PlacementSchema.parse({
+      PlacedPartSchema.parse({
         kind: "catalog",
-        id: placementId("bad-1"),
+        id: placedPartId("bad-1"),
         origin: "auto",
         position: createUmPoint(mmToUm(0), mmToUm(0)),
         rotation: 0,
-        constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+        settings: DEFAULT_PLACED_PART_SETTINGS,
       }),
     ).toThrow();
     expect(() =>
-      PlacementSchema.parse({
+      PlacedPartSchema.parse({
         kind: "custom",
-        id: placementId("bad-2"),
+        id: placedPartId("bad-2"),
         origin: "auto",
         width: mmToUm(0),
         depth: mmToUm(50),
         height: mmToUm(40),
         position: createUmPoint(mmToUm(0), mmToUm(0)),
         rotation: 0,
-        constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+        settings: DEFAULT_PLACED_PART_SETTINGS,
       }),
     ).toThrow();
   });
@@ -260,11 +259,11 @@ describe("GridInstallation", () => {
 describe("Connection and CableRoute", () => {
   test("models two-port Connection and multi-hop CableRoute with typed hops", () => {
     const from: PortRef = PortRefSchema.parse({
-      placementId: placementId("pl-a"),
+      placedPartId: placedPartId("pl-a"),
       portId: portId("out"),
     });
     const to: PortRef = PortRefSchema.parse({
-      placementId: placementId("pl-b"),
+      placedPartId: placedPartId("pl-b"),
       portId: portId("in"),
     });
     const conn: Connection = ConnectionSchema.parse({
@@ -276,7 +275,7 @@ describe("Connection and CableRoute", () => {
 
     const firstHop: CableHop = CableHopSchema.parse({
       kind: "device",
-      placementId: placementId("pl-psu"),
+      placedPartId: placedPartId("pl-psu"),
       portId: portId("dc-out"),
     });
     const route = CableRouteSchema.parse({
@@ -288,7 +287,7 @@ describe("Connection and CableRoute", () => {
         firstHop,
         {
           kind: "channel",
-          placementId: placementId("pl-ch-1"),
+          placedPartId: placedPartId("pl-ch-1"),
           entryPortId: portId("west"),
           exitPortId: portId("east"),
         },
@@ -308,7 +307,7 @@ describe("Connection and CableRoute", () => {
       hops: [
         {
           kind: "device",
-          placementId: placementId("pl-psu"),
+          placedPartId: placedPartId("pl-psu"),
           portId: portId("dc-out"),
         },
       ],

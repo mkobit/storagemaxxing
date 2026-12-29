@@ -4,21 +4,21 @@ import { UmPointSchema } from "./GridInstallation";
 import {
   CableRouteIdSchema,
   ConnectionIdSchema,
-  PlacementIdSchema,
+  PlacedPartIdSchema,
   PortIdSchema,
 } from "./Ids";
 
 /** Reference to a specific port on a placed part. */
 export const PortRefSchema = z
   .object({
-    placementId: PlacementIdSchema,
+    placedPartId: PlacedPartIdSchema,
     portId: PortIdSchema,
   })
   .readonly();
 
 export type PortRef = z.infer<typeof PortRefSchema>;
 
-/** Two-port edge joining two placements. */
+/** Two-port edge joining two placed parts. */
 export const ConnectionSchema = z
   .object({
     id: ConnectionIdSchema,
@@ -34,14 +34,14 @@ export const CableHopSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("device"),
-      placementId: PlacementIdSchema,
+      placedPartId: PlacedPartIdSchema,
       portId: PortIdSchema,
     })
     .readonly(),
   z
     .object({
       kind: z.literal("channel"),
-      placementId: PlacementIdSchema,
+      placedPartId: PlacedPartIdSchema,
       entryPortId: PortIdSchema,
       exitPortId: PortIdSchema,
     })

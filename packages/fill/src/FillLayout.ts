@@ -4,61 +4,61 @@ import type { Gap } from "@storagemaxxing/domain/Gap";
 import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
 import {
   gridInstallationId,
-  placementId,
+  placedPartId,
   type GridId,
-  type SurfaceId,
+  type SpaceId,
 } from "@storagemaxxing/domain/Ids";
 import {
-  DEFAULT_PLACEMENT_CONSTRAINTS,
+  DEFAULT_PLACED_PART_SETTINGS,
   isKeptOnRefill,
-  type CatalogPlacement,
-  type Placement,
-} from "@storagemaxxing/domain/Placement";
-import { orderSystemsByPreference } from "@storagemaxxing/domain/Constraints";
+  type CatalogPlacedPart,
+  type PlacedPart,
+} from "@storagemaxxing/domain/PlacedPart";
+import { orderSystemsByPreference } from "@storagemaxxing/domain/Rules";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { isSameData } from "@storagemaxxing/domain/SameData";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { allowedContainers } from "./AllowedParts";
 import { boxesOverlap, toFillBox, toFillRect } from "./Boxes";
-import { boxConflicts } from "./Conflicts";
+import { partConflicts } from "./Conflicts";
 import type { FillCatalog, FillSettings } from "./FillInput";
 import { gapsOf } from "./Gaps";
 import { areaDemands } from "./KeepCounts";
 import {
-  resolveBoxes,
-  type ResolvedBox,
-  type UnresolvedPlacement,
-} from "./KeptBoxes";
+  resolveParts,
+  type ResolvedPart,
+  type UnresolvedPlacedPart,
+} from "./KeptParts";
 import { latticesFor, type PlanGrid } from "./Lattice";
 import { newIds } from "./NewIds";
 import { createPackState, packArea } from "./Pack";
 import { variantsOf } from "./PartVariant";
 import type { Spot } from "./Positions";
-import { areaContext, type FillArea, type SurfaceModel } from "./SurfaceModel";
+import { areaContext, type FillArea, type SpaceModel } from "./SpaceModel";
 
-export type SurfaceFill = {
-  readonly surfaceId: SurfaceId;
+export type SpaceFill = {
+  readonly spaceId: SpaceId;
   readonly gridInstallations: readonly GridInstallation[];
-  /** The kept placements in their order, then the new ones. */
-  readonly placements: readonly Placement[];
+  /** The kept placed parts in their order, then the new ones. */
+  readonly placedParts: readonly PlacedPart[];
   readonly gaps: readonly Gap[];
   readonly effects: readonly ConstraintEffect[];
-  readonly unresolved: readonly UnresolvedPlacement[];
+  readonly unresolved: readonly UnresolvedPlacedPart[];
 };
 
 export type FillRequest = {
-  /** The project without the boxes that the refill replaces. */
+  /** The project without the parts that the refill replaces. */
   readonly project: Project;
-  readonly model: SurfaceModel;
+  readonly model: SpaceModel;
   readonly input: {
     readonly catalog: FillCatalog;
     readonly settings: FillSettings;
   };
-  /** The boxes that the refill replaces, for their IDs. */
-  readonly replaced: readonly Placement[];
+  /** The parts that the refill replaces, for their IDs. */
+  readonly replaced: readonly PlacedPart[];
   /** The grids that the refill builds again, for their IDs and tiles. */
   readonly replacedGrids: readonly GridInstallation[];
-  /** All IDs that a new box or grid must not have. */
+  /** All IDs that a new part or grid must not have. */
   readonly taken: ReadonlySet<string>;
 };
 
@@ -67,29 +67,29 @@ type Filled = {
   readonly spots: readonly Spot[];
 };
 
-const toPlacement = (spot: Spot, id: string): CatalogPlacement => ({
+const toPlacedPart = (spot: Spot, id: string): CatalogPlacedPart => ({
   kind: "catalog",
-  id: placementId(id),
+  id: placedPartId(id),
   origin: "auto",
   partId: spot.variant.part.id,
   position: { x: micrometres(spot.x), y: micrometres(spot.y) },
   rotation: spot.variant.rotation,
-  constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+  settings: DEFAULT_PLACED_PART_SETTINGS,
 });
 
-/** The grids of an area, with a grid for each kept box in it that needs one. */
+/** The grids of an area, with a grid for each kept part in it that needs one. */
 const gridsForKept = (
   { catalog }: FillRequest["input"],
-  kept: readonly ResolvedBox[],
+  kept: readonly ResolvedPart[],
   grids: readonly PlanGrid[],
   area: FillArea,
 ): readonly PlanGrid[] =>
   kept
-    .filter((box) => boxesOverlap(box.nominal, area.box))
-    .flatMap(({ placement }) => {
+    .filter((part) => boxesOverlap(part.nominal, area.box))
+    .flatMap(({ placedPart }) => {
       const part =
-        placement.kind === "catalog"
-          ? findPartById(catalog.parts, placement.partId)
+        placedPart.kind === "catalog"
+          ? findPartById(catalog.parts, placedPart.partId)
           : undefined;
       return part?.kind === "container"
         ? variantsOf(part, catalog.grids).slice(0, 1)
@@ -105,7 +105,7 @@ const gridsForKept = (
 
 const fillArea = (
   { project, model, input }: FillRequest,
-  kept: readonly ResolvedBox[],
+  kept: readonly ResolvedPart[],
   filled: Filled,
   area: FillArea,
 ): Filled => {
@@ -114,17 +114,17 @@ const fillArea = (
   const variants = parts.flatMap((part) =>
     variantsOf(part, input.catalog.grids),
   );
-  const context = areaContext(project, model.surface, area.id);
+  const context = areaContext(project, model.space, area.id);
   const state = createPackState(
     area.box,
     model.barriers,
-    { boxes: kept.map((box) => box.nominal), grids },
+    { boxes: kept.map((part) => part.nominal), grids },
     variants,
   );
-  const placed = filled.spots.map((spot) => toPlacement(spot, "pending"));
+  const placed = filled.spots.map((spot) => toPlacedPart(spot, "pending"));
   const packed = packArea(state, variants, {
-    demands: areaDemands(project, model.surface, area.id, placed),
-    systemIds: orderSystemsByPreference(project.constraints, context, [
+    demands: areaDemands(project, model.space, area.id, placed),
+    systemIds: orderSystemsByPreference(project.rules, context, [
       ...new Set([
         ...input.catalog.systems.map((system) => system.id),
         ...input.catalog.parts.map((part) => part.systemId),
@@ -134,7 +134,7 @@ const fillArea = (
   return { grids: packed.grids, spots: [...filled.spots, ...packed.spots] };
 };
 
-const sameBox = (a: Placement, b: CatalogPlacement): boolean =>
+const samePart = (a: PlacedPart, b: CatalogPlacedPart): boolean =>
   a.kind === "catalog" &&
   a.partId === b.partId &&
   a.params === undefined &&
@@ -142,25 +142,25 @@ const sameBox = (a: Placement, b: CatalogPlacement): boolean =>
   a.position.x === b.position.x &&
   a.position.y === b.position.y;
 
-/** Give each new box the ID of an equal old box, or a new ID. */
-const newPlacements = (
+/** Give each new part the ID of an equal old part, or a new ID. */
+const newPlacedParts = (
   { replaced, taken, input }: FillRequest,
   spots: readonly Spot[],
-  kept: readonly Placement[],
-): readonly Placement[] => {
-  const keptIds = new Set(kept.map((placement) => placement.id));
+  kept: readonly PlacedPart[],
+): readonly PlacedPart[] => {
+  const keptIds = new Set(kept.map((placedPart) => placedPart.id));
   const candidates = spots.map((spot) => {
-    const box = toPlacement(spot, "pending");
+    const part = toPlacedPart(spot, "pending");
     const old = replaced.find(
-      (item) => sameBox(item, box) && !keptIds.has(item.id),
+      (item) => samePart(item, part) && !keptIds.has(item.id),
     );
-    return { box, old: old?.id };
+    return { part, old: old?.id };
   });
   const fresh = candidates.filter((item) => item.old === undefined);
   const ids = newIds(`${input.settings.idSeed}-`, fresh.length, taken);
-  return candidates.map(({ box, old }) => ({
-    ...box,
-    id: old ?? placementId(ids[fresh.findIndex((item) => item.box === box)]),
+  return candidates.map(({ part, old }) => ({
+    ...part,
+    id: old ?? placedPartId(ids[fresh.findIndex((item) => item.part === part)]),
   }));
 };
 
@@ -178,7 +178,7 @@ const newInstallations = (
   { model, taken, input, replacedGrids }: FillRequest,
   grids: readonly PlanGrid[],
 ): readonly GridInstallation[] => {
-  const added = grids.slice(model.surface.layout.gridInstallations.length);
+  const added = grids.slice(model.space.layout.gridInstallations.length);
   const ids = newIds(`${input.settings.idSeed}-g`, added.length, taken);
   return added.map(({ gridId, extent }, index): GridInstallation => {
     const old = replacedGrids.find(
@@ -207,21 +207,22 @@ const planGrids = (
     extent: toFillBox(extent),
   }));
 
-/** The gaps of a surface with the given placements and grids. */
+/** The gaps of a space with the given placed parts and grids. */
 export const layoutGaps = (
   request: Pick<FillRequest, "project" | "model" | "input">,
-  placements: readonly Placement[],
+  placedParts: readonly PlacedPart[],
   installations: readonly GridInstallation[],
 ): readonly Gap[] =>
   gapsOf({
     ...request,
-    boxes: resolveBoxes(placements, request.input.catalog, installations).boxes,
+    parts: resolveParts(placedParts, request.input.catalog, installations)
+      .parts,
     grids: planGrids(installations),
   });
 
 const pack = (
   request: FillRequest,
-  kept: readonly ResolvedBox[],
+  kept: readonly ResolvedPart[],
   grids: readonly PlanGrid[],
 ): Filled =>
   request.model.areas.reduce<Filled>(
@@ -230,42 +231,42 @@ const pack = (
   );
 
 /**
- * A new grid can give a kept custom box a clearance, and then a larger
+ * A new grid can give a kept custom part a clearance, and then a larger
  * footprint. In that case, pack again with the new grids installed.
  */
-const packAround = (request: FillRequest, kept: readonly Placement[]) => {
-  const { gridInstallations } = request.model.surface.layout;
+const packAround = (request: FillRequest, kept: readonly PlacedPart[]) => {
+  const { gridInstallations } = request.model.space.layout;
   const { catalog } = request.input;
-  const before = resolveBoxes(kept, catalog, gridInstallations);
-  const first = pack(request, before.boxes, planGrids(gridInstallations));
-  const after = resolveBoxes(kept, catalog, [
+  const before = resolveParts(kept, catalog, gridInstallations);
+  const first = pack(request, before.parts, planGrids(gridInstallations));
+  const after = resolveParts(kept, catalog, [
     ...gridInstallations,
     ...newInstallations(request, first.grids),
   ]);
   return isSameData(before, after)
     ? { resolved: before, filled: first }
-    : { resolved: after, filled: pack(request, after.boxes, first.grids) };
+    : { resolved: after, filled: pack(request, after.parts, first.grids) };
 };
 
-/** Fill one surface. The count rules of a scope are not part of the result. */
-export const fillLayout = (request: FillRequest): SurfaceFill => {
+/** Fill one space. The count rules of a scope are not part of the result. */
+export const fillLayout = (request: FillRequest): SpaceFill => {
   const { project, model, input } = request;
-  const { gridInstallations, placements } = model.surface.layout;
-  const kept = placements.filter(isKeptOnRefill);
+  const { gridInstallations, placedParts } = model.space.layout;
+  const kept = placedParts.filter(isKeptOnRefill);
   const { resolved, filled } = packAround(request, kept);
-  const all = [...kept, ...newPlacements(request, filled.spots, kept)];
+  const all = [...kept, ...newPlacedParts(request, filled.spots, kept)];
   const installations = [
     ...gridInstallations,
     ...newInstallations(request, filled.grids),
   ];
   return {
-    surfaceId: model.surface.id,
+    spaceId: model.space.id,
     gridInstallations: installations,
-    placements: all,
+    placedParts: all,
     gaps: layoutGaps(request, all, installations),
-    effects: boxConflicts(
+    effects: partConflicts(
       { project, model, catalog: input.catalog },
-      resolved.boxes,
+      resolved.parts,
     ),
     unresolved: resolved.unresolved,
   };

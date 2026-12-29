@@ -1,40 +1,37 @@
 import {
   listKeepAtLeastTotals,
-  type KeepAtLeastConstraint,
-} from "@storagemaxxing/domain/Constraints";
+  type KeepAtLeastRule,
+} from "@storagemaxxing/domain/Rules";
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
-import type { AreaId, SurfaceId } from "@storagemaxxing/domain/Ids";
-import type { Placement } from "@storagemaxxing/domain/Placement";
-import type { Surface } from "@storagemaxxing/domain/Planning";
-import {
-  listScopeSurfaces,
-  type Project,
-} from "@storagemaxxing/domain/Project";
+import type { AreaId, SpaceId } from "@storagemaxxing/domain/Ids";
+import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
+import type { Space } from "@storagemaxxing/domain/Planning";
+import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
 import { scopeMatchesContext, type Scope } from "@storagemaxxing/domain/Scope";
 import { boxContains, toFillBox } from "./Boxes";
 import type { PartDemand } from "./Pack";
-import { areaContext } from "./SurfaceModel";
+import { areaContext } from "./SpaceModel";
 
-const areaOf = (surface: Surface, placement: Placement): AreaId | undefined => {
-  const { x, y } = placement.position;
-  return surface.areas.find((area) =>
+const areaOf = (space: Space, placedPart: PlacedPart): AreaId | undefined => {
+  const { x, y } = placedPart.position;
+  return space.areas.find((area) =>
     boxContains(toFillBox(area.outline), { x0: x, y0: y, x1: x, y1: y }),
   )?.id;
 };
 
-/** The placements that count for one rule. */
+/** The placed parts that count for one rule. */
 const countedFor = (
   project: Project,
-  { scope, rule }: KeepAtLeastConstraint,
-): readonly Placement[] =>
-  project.surfaces.flatMap((surface) =>
-    surface.layout.placements.filter(
-      (placement) =>
-        placement.kind === "catalog" &&
-        placement.partId === rule.partId &&
+  { scope, content }: KeepAtLeastRule,
+): readonly PlacedPart[] =>
+  project.spaces.flatMap((space) =>
+    space.layout.placedParts.filter(
+      (placedPart) =>
+        placedPart.kind === "catalog" &&
+        placedPart.partId === content.partId &&
         scopeMatchesContext(
           scope,
-          areaContext(project, surface, areaOf(surface, placement)),
+          areaContext(project, space, areaOf(space, placedPart)),
         ),
     ),
   );
@@ -42,30 +39,30 @@ const countedFor = (
 /** What the rules still need from one area. */
 export const areaDemands = (
   project: Project,
-  surface: Surface,
+  space: Space,
   areaId: AreaId,
-  placed: readonly Placement[],
+  placed: readonly PlacedPart[],
 ): readonly PartDemand[] => {
-  const context = areaContext(project, surface, areaId);
+  const context = areaContext(project, space, areaId);
   const current: Project = {
     ...project,
-    surfaces: project.surfaces.map((item) =>
-      item.id === surface.id
+    spaces: project.spaces.map((item) =>
+      item.id === space.id
         ? {
             ...item,
             layout: {
               ...item.layout,
-              placements: [...item.layout.placements, ...placed],
+              placedParts: [...item.layout.placedParts, ...placed],
             },
           }
         : item,
     ),
   };
-  const open = listKeepAtLeastTotals(project.constraints)
+  const open = listKeepAtLeastTotals(project.rules)
     .filter((item) => scopeMatchesContext(item.scope, context))
     .map((item) => ({
-      partId: item.rule.partId,
-      count: item.rule.count - countedFor(current, item).length,
+      partId: item.content.partId,
+      count: item.content.count - countedFor(current, item).length,
     }));
   return [...new Set(open.map((demand) => demand.partId))].map((partId) => ({
     partId,
@@ -78,33 +75,31 @@ export const areaDemands = (
   }));
 };
 
-const surfaceOfScope = (scope: Scope): SurfaceId | undefined =>
-  scope.kind === "surface" || scope.kind === "area"
-    ? scope.surfaceId
-    : undefined;
+const spaceOfScope = (scope: Scope): SpaceId | undefined =>
+  scope.kind === "space" || scope.kind === "area" ? scope.spaceId : undefined;
 
-/** The rules that cover one of these surfaces and do not have their count. */
+/** The rules that cover one of these spaces and do not have their count. */
 export const countEffects = (
   project: Project,
-  surfaceIds: readonly SurfaceId[],
+  spaceIds: readonly SpaceId[],
 ): readonly ConstraintEffect[] =>
-  listKeepAtLeastTotals(project.constraints)
+  listKeepAtLeastTotals(project.rules)
     .filter((item) =>
-      listScopeSurfaces(project, item.scope).some((surface) =>
-        surfaceIds.includes(surface.id),
+      listScopeSpaces(project, item.scope).some((space) =>
+        spaceIds.includes(space.id),
       ),
     )
     .flatMap((item): readonly ConstraintEffect[] => {
       const counted = countedFor(project, item);
-      return counted.length >= item.rule.count
+      return counted.length >= item.content.count
         ? []
         : [
             {
               status: "violated",
               reason: "count-not-met",
-              target: { kind: "rule", constraintId: item.id },
-              surfaceId: surfaceOfScope(item.scope),
-              placementIds: counted.map((placement) => placement.id),
+              target: { kind: "rule", ruleId: item.id },
+              spaceId: spaceOfScope(item.scope),
+              placedPartIds: counted.map((placedPart) => placedPart.id),
             },
           ];
     });

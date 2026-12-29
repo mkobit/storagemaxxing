@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { constraintId, groupId, partId, projectId } from "../src/Ids";
+import { ruleId, groupId, partId, projectId } from "../src/Ids";
 import type { Project } from "../src/Project";
 import {
   applyProjectSlice,
@@ -7,12 +7,12 @@ import {
   ProjectSliceSchema,
 } from "../src/ProjectSlice";
 import { projectScope } from "../src/Scope";
-import { box, drawer, home, rule, shape } from "./fixtures";
+import { part, drawer, home, rule, spaceType } from "./fixtures";
 
 const base: Project = {
   ...home(),
   partLinks: { [partId("bin-1x1")]: "https://example.com/a" },
-  constraints: [
+  rules: [
     rule("r", projectScope(projectId("home")), {
       kind: "keepAtLeast",
       partId: partId("bin-1x1"),
@@ -21,32 +21,32 @@ const base: Project = {
   ],
 };
 
-const [a, b, c] = base.surfaces;
+const [a, b, c] = base.spaces;
 const changedB = {
   ...b,
-  layout: { ...b.layout, placements: [box("other")] },
+  layout: { ...b.layout, placedParts: [part("other")] },
 };
 
 const changes: readonly (readonly [string, Project])[] = [
   ["nothing", base],
   ["rename and units", { ...base, name: "Shop", displayUnit: "in" }],
-  ["add at the end", { ...base, surfaces: [a, b, c, drawer("d")] }],
-  ["add in the middle", { ...base, surfaces: [a, drawer("d"), b, c] }],
-  ["remove the first", { ...base, surfaces: [b, c] }],
-  ["remove the middle", { ...base, surfaces: [a, c] }],
-  ["change one", { ...base, surfaces: [a, changedB, c] }],
-  ["reorder", { ...base, surfaces: [c, a, b] }],
+  ["add at the end", { ...base, spaces: [a, b, c, drawer("d")] }],
+  ["add in the middle", { ...base, spaces: [a, drawer("d"), b, c] }],
+  ["remove the first", { ...base, spaces: [b, c] }],
+  ["remove the middle", { ...base, spaces: [a, c] }],
+  ["change one", { ...base, spaces: [a, changedB, c] }],
+  ["reorder", { ...base, spaces: [c, a, b] }],
   [
     "add, remove, change, and reorder",
-    { ...base, surfaces: [drawer("d"), c, changedB] },
+    { ...base, spaces: [drawer("d"), c, changedB] },
   ],
   [
     "all collections",
     {
       ...base,
       groups: [{ id: groupId("new"), name: "New" }, ...base.groups],
-      surfaceShapes: [{ ...shape, name: "Renamed" }],
-      constraints: [],
+      spaceTypes: [{ ...spaceType, name: "Renamed" }],
+      rules: [],
     },
   ],
   [
@@ -78,21 +78,21 @@ describe("project delta", () => {
     });
   });
 
-  test("a change to one surface carries only that surface", () => {
+  test("a change to one space carries only that space", () => {
     const delta = diffProjects(base, {
       ...base,
-      surfaces: [a, changedB, c],
+      spaces: [a, changedB, c],
     });
     expect(delta).toEqual({
-      before: { surfaces: { byId: { [b.id]: b } } },
-      after: { surfaces: { byId: { [b.id]: changedB } } },
+      before: { spaces: { byId: { [b.id]: b } } },
+      after: { spaces: { byId: { [b.id]: changedB } } },
     });
   });
 
-  test("undo of one surface leaves a later change to another surface", () => {
-    const delta = diffProjects(base, { ...base, surfaces: [a, changedB, c] });
-    const later = { ...base, surfaces: [{ ...a, name: "New" }, changedB, c] };
-    expect(applyProjectSlice(later, delta.before).surfaces).toEqual([
+  test("undo of one space leaves a later change to another space", () => {
+    const delta = diffProjects(base, { ...base, spaces: [a, changedB, c] });
+    const later = { ...base, spaces: [{ ...a, name: "New" }, changedB, c] };
+    expect(applyProjectSlice(later, delta.before).spaces).toEqual([
       { ...a, name: "New" },
       b,
       c,
@@ -101,17 +101,16 @@ describe("project delta", () => {
 
   test("an entity under the ID of another entity is rejected", () => {
     expect(
-      ProjectSliceSchema.safeParse({ surfaces: { byId: { other: a } } })
-        .success,
+      ProjectSliceSchema.safeParse({ spaces: { byId: { other: a } } }).success,
     ).toBe(false);
   });
 
   test("null marks an entity that does not exist on one side", () => {
-    const delta = diffProjects(base, { ...base, constraints: [] });
-    expect(delta.after.constraints).toEqual({
-      byId: { [constraintId("r")]: null },
+    const delta = diffProjects(base, { ...base, rules: [] });
+    expect(delta.after.rules).toEqual({
+      byId: { [ruleId("r")]: null },
       order: [],
     });
-    expect(delta.before.constraints?.order).toEqual([constraintId("r")]);
+    expect(delta.before.rules?.order).toEqual([ruleId("r")]);
   });
 });

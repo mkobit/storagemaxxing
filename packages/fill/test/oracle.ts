@@ -1,6 +1,6 @@
-import { placementFootprint } from "@storagemaxxing/catalog/placementFootprint";
+import { placedPartFootprint } from "@storagemaxxing/catalog/placedPartFootprint";
 import type { Gap } from "@storagemaxxing/domain/Gap";
-import type { Placement } from "@storagemaxxing/domain/Placement";
+import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import {
   outlineArea,
   rectRight,
@@ -8,18 +8,22 @@ import {
   type Rect,
 } from "@storagemaxxing/geometry/Outline";
 import { rectContains, rectsOverlap } from "@storagemaxxing/geometry/Partition";
-import type { SurfaceFill } from "../src/FillLayout";
+import type { SpaceFill } from "../src/FillLayout";
 import { CATALOG } from "./fixtures";
 
-export const footprint = (placement: Placement, fill: SurfaceFill) => {
-  const result = placementFootprint(placement, CATALOG, fill.gridInstallations);
+export const footprint = (placedPart: PlacedPart, fill: SpaceFill) => {
+  const result = placedPartFootprint(
+    placedPart,
+    CATALOG,
+    fill.gridInstallations,
+  );
   if (!result.ok) throw new Error(result.reason);
   return result;
 };
 
 /**
- * Cut the surface at each edge and count what covers each piece. Each piece
- * must have box bodies and no gap, or exactly one gap.
+ * Cut the space at each edge and count what covers each piece. Each piece
+ * must have part bodies and no gap, or exactly one gap.
  */
 export const badPieces = (
   bounds: Rect,

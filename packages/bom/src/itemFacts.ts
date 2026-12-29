@@ -3,7 +3,7 @@ import type { CatalogPrice } from "@storagemaxxing/catalog/CatalogPrice";
 import { HexColorSchema, type PartColor } from "@storagemaxxing/domain/Colors";
 import type { PartId } from "@storagemaxxing/domain/Ids";
 import type { PartLinks } from "@storagemaxxing/domain/PartLinks";
-import type { BomLink, BomPrice } from "./BomRow";
+import type { BomLink, BomPrice } from "./BomItem";
 
 export const toBomPrice = (price: CatalogPrice | undefined): BomPrice =>
   price === undefined
@@ -38,7 +38,7 @@ const longHex = (color: string): string =>
     ? `#${[...color.slice(1)].map((c) => c + c).join("")}`
     : color;
 
-/** One spelling for each color, so that equal colors give one row. */
+/** One spelling for each color, so that equal colors give one item. */
 export const normalizeColor = (
   partColor: PartColor | undefined,
 ): PartColor | undefined =>
@@ -49,7 +49,7 @@ export const normalizeColor = (
         color: HexColorSchema.parse(longHex(partColor.color.toLowerCase())),
       };
 
-/** The fields of a color that identify a row. No color sorts first. */
+/** The fields of a color that identify an item. No color sorts first. */
 export const colorKey = (
   partColor: PartColor | undefined,
 ): readonly string[] => [partColor?.color ?? "", partColor?.name ?? ""];

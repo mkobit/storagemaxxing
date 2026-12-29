@@ -6,16 +6,16 @@ This package contains the immutable planning data model, discriminated unions, i
 
 ## Rules
 
-- `Surface.groupId` is the only record of group membership. A surface without it is in no group, and no group rule applies to it.
+- `Space.groupId` is the only record of group membership. A space without it is in no group, and no group rule applies to it.
 - Hard and soft `allowedSystems` rules resolve separately. A soft rule sets only the order to try systems. With the same kind, strength, and scope, the later rule wins.
-- A `keepAtLeast` count is a total for the surfaces of the rule scope.
+- A `keepAtLeast` count is a total for the spaces of the rule scope.
 - A `ProjectSlice` holds only the changed entities, by ID; `null` means that the entity does not exist on that side. Use `diffProjects` to make a delta.
 - `validateProject` reports problems and does not repair data. `diffProjects` needs unique IDs.
 
 ## Type Ownership
 
 ```ts-exports
-AllowedSystemsRuleSchema
+AllowedSystemsContentSchema
 Area
 AreaId
 AreaIdSchema
@@ -27,28 +27,28 @@ CableRoute
 CableRouteId
 CableRouteIdSchema
 CableRouteSchema
-CatalogPlacement
-CatalogPlacementSchema
+CatalogPlacedPart
+CatalogPlacedPartSchema
 ConflictReason
 ConflictReasonSchema
 Connection
 ConnectionId
 ConnectionIdSchema
 ConnectionSchema
-Constraint
+Rule
 ConstraintEffect
 ConstraintEffectSchema
-ConstraintId
-ConstraintIdSchema
-ConstraintRule
-ConstraintRuleSchema
-ConstraintSchema
-ConstraintStrength
-ConstraintStrengthSchema
+RuleId
+RuleIdSchema
+RuleContent
+RuleContentSchema
+RuleSchema
+RuleStrength
+RuleStrengthSchema
 ConstraintTarget
-CustomPlacement
-CustomPlacementSchema
-DEFAULT_PLACEMENT_CONSTRAINTS
+CustomPlacedPart
+CustomPlacedPartSchema
+DEFAULT_PLACED_PART_SETTINGS
 DisplayUnit
 DisplayUnitSchema
 DividerId
@@ -79,10 +79,10 @@ GroupSchema
 GroupScopeSchema
 HexColor
 HexColorSchema
-KeepAtLeastConstraint
-KeepAtLeastRuleSchema
-KeepTogetherConstraint
-KeepTogetherConstraintSchema
+KeepAtLeastRule
+KeepAtLeastContentSchema
+KeepTogetherSetting
+KeepTogetherSettingSchema
 KeepTogetherGroupId
 KeepTogetherGroupIdSchema
 Layout
@@ -102,13 +102,13 @@ PartIdSchema
 PartLinkSchema
 PartLinks
 PartLinksSchema
-Placement
-PlacementConstraints
-PlacementConstraintsSchema
-PlacementId
-PlacementIdSchema
-PlacementOrigin
-PlacementSchema
+PlacedPart
+PlacedPartSettings
+PlacedPartSettingsSchema
+PlacedPartId
+PlacedPartIdSchema
+PlacedPartOrigin
+PlacedPartSchema
 PlanHistory
 PortId
 PortIdSchema
@@ -134,20 +134,20 @@ ScopeSchema
 SizeColor
 SizeColorSchema
 SnapshotDelta
-Surface
-SurfaceChange
-SurfaceEffect
-SurfaceEffectSchema
-SurfaceId
-SurfaceIdSchema
-SurfaceKind
-SurfaceKindSchema
-SurfaceSchema
-SurfaceScopeSchema
-SurfaceShape
-SurfaceShapeId
-SurfaceShapeIdSchema
-SurfaceShapeSchema
+Space
+SpaceChange
+SpaceEffect
+SpaceEffectSchema
+SpaceId
+SpaceIdSchema
+SpaceKind
+SpaceKindSchema
+SpaceSchema
+SpaceScopeSchema
+SpaceType
+SpaceTypeId
+SpaceTypeIdSchema
+SpaceTypeSchema
 SystemId
 SystemIdSchema
 UmPoint
@@ -159,17 +159,17 @@ areaScope
 cableRouteId
 capHistory
 connectionId
-constraintId
+ruleId
 createEmptyLayout
 createEmptyProject
 createPartColor
 createSizeColor
 createUmPoint
-customPlacementFootprint
+customPlacedPartFootprint
 diffProjects
 dividerId
 eventId
-findSurfaceScopeContext
+findSpaceScopeContext
 gapReasonRank
 getHolderClearanceZone
 gridId
@@ -178,9 +178,9 @@ groupId
 groupScope
 hasScopeTarget
 hasUniqueEventIds
-isCatalogPlacement
+isCatalogPlacedPart
 isCursorInRange
-isCustomPlacement
+isCustomPlacedPart
 isGridKeptOnRefill
 isKeptOnRefill
 isSameData
@@ -190,24 +190,24 @@ isValidDividerSegment
 isWastedGap
 keepTogetherGroupId
 listKeepAtLeastTotals
-listScopeSurfaces
+listScopeSpaces
 obstructionId
 orderSystemsByPreference
 partId
-placementId
+placedPartId
 portId
 projectId
 projectScope
 resolveAllowedSystems
-resolveEffectiveConstraints
+resolveEffectiveRules
 resolveGapPrecedence
 resolveNearestScoped
 resolvePreferredSystems
 scopeMatchesContext
 scopeRank
-surfaceId
-surfaceScope
-surfaceShapeId
+spaceId
+spaceScope
+spaceTypeId
 systemId
 validateProject
 ```

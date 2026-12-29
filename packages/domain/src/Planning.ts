@@ -5,22 +5,18 @@ import {
   AreaIdSchema,
   GroupIdSchema,
   ObstructionIdSchema,
-  SurfaceIdSchema,
-  SurfaceShapeIdSchema,
+  SpaceIdSchema,
+  SpaceTypeIdSchema,
 } from "./Ids";
 import { GridInstallationSchema } from "./GridInstallation";
-import { DividerSegmentSchema, PlacementSchema } from "./Placement";
+import { DividerSegmentSchema, PlacedPartSchema } from "./PlacedPart";
 import { CableRouteSchema, ConnectionSchema } from "./Routing";
 
 export const DisplayUnitSchema = z.enum(["mm", "in"]);
 export type DisplayUnit = z.infer<typeof DisplayUnitSchema>;
 
-export const SurfaceKindSchema = z.enum([
-  "drawer",
-  "counter",
-  "desk-underside",
-]);
-export type SurfaceKind = z.infer<typeof SurfaceKindSchema>;
+export const SpaceKindSchema = z.enum(["drawer", "counter", "desk-underside"]);
+export type SpaceKind = z.infer<typeof SpaceKindSchema>;
 
 const PositiveUmSchema = MicrometresSchema.refine((v) => v > 0, {
   message: "Height must be positive",
@@ -30,19 +26,19 @@ const NonNegativeUmSchema = MicrometresSchema.refine((v) => v >= 0, {
   message: "Height must be non-negative",
 });
 
-/** Reusable outline and usable height shared by surfaces of the same size. */
-export const SurfaceShapeSchema = z
+/** Reusable outline and usable height shared by spaces of the same size. */
+export const SpaceTypeSchema = z
   .object({
-    id: SurfaceShapeIdSchema,
+    id: SpaceTypeIdSchema,
     name: z.string().min(1),
     outline: OutlineSchema,
     usableHeight: PositiveUmSchema,
   })
   .readonly();
 
-export type SurfaceShape = z.infer<typeof SurfaceShapeSchema>;
+export type SpaceType = z.infer<typeof SpaceTypeSchema>;
 
-/** Sub-region of a surface that can hold its own scoped constraints. */
+/** Sub-region of a space that can hold its own scoped rules. */
 export const AreaSchema = z
   .object({
     id: AreaIdSchema,
@@ -68,11 +64,11 @@ export const ObstructionSchema = z
 
 export type Obstruction = z.infer<typeof ObstructionSchema>;
 
-/** All grids, placements, dividers, connections, and cable routes on one surface. */
+/** All grids, placed parts, dividers, connections, and cable routes on one space. */
 export const LayoutSchema = z
   .object({
     gridInstallations: z.array(GridInstallationSchema).readonly(),
-    placements: z.array(PlacementSchema).readonly(),
+    placedParts: z.array(PlacedPartSchema).readonly(),
     dividers: z.array(DividerSegmentSchema).readonly(),
     connections: z.array(ConnectionSchema).readonly(),
     cableRoutes: z.array(CableRouteSchema).readonly(),
@@ -82,29 +78,29 @@ export const LayoutSchema = z
 export type Layout = z.infer<typeof LayoutSchema>;
 
 /**
- * One flat planning surface (drawer, counter, or desk underside).
- * Intentionally has no `system` property: allowed systems are a scoped constraint.
+ * One flat planning space (drawer, counter, or desk underside).
+ * Intentionally has no `system` property: allowed systems are a scoped rule.
  */
-export const SurfaceSchema = z
+export const SpaceSchema = z
   .object({
-    id: SurfaceIdSchema,
-    /** Absent when the surface is in no group. */
+    id: SpaceIdSchema,
+    /** Absent when the space is in no group. */
     groupId: GroupIdSchema.optional(),
     name: z.string().min(1),
-    kind: SurfaceKindSchema,
-    shapeId: SurfaceShapeIdSchema,
+    kind: SpaceKindSchema,
+    spaceTypeId: SpaceTypeIdSchema,
     areas: z.array(AreaSchema).min(1).readonly(),
     obstructions: z.array(ObstructionSchema).readonly(),
     layout: LayoutSchema,
   })
   .readonly();
 
-export type Surface = z.infer<typeof SurfaceSchema>;
+export type Space = z.infer<typeof SpaceSchema>;
 
 /**
- * Surfaces that belong together (for example, one piece of furniture or one
- * room). {@link Surface} `groupId` is the only record of membership, and a
- * surface can be in no group.
+ * Spaces that belong together (for example, one piece of furniture or one
+ * room). {@link Space} `groupId` is the only record of membership, and a
+ * space can be in no group.
  */
 export const GroupSchema = z
   .object({
@@ -118,7 +114,7 @@ export type Group = z.infer<typeof GroupSchema>;
 /** Create an empty immutable {@link Layout}. */
 export const createEmptyLayout = (): Layout => ({
   gridInstallations: [],
-  placements: [],
+  placedParts: [],
   dividers: [],
   connections: [],
   cableRoutes: [],

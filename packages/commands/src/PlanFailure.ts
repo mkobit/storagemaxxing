@@ -2,21 +2,21 @@ import type { ParamError } from "@storagemaxxing/catalog/validateParams";
 import type {
   AreaId,
   PartId,
-  PlacementId,
-  SurfaceId,
+  PlacedPartId,
+  SpaceId,
   SystemId,
 } from "@storagemaxxing/domain/Ids";
 import type { ProjectIssue } from "@storagemaxxing/domain/ProjectValidation";
 import type { Scope } from "@storagemaxxing/domain/Scope";
 
 export type TargetEntity =
-  | "surface"
+  | "space"
   | "area"
-  | "surfaceShape"
+  | "spaceType"
   | "group"
   | "obstruction"
   | "gridInstallation"
-  | "placement"
+  | "placedPart"
   | "rule";
 
 type FailureDetail =
@@ -44,20 +44,20 @@ type FailureDetail =
       readonly reason: "invalid-params";
       readonly errors: readonly ParamError[];
     }
-  /** The user must clear the constraint first. */
+  /** The user must clear the setting first. */
   | {
-      readonly reason: "fixed-position" | "fixed-size" | "fixed-surface";
-      readonly placementId: PlacementId;
+      readonly reason: "fixed-position" | "fixed-size" | "fixed-space";
+      readonly placedPartId: PlacedPartId;
     }
-  /** Boxes on two surfaces cannot be next to each other. */
-  | { readonly reason: "different-surfaces" }
-  | { readonly reason: "copy-to-itself"; readonly surfaceId: SurfaceId }
+  /** Parts on two spaces cannot be next to each other. */
+  | { readonly reason: "different-spaces" }
+  | { readonly reason: "copy-to-itself"; readonly spaceId: SpaceId }
   | {
       readonly reason: "area-would-disappear";
-      readonly surfaceId: SurfaceId;
+      readonly spaceId: SpaceId;
       readonly areaIds: readonly AreaId[];
     }
-  /** The edge is the border of the surface. Resize the surface instead. */
+  /** The edge is the border of the space. Resize the space instead. */
   | { readonly reason: "edge-at-border"; readonly areaId: AreaId }
   | {
       readonly reason: "areas-not-a-rectangle";

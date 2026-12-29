@@ -1,39 +1,39 @@
 import {
   keepTogetherGroupId,
   type KeepTogetherGroupId,
-  type PlacementId,
+  type PlacedPartId,
 } from "@storagemaxxing/domain/Ids";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { draftOf, type CommandHandlers } from "./CommandHandler";
 import {
   dissolveSmallGroups,
-  mapPlacements,
+  mapPlacedParts,
   withoutKeepTogether,
 } from "./editProject";
 import { failure, unknownTarget } from "./PlanFailure";
 
 type Member = {
-  readonly id: PlacementId;
-  readonly surfaceId: string;
+  readonly id: PlacedPartId;
+  readonly spaceId: string;
   readonly groupId: KeepTogetherGroupId | undefined;
 };
 
 const membersOf = (project: Project): readonly Member[] =>
-  project.surfaces.flatMap((surface) =>
-    surface.layout.placements.map(({ id, constraints }) => ({
+  project.spaces.flatMap((space) =>
+    space.layout.placedParts.map(({ id, settings }) => ({
       id,
-      surfaceId: surface.id,
-      groupId: constraints.keepTogether?.groupId,
+      spaceId: space.id,
+      groupId: settings.keepTogether?.groupId,
     })),
   );
 
-const unknownBox = (
+const unknownPart = (
   members: readonly Member[],
-  ids: readonly PlacementId[],
-): PlacementId | undefined =>
+  ids: readonly PlacedPartId[],
+): PlacedPartId | undefined =>
   ids.find((id) => members.every((member) => member.id !== id));
 
-/** True when these boxes, and no others, are one group now. */
+/** True when these parts, and no others, are one group now. */
 const isGroup = (
   members: readonly Member[],
   chosen: readonly Member[],
@@ -49,48 +49,48 @@ const isGroup = (
 
 export const keepTogetherHandlers: Pick<
   CommandHandlers,
-  "keepBoxesTogether" | "stopKeepingTogether"
+  "keepPartsTogether" | "stopKeepingTogether"
 > = {
-  /** A box that is in another group leaves it. */
-  keepBoxesTogether: (project, { placementIds }, { newIds }) => {
+  /** A part that is in another group leaves it. */
+  keepPartsTogether: (project, { placedPartIds }, { newIds }) => {
     const members = membersOf(project);
-    const unknown = unknownBox(members, placementIds);
-    if (unknown !== undefined) return unknownTarget("placement", unknown);
-    const chosen = members.filter((item) => placementIds.includes(item.id));
-    if (chosen.some((item) => item.surfaceId !== chosen[0].surfaceId)) {
-      return failure({ reason: "different-surfaces" });
+    const unknown = unknownPart(members, placedPartIds);
+    if (unknown !== undefined) return unknownTarget("placedPart", unknown);
+    const chosen = members.filter((item) => placedPartIds.includes(item.id));
+    if (chosen.some((item) => item.spaceId !== chosen[0].spaceId)) {
+      return failure({ reason: "different-spaces" });
     }
     if (isGroup(members, chosen)) return draftOf(project);
     const groupId = keepTogetherGroupId(newIds(1)[0]);
     return draftOf(
       dissolveSmallGroups(
-        mapPlacements(project, (placement) =>
-          placementIds.includes(placement.id)
+        mapPlacedParts(project, (placedPart) =>
+          placedPartIds.includes(placedPart.id)
             ? {
-                ...placement,
-                constraints: {
-                  ...placement.constraints,
+                ...placedPart,
+                settings: {
+                  ...placedPart.settings,
                   keepTogether: { groupId, mode: "adjacent" },
                 },
               }
-            : placement,
+            : placedPart,
         ),
       ),
     );
   },
 
-  stopKeepingTogether: (project, { placementIds }) => {
-    const unknown = unknownBox(membersOf(project), placementIds);
+  stopKeepingTogether: (project, { placedPartIds }) => {
+    const unknown = unknownPart(membersOf(project), placedPartIds);
     return unknown === undefined
       ? draftOf(
           dissolveSmallGroups(
-            mapPlacements(project, (placement) =>
-              placementIds.includes(placement.id)
-                ? withoutKeepTogether(placement)
-                : placement,
+            mapPlacedParts(project, (placedPart) =>
+              placedPartIds.includes(placedPart.id)
+                ? withoutKeepTogether(placedPart)
+                : placedPart,
             ),
           ),
         )
-      : unknownTarget("placement", unknown);
+      : unknownTarget("placedPart", unknown);
   },
 };

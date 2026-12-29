@@ -45,18 +45,18 @@ describe("save and load", () => {
     });
   });
 
-  test("keeps a surface that has no group", () => {
+  test("keeps a space that has no group", () => {
     const ungrouped = {
       ...chestProject(),
-      surfaces: chestProject().surfaces.map(
-        ({ groupId: group, ...surface }, index) =>
-          index === 0 ? surface : { ...surface, groupId: group },
+      spaces: chestProject().spaces.map(
+        ({ groupId: group, ...space }, index) =>
+          index === 0 ? space : { ...space, groupId: group },
       ),
     };
     const saved = serializeSaveFile(ungrouped, { events: [], cursor: 0 });
     const loaded = saved.ok && parseSaveFile(saved.json);
     expect(loaded).toMatchObject({ ok: true, plan: ungrouped, issues: [] });
-    expect(loaded && loaded.ok && loaded.plan.surfaces[0]).not.toHaveProperty(
+    expect(loaded && loaded.ok && loaded.plan.spaces[0]).not.toHaveProperty(
       "groupId",
     );
   });
@@ -89,7 +89,7 @@ describe("save and load", () => {
 describe("unusable history", () => {
   const cases: readonly (readonly [string, object, HistoryDropReason])[] = [
     [
-      "an unknown event shape",
+      "an unknown event space type",
       { events: [{ type: "from-the-future" }], cursor: 1 },
       "unreadable-events",
     ],
@@ -134,7 +134,7 @@ describe("entity deltas", () => {
   test("an event with added, removed, and linked entities survives a load", () => {
     const next = {
       ...plan,
-      surfaces: plan.surfaces.slice(1),
+      spaces: plan.spaces.slice(1),
       partLinks: { [partId("schaller-1x2")]: "https://example.com/bin" },
     };
     const events = [{ ...renameEvent(0), delta: diffProjects(plan, next) }];
@@ -172,9 +172,9 @@ describe("inconsistent plans", () => {
     const loaded = saved.ok && parseSaveFile(saved.json);
     expect(loaded && loaded.ok && loaded.plan).toEqual(broken);
     expect(loaded && loaded.ok && loaded.issues).toEqual(
-      broken.surfaces.map((surface) => ({
+      broken.spaces.map((space) => ({
         kind: "missing-group",
-        surfaceId: surface.id,
+        spaceId: space.id,
         groupId: groupId("chest"),
       })),
     );

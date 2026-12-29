@@ -1,6 +1,6 @@
 import type {
   ConstraintEffect,
-  SurfaceEffect,
+  SpaceEffect,
 } from "@storagemaxxing/domain/Effects";
 import type { Event } from "@storagemaxxing/domain/Event";
 import type { PlanHistory } from "@storagemaxxing/domain/History";
@@ -32,9 +32,9 @@ export type CommandContext = LayoutView & {
 };
 
 export type PlanEffects = {
-  /** One for each surface that changed, in project order. */
-  readonly surfaceEffects: readonly SurfaceEffect[];
-  /** The conflicts and the rules of the surfaces that the change affects. */
+  /** One for each space that changed, in project order. */
+  readonly spaceEffects: readonly SpaceEffect[];
+  /** The conflicts and the rules of the spaces that the change affects. */
   readonly constraintEffects: readonly ConstraintEffect[];
 };
 

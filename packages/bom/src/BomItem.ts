@@ -4,7 +4,7 @@ import type { DimensionEvidence } from "@storagemaxxing/catalog/Evidence";
 import type { ParamSpec } from "@storagemaxxing/catalog/ParamSpec";
 import type { PartColor } from "@storagemaxxing/domain/Colors";
 import type { PartId } from "@storagemaxxing/domain/Ids";
-import type { ParamValue } from "@storagemaxxing/domain/Placement";
+import type { ParamValue } from "@storagemaxxing/domain/PlacedPart";
 import type { Micrometres } from "@storagemaxxing/geometry/Micrometres";
 
 /** Body size without clearance. `null` means that the item has no such size. */
@@ -39,7 +39,7 @@ export type BomLink =
       readonly kind: CatalogLink["kind"];
     };
 
-type BomRowBase = {
+type BomItemBase = {
   /** Identifies the item. It is the same in each scope. */
   readonly key: string;
   readonly name: string;
@@ -49,7 +49,7 @@ type BomRowBase = {
 };
 
 /** One catalog part with one set of parameters and one color. */
-export type BomPartRow = BomRowBase & {
+export type BomPartItem = BomItemBase & {
   readonly kind: "part";
   readonly partId: PartId;
   readonly sku?: string;
@@ -61,7 +61,7 @@ export type BomPartRow = BomRowBase & {
 };
 
 /** A container of the user. `width` is the longer horizontal side. */
-export type BomCustomRow = BomRowBase & {
+export type BomCustomItem = BomItemBase & {
   readonly kind: "custom";
   readonly source: "unspecified";
   readonly dimensions: BomDimensions;
@@ -69,7 +69,7 @@ export type BomCustomRow = BomRowBase & {
 };
 
 /** Grid tiles of one size. */
-export type BomGridTileRow = BomRowBase & {
+export type BomGridTileItem = BomItemBase & {
   readonly kind: "gridTile";
   readonly partId: PartId;
   readonly sku?: string;
@@ -79,24 +79,24 @@ export type BomGridTileRow = BomRowBase & {
 };
 
 /** Items that a hardware rule adds. */
-export type BomHardwareRow = BomRowBase & {
+export type BomHardwareItem = BomItemBase & {
   readonly kind: "hardware";
   readonly partId: PartId;
 };
 
-/** A placement that the catalog cannot describe. */
-export type BomUnresolvedRow = BomRowBase & {
+/** A placed part that the catalog cannot describe. */
+export type BomUnresolvedItem = BomItemBase & {
   readonly kind: "unresolved";
   readonly reason: "unknownPart" | "invalidParams";
   readonly partId: PartId;
-  /** As saved in the placement. */
+  /** As saved in the placed part. */
   readonly params: readonly BomParam[];
   readonly partColor?: PartColor;
 };
 
-export type BomRow =
-  | BomPartRow
-  | BomCustomRow
-  | BomGridTileRow
-  | BomHardwareRow
-  | BomUnresolvedRow;
+export type BomItem =
+  | BomPartItem
+  | BomCustomItem
+  | BomGridTileItem
+  | BomHardwareItem
+  | BomUnresolvedItem;

@@ -9,9 +9,9 @@ import {
 import { latticesFor, type PlanGrid } from "./Lattice";
 import type { PartVariant } from "./PartVariant";
 import { firstSpot, type Spot } from "./Positions";
-import { blockingCount, type Barrier } from "./SurfaceModel";
+import { blockingCount, type Barrier } from "./SpaceModel";
 
-/** The free space of one area while fill puts boxes in it. */
+/** The free space of one area while fill puts parts in it. */
 export type PackState = {
   readonly area: FillBox;
   readonly barriers: readonly Barrier[];
@@ -97,7 +97,7 @@ export type PartDemand = {
 
 const footprintArea = ({ width, depth }: PartVariant): number => width * depth;
 
-/** A bound on the number of these boxes that the area can hold. */
+/** A bound on the number of these parts that the area can hold. */
 const roomFor = (state: PackState, variants: readonly PartVariant[]): number =>
   Math.floor(boxArea(state.area) / Math.min(...variants.map(footprintArea))) +
   1;
@@ -142,7 +142,7 @@ type Round = {
   readonly groups: readonly (readonly PartVariant[])[];
 };
 
-/** One box of each size that still fits. A size that does not fit drops out. */
+/** One part of each size that still fits. A size that does not fit drops out. */
 const runRound = ({ state, groups }: Round): Round =>
   groups.reduce<Round>(
     (round, group) => {
@@ -158,8 +158,8 @@ const runRound = ({ state, groups }: Round): Round =>
   );
 
 /**
- * The mix rule: go from the largest size to the smallest, put one box of each
- * size, and repeat until no box fits.
+ * The mix rule: go from the largest size to the smallest, put one part of each
+ * size, and repeat until no part fits.
  */
 const placeMix = (
   state: PackState,
@@ -172,7 +172,7 @@ const placeMix = (
   ).state;
 };
 
-/** Put the required boxes first, then mix each system in the order given. */
+/** Put the required parts first, then mix each system in the order given. */
 export const packArea = (
   state: PackState,
   variants: readonly PartVariant[],

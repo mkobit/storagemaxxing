@@ -1,11 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  areaId,
-  constraintId,
-  partId,
-  surfaceId,
-} from "@storagemaxxing/domain/Ids";
-import { areaScope, surfaceScope } from "@storagemaxxing/domain/Scope";
+import { areaId, ruleId, partId, spaceId } from "@storagemaxxing/domain/Ids";
+import { areaScope, spaceScope } from "@storagemaxxing/domain/Scope";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { applyCommand } from "../src/applyCommand";
 import type { PlanCommand } from "../src/PlanCommand";
@@ -13,10 +8,10 @@ import {
   A,
   at,
   atLeast,
-  autoBoxes,
+  autoParts,
   B,
-  box,
-  boxesOf,
+  placed,
+  partsOf,
   chest,
   CHEST,
   context,
@@ -28,7 +23,7 @@ import {
   rule,
   run,
   size,
-  surfaceOf,
+  spaceOf,
   systems,
 } from "./fixtures";
 
@@ -39,7 +34,7 @@ const refusal = (command: PlanCommand, plan = start) =>
 
 const systemsOn = (plan: typeof start, id: string) => [
   ...new Set(
-    boxesOf(plan, id).map((item) =>
+    partsOf(plan, id).map((item) =>
       item.kind === "catalog" ? item.partId.split("-")[0] : "custom",
     ),
   ),
@@ -48,71 +43,71 @@ const systemsOn = (plan: typeof start, id: string) => [
 describe("rules", () => {
   const added = run(start, {
     kind: "addRule",
-    scope: surfaceScope(A),
+    scope: spaceScope(A),
     strength: "hard",
-    rule: systems("schaller"),
+    content: systems("schaller"),
     label: "Small parts",
   });
-  const mine = added.plan.project.constraints[1];
+  const mine = added.plan.project.rules[1];
 
-  test("a new rule refills the surfaces of its scope", () => {
+  test("a new rule refills the spaces of its scope", () => {
     expect(mine).toMatchObject({
-      scope: surfaceScope(A),
+      scope: spaceScope(A),
       strength: "hard",
-      rule: systems("schaller"),
+      content: systems("schaller"),
       label: "Small parts",
     });
     expect(systemsOn(added.plan, "a")).toEqual(["schaller"]);
-    expect(surfaceOf(added.plan, "b")).toEqual(surfaceOf(start, "b"));
-    expect(added.effects.surfaceEffects.map((e) => e.surfaceId)).toEqual([A]);
+    expect(spaceOf(added.plan, "b")).toEqual(spaceOf(start, "b"));
+    expect(added.effects.spaceEffects.map((e) => e.spaceId)).toEqual([A]);
     // The rule of the drawer wins, so the project rule does not apply here.
     expect(added.effects.constraintEffects).toEqual([
       {
         status: "satisfied",
-        target: { kind: "rule", constraintId: mine.id },
-        placementIds: [],
+        target: { kind: "rule", ruleId: mine.id },
+        placedPartIds: [],
       },
     ]);
   });
 
-  test("a changed scope refills the surfaces before and after", () => {
+  test("a changed scope refills the spaces before and after", () => {
     const { plan, effects } = run(added.plan, {
       kind: "changeRule",
-      constraintId: mine.id,
-      scope: surfaceScope(B),
+      ruleId: mine.id,
+      scope: spaceScope(B),
     });
-    expect(plan.project.constraints[1]).toEqual({
+    expect(plan.project.rules[1]).toEqual({
       ...mine,
-      scope: surfaceScope(B),
+      scope: spaceScope(B),
     });
     expect(systemsOn(plan, "a")).toEqual(["gridfinity"]);
     expect(systemsOn(plan, "b")).toEqual(["schaller"]);
-    expect(effects.surfaceEffects).toHaveLength(2);
+    expect(effects.spaceEffects).toHaveLength(2);
   });
 
   test("a changed label does not refill", () => {
     const { plan, effects } = run(added.plan, {
       kind: "changeRule",
-      constraintId: mine.id,
+      ruleId: mine.id,
       label: null,
     });
-    expect(plan.project.constraints[1]).not.toHaveProperty("label");
-    expect(effects).toEqual({ surfaceEffects: [], constraintEffects: [] });
+    expect(plan.project.rules[1]).not.toHaveProperty("label");
+    expect(effects).toEqual({ spaceEffects: [], constraintEffects: [] });
   });
 
   test("a removed rule refills its scope", () => {
     const { plan } = run(added.plan, {
       kind: "removeRule",
-      constraintId: mine.id,
+      ruleId: mine.id,
     });
-    expect(plan.project.constraints).toEqual(start.project.constraints);
+    expect(plan.project.rules).toEqual(start.project.rules);
     expect(systemsOn(plan, "a")).toEqual(["gridfinity"]);
   });
 
-  test("a box of the user that breaks a rule stays and is reported", () => {
+  test("a part of the user that breaks a rule stays and is reported", () => {
     const from = filled(
       chest([
-        drawer("a", [box("mine", "gridfinity-1x1x1", 0, 0)]),
+        drawer("a", [placed("mine", "gridfinity-1x1x1", 0, 0)]),
         drawer("b"),
       ]),
     );
@@ -120,34 +115,34 @@ describe("rules", () => {
       kind: "addRule",
       scope: HOME,
       strength: "hard",
-      rule: systems("schaller"),
+      content: systems("schaller"),
     });
-    expect(boxesOf(plan, "a")[0]).toEqual(boxesOf(from, "a")[0]);
-    const constraint = plan.project.constraints[1].id;
+    expect(partsOf(plan, "a")[0]).toEqual(partsOf(from, "a")[0]);
+    const rule = plan.project.rules[1].id;
     expect(effects.constraintEffects).toContainEqual(
       expect.objectContaining({
         status: "violated",
         reason: "system-not-allowed",
-        target: { kind: "rule", constraintId: constraint },
+        target: { kind: "rule", ruleId: rule },
       }),
     );
     expect(effects.constraintEffects).not.toContainEqual(
       expect.objectContaining({
         status: "satisfied",
-        target: { kind: "rule", constraintId: constraint },
+        target: { kind: "rule", ruleId: rule },
       }),
     );
     // Drawer B obeys the rule, but drawer A does not, so it is not "satisfied".
     const other = run(plan, {
-      kind: "addBox",
-      surfaceId: B,
+      kind: "addPart",
+      spaceId: B,
       part: part("schaller-1x1x2"),
       position: at(0, 0),
     });
     expect(other.effects.constraintEffects).toEqual([]);
   });
 
-  test("a count is a total, so a change moves it between the surfaces", () => {
+  test("a count is a total, so a change moves it between the spaces", () => {
     const name = "gridfinity-3x1x2";
     const from = filled(
       chest(
@@ -159,18 +154,18 @@ describe("rules", () => {
       ),
     );
     const count = (plan: typeof start, id: string) =>
-      autoBoxes(plan, id).filter(
+      autoParts(plan, id).filter(
         (item) => item.kind === "catalog" && item.partId === name,
       ).length;
     expect([count(from, "a"), count(from, "b")]).toEqual([2, 0]);
     // Drawer A now has space for only one of the two.
     const { plan, effects } = run(from, {
-      kind: "resizeSurface",
-      surfaceId: A,
+      kind: "resizeSpace",
+      spaceId: A,
       size: size(126, 42),
     });
     expect([count(plan, "a"), count(plan, "b")]).toEqual([1, 1]);
-    expect(effects.surfaceEffects.map((e) => e.surfaceId)).toEqual([A, B]);
+    expect(effects.spaceEffects.map((e) => e.spaceId)).toEqual([A, B]);
     expect(effects.constraintEffects.map((e) => e.status)).toEqual([
       "satisfied",
       "satisfied",
@@ -182,7 +177,7 @@ describe("rules", () => {
       kind: "addRule",
       scope: HOME,
       strength: "hard",
-      rule: systems("schaller"),
+      content: systems("schaller"),
     } as const;
     const scope = areaScope(A, areaId("gone"));
     expect(refusal({ ...base, scope })).toEqual({
@@ -190,16 +185,16 @@ describe("rules", () => {
       reason: "unknown-scope",
       scope,
     });
-    expect(refusal({ ...base, rule: systems("gone") })).toMatchObject({
+    expect(refusal({ ...base, content: systems("gone") })).toMatchObject({
       reason: "unknown-system",
       systemId: "gone",
     });
-    expect(refusal({ ...base, rule: atLeast(1, "gone") })).toMatchObject({
+    expect(refusal({ ...base, content: atLeast(1, "gone") })).toMatchObject({
       reason: "unknown-part",
       partId: "gone",
     });
     expect(
-      refusal({ kind: "removeRule", constraintId: constraintId("gone") }),
+      refusal({ kind: "removeRule", ruleId: ruleId("gone") }),
     ).toMatchObject({ reason: "unknown-target", entity: "rule" });
   });
 });
@@ -217,7 +212,7 @@ describe("settings", () => {
       ...start.project,
       partLinks: { [id]: link },
     });
-    expect(effects).toEqual({ surfaceEffects: [], constraintEffects: [] });
+    expect(effects).toEqual({ spaceEffects: [], constraintEffects: [] });
     const back = run(plan, { kind: "replacePartLink", partId: id, link: null });
     expect(back.plan.project).toEqual(start.project);
   });
@@ -228,7 +223,7 @@ describe("settings", () => {
       name: "Workshop",
     });
     expect(plan.project).toEqual({ ...chest(), name: "Workshop" });
-    expect(effects).toEqual({ surfaceEffects: [], constraintEffects: [] });
+    expect(effects).toEqual({ spaceEffects: [], constraintEffects: [] });
   });
 
   test("changes only the units", () => {
@@ -241,13 +236,13 @@ describe("settings", () => {
 });
 
 describe("refill", () => {
-  test("fills the surfaces of the scope in one event", () => {
+  test("fills the spaces of the scope in one event", () => {
     const { plan, event } = run(planOf(chest()), {
       kind: "refill",
       scope: { kind: "group", groupId: CHEST },
     });
-    expect(boxesOf(plan, "a").length).toBeGreaterThan(0);
-    expect(boxesOf(plan, "b").length).toBeGreaterThan(0);
+    expect(partsOf(plan, "a").length).toBeGreaterThan(0);
+    expect(partsOf(plan, "b").length).toBeGreaterThan(0);
     expect(plan.history).toEqual({ events: [event], cursor: 1 });
     expect(event).toMatchObject({ command: "refill", parentId: null });
   });
@@ -261,8 +256,8 @@ describe("refill", () => {
 
   test("refuses an unknown scope", () => {
     const scope = {
-      kind: "surface",
-      surfaceId: surfaceId("gone"),
+      kind: "space",
+      spaceId: spaceId("gone"),
     } as const;
     expect(refusal({ kind: "refill", scope })).toEqual({
       ok: false,
@@ -285,19 +280,19 @@ describe("refill", () => {
 
 describe("incorrect input", () => {
   test.each<readonly [string, PlanCommand]>([
-    ["size.width", { kind: "resizeSurface", surfaceId: A, size: size(0, 10) }],
+    ["size.width", { kind: "resizeSpace", spaceId: A, size: size(0, 10) }],
     [
       "size.depth",
       {
-        kind: "resizeSurface",
-        surfaceId: A,
+        kind: "resizeSpace",
+        spaceId: A,
         size: { ...size(10, 10), depth: micrometres(9_000_000_000_000_000) },
       },
     ],
-    ["name", { kind: "renameSurface", surfaceId: A, name: "" }],
+    ["name", { kind: "renameSpace", spaceId: A, name: "" }],
     [
-      "placementIds",
-      { kind: "keepBoxesTogether", placementIds: [boxesOf(start, "a")[0].id] },
+      "placedPartIds",
+      { kind: "keepPartsTogether", placedPartIds: [partsOf(start, "a")[0].id] },
     ],
     [
       "link",
@@ -320,7 +315,7 @@ describe("incorrect input", () => {
   test("does not add to a project that stays inconsistent", () => {
     const broken = planOf({ ...chest(), groups: [] });
     const result = refusal(
-      { kind: "renameSurface", surfaceId: A, name: "X" },
+      { kind: "renameSpace", spaceId: A, name: "X" },
       broken,
     );
     expect(result).toMatchObject({

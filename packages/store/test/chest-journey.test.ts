@@ -39,12 +39,12 @@ const run = (tab: PlanStore, command: PlanCommand) => {
   return outcome;
 };
 
-const boxesOf = (tab: PlanStore, drawer: number) =>
-  projectOf(tab).surfaces[drawer].layout.placements;
+const partsOf = (tab: PlanStore, drawer: number) =>
+  projectOf(tab).spaces[drawer].layout.placedParts;
 
 const layoutOf = (tab: PlanStore, drawer: number) =>
-  boxesOf(tab, drawer).map(({ position, rotation, ...box }) => [
-    box.kind === "catalog" ? box.partId : box.kind,
+  partsOf(tab, drawer).map(({ position, rotation, ...part }) => [
+    part.kind === "catalog" ? part.partId : part.kind,
     position,
     rotation,
   ]);
@@ -54,22 +54,24 @@ const chestScope = (tab: PlanStore) => ({
   groupId: projectOf(tab).groups[0].id,
 });
 
-const boxCount = (tab: PlanStore): number =>
-  projectOf(tab).surfaces.reduce(
-    (total, surface) => total + surface.layout.placements.length,
+const partCount = (tab: PlanStore): number =>
+  projectOf(tab).spaces.reduce(
+    (total, space) => total + space.layout.placedParts.length,
     0,
   );
 
-/** The boxes in the BOM. The other rows are grid tiles. */
-const bomBoxCount = (tab: PlanStore): number => {
+/** The parts in the BOM. The other items are grid tiles. */
+const bomPartCount = (tab: PlanStore): number => {
   const containers = new Set(
     CATALOG.parts
       .filter((part) => part.kind === "container")
       .map((part) => String(part.id)),
   );
   return VIEWS.bom(projectOf(tab), chestScope(tab))
-    .rows.filter((row) => "partId" in row && containers.has(String(row.partId)))
-    .reduce((total, row) => total + row.count, 0);
+    .items.filter(
+      (item) => "partId" in item && containers.has(String(item.partId)),
+    )
+    .reduce((total, item) => total + item.count, 0);
 };
 
 test("plan a chest of three drawers from an empty project to a saved plan", async () => {
@@ -85,36 +87,36 @@ test("plan a chest of three drawers from an empty project to a saved plan", asyn
     kind: "addRule",
     scope: { kind: "group", groupId },
     strength: "hard",
-    rule: { kind: "allowedSystems", systemIds: [systemId("gridfinity")] },
+    content: { kind: "allowedSystems", systemIds: [systemId("gridfinity")] },
   });
   run(tab, {
-    kind: "addSurface",
+    kind: "addSpace",
     name: "Top",
-    surfaceKind: "drawer",
+    spaceKind: "drawer",
     groupId,
-    shape: { kind: "new", size: DRAWER },
+    spaceType: { kind: "new", size: DRAWER },
   });
-  const { shapeId } = projectOf(tab).surfaces[0];
+  const { spaceTypeId } = projectOf(tab).spaces[0];
   run(tab, {
-    kind: "addSurface",
+    kind: "addSpace",
     name: "Middle",
-    surfaceKind: "drawer",
+    spaceKind: "drawer",
     groupId,
-    shape: { kind: "existing", shapeId },
+    spaceType: { kind: "existing", spaceTypeId },
   });
   run(tab, {
-    kind: "addSurface",
+    kind: "addSpace",
     name: "Bottom",
-    surfaceKind: "drawer",
+    spaceKind: "drawer",
     groupId,
-    shape: { kind: "existing", shapeId },
+    spaceType: { kind: "existing", spaceTypeId },
   });
-  const [top, middle, bottom] = projectOf(tab).surfaces.map((s) => s.id);
+  const [top, middle, bottom] = projectOf(tab).spaces.map((s) => s.id);
 
   // Each drawer has 14 x 9 full cells, and all of them are used.
   const grid = { width: 14 * 42_000, height: 9 * 42_000 };
   expect(
-    projectOf(tab).surfaces.map((s) => s.layout.gridInstallations),
+    projectOf(tab).spaces.map((s) => s.layout.gridInstallations),
   ).toMatchObject([[{ extent: grid }], [{ extent: grid }], [{ extent: grid }]]);
   expect(
     VIEWS.gaps(projectOf(tab), chestScope(tab)).flatMap(({ gaps }) =>
@@ -124,16 +126,16 @@ test("plan a chest of three drawers from an empty project to a saved plan", asyn
   expect(VIEWS.conflicts(projectOf(tab), chestScope(tab))).toEqual([]);
 
   // Split the baseplate of each drawer for a printer with a bed of 5 x 5 cells.
-  projectOf(tab).surfaces.forEach(({ id: surfaceId, layout }) =>
+  projectOf(tab).spaces.forEach(({ id: spaceId, layout }) =>
     run(tab, {
       kind: "setGridSplit",
-      surfaceId,
+      spaceId,
       installationId: layout.gridInstallations[0].id,
       split: { kind: "uniformGrid", maxTileCellsX: 5, maxTileCellsY: 5 },
     }),
   );
-  const plates = VIEWS.bom(projectOf(tab), chestScope(tab)).rows.flatMap(
-    (row) => (row.kind === "gridTile" ? [row] : []),
+  const plates = VIEWS.bom(projectOf(tab), chestScope(tab)).items.flatMap(
+    (item) => (item.kind === "gridTile" ? [item] : []),
   );
   expect(
     plates.map(({ cells, count }) => [cells.long, cells.short, count]),
@@ -144,29 +146,29 @@ test("plan a chest of three drawers from an empty project to a saved plan", asyn
   ]);
   expect(VIEWS.bom(projectOf(tab), chestScope(tab)).notices).toEqual([]);
 
-  // Put one box in the top drawer by hand, and lock it.
-  const others = [boxesOf(tab, 1), boxesOf(tab, 2)];
+  // Put one part in the top drawer by hand, and fix its position.
+  const others = [partsOf(tab, 1), partsOf(tab, 2)];
   run(tab, {
-    kind: "addBox",
-    surfaceId: top,
+    kind: "addPart",
+    spaceId: top,
     part: { kind: "catalog", partId: partId("gridfinity-1x1x1") },
     position: { x: mmToUm(84), y: mmToUm(42) },
   });
-  const added = boxesOf(tab, 0).find((box) => box.origin === "user");
-  if (added === undefined) throw new Error("no box of the user");
-  const locked = run(tab, {
-    kind: "setBoxConstraint",
-    placementId: added.id,
-    constraint: "fixedPosition",
+  const added = partsOf(tab, 0).find((part) => part.origin === "user");
+  if (added === undefined) throw new Error("no part of the user");
+  const fixed = run(tab, {
+    kind: "setPartSetting",
+    placedPartId: added.id,
+    setting: "fixedPosition",
     value: true,
   });
-  const mine = boxesOf(tab, 0).find((box) => box.id === added.id);
-  expect(mine?.constraints.fixedPosition).toBe(true);
-  expect([boxesOf(tab, 1), boxesOf(tab, 2)]).toEqual(others);
+  const mine = partsOf(tab, 0).find((part) => part.id === added.id);
+  expect(mine?.settings.fixedPosition).toBe(true);
+  expect([partsOf(tab, 1), partsOf(tab, 2)]).toEqual(others);
   expect(
     tab.actions.runCommand({
-      kind: "moveBox",
-      placementId: added.id,
+      kind: "movePart",
+      placedPartId: added.id,
       position: { x: mmToUm(0), y: mmToUm(0) },
     }),
   ).toMatchObject({ kind: "refused", failure: { reason: "fixed-position" } });
@@ -179,33 +181,30 @@ test("plan a chest of three drawers from an empty project to a saved plan", asyn
 
   // The drawers are smaller than the user thought. All three change.
   const resize = run(tab, {
-    kind: "resizeShape",
-    shapeId,
+    kind: "resizeSpaceType",
+    spaceTypeId,
     size: { ...DRAWER, width: micrometres(14 * 42_000 - 1) },
   });
   expect(
-    resize.effects.surfaceEffects.map(({ surfaceId, change }) => [
-      surfaceId,
-      change,
-    ]),
+    resize.effects.spaceEffects.map(({ spaceId, change }) => [spaceId, change]),
   ).toEqual([
     [top, "resized"],
     [middle, "resized"],
     [bottom, "resized"],
   ]);
   expect(
-    projectOf(tab).surfaces.map((s) =>
+    projectOf(tab).spaces.map((s) =>
       Number(s.layout.gridInstallations[0].extent.width),
     ),
   ).toEqual([13 * 42_000, 13 * 42_000, 13 * 42_000]);
-  expect(boxesOf(tab, 0)).toContainEqual(mine!);
+  expect(partsOf(tab, 0)).toContainEqual(mine!);
   const resized = projectOf(tab);
 
   // Use the layout of the top drawer in the bottom drawer.
-  run(tab, { kind: "copyLayout", fromSurfaceId: top, toSurfaceIds: [bottom] });
+  run(tab, { kind: "copyLayout", fromSpaceId: top, toSpaceIds: [bottom] });
   expect(layoutOf(tab, 2)).toEqual(layoutOf(tab, 0));
   expect(layoutOf(tab, 1)).not.toEqual(layoutOf(tab, 0));
-  expect(boxesOf(tab, 1)).toEqual(resized.surfaces[1].layout.placements);
+  expect(partsOf(tab, 1)).toEqual(resized.spaces[1].layout.placedParts);
   const copied = projectOf(tab);
 
   // Go one step back, then across two changes of the same drawer, and again
@@ -213,17 +212,17 @@ test("plan a chest of three drawers from an empty project to a saved plan", asyn
   expect(tab.actions.undo().kind).toBe("changed");
   expect(projectOf(tab)).toEqual(resized);
   expect(tab.actions.redo().kind).toBe("changed");
-  expect(tab.actions.jumpToEvent(locked.event.id).kind).toBe("changed");
+  expect(tab.actions.jumpToEvent(fixed.event.id).kind).toBe("changed");
   expect(projectOf(tab)).toEqual(beforeResize);
   expect(tab.actions.redo().kind).toBe("changed");
   expect(tab.actions.redo().kind).toBe("changed");
   expect(projectOf(tab)).toEqual(copied);
 
-  // The BOM of the chest has each box, with one row for each size of bin.
-  expect(bomBoxCount(tab)).toBe(boxCount(tab));
+  // The BOM of the chest has each part, with one item for each size of bin.
+  expect(bomPartCount(tab)).toBe(partCount(tab));
   expect(
     VIEWS.bomCsv(projectOf(tab), chestScope(tab)).split("\n").length,
-  ).toBeGreaterThan(VIEWS.bom(projectOf(tab), chestScope(tab)).rows.length);
+  ).toBeGreaterThan(VIEWS.bom(projectOf(tab), chestScope(tab)).items.length);
 
   // Go one step back, save, and load the plan in a new tab.
   tab.actions.undo();

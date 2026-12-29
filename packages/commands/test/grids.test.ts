@@ -13,12 +13,12 @@ import {
   HOME,
   rule,
   run,
-  surfaceOf,
+  spaceOf,
   systems,
   VIEW,
 } from "./fixtures";
 
-const gridOf = (plan: Plan) => surfaceOf(plan, "a").layout.gridInstallations[0];
+const gridOf = (plan: Plan) => spaceOf(plan, "a").layout.gridInstallations[0];
 
 const start = filled();
 const installationId = gridOf(start).id;
@@ -31,14 +31,14 @@ const SPLIT = {
 
 const split: PlanCommand = {
   kind: "setGridSplit",
-  surfaceId: A,
+  spaceId: A,
   installationId,
   split: SPLIT,
 };
 
 const setTile = (id: string): PlanCommand => ({
   kind: "setGridTile",
-  surfaceId: A,
+  spaceId: A,
   installationId,
   tilePartId: partId(id),
 });
@@ -52,8 +52,8 @@ describe("the tile and the split of a grid", () => {
   test("a split changes only the grid, and survives a refill and an undo", () => {
     const { plan, event } = run(start, split);
     expect(gridOf(plan)).toEqual({ ...gridOf(start), splitStrategy: SPLIT });
-    expect(surfaceOf(plan, "a").layout.placements).toEqual(
-      surfaceOf(start, "a").layout.placements,
+    expect(spaceOf(plan, "a").layout.placedParts).toEqual(
+      spaceOf(start, "a").layout.placedParts,
     );
     expect(event.command).toBe("setGridSplit");
     expect(
@@ -77,7 +77,7 @@ describe("the tile and the split of a grid", () => {
       opengrid.plan,
       {
         kind: "setGridTile",
-        surfaceId: A,
+        spaceId: A,
         installationId: gridOf(opengrid.plan).id,
         tilePartId: partId("opengrid-board-lite"),
       },

@@ -5,20 +5,20 @@ import { validateParams } from "@storagemaxxing/catalog/validateParams";
 import type { PartColor } from "@storagemaxxing/domain/Colors";
 import type { PartLinks } from "@storagemaxxing/domain/PartLinks";
 import type {
-  CatalogPlacement,
-  CustomPlacement,
+  CatalogPlacedPart,
+  CustomPlacedPart,
   ParamValue,
-  Placement,
-} from "@storagemaxxing/domain/Placement";
+  PlacedPart,
+} from "@storagemaxxing/domain/PlacedPart";
 import { maxUm, minUm } from "@storagemaxxing/geometry/Micrometres";
 import type { BomCatalog } from "./BomCatalog";
 import type {
-  BomCustomRow,
+  BomCustomItem,
   BomDimensions,
   BomParam,
-  BomRow,
-  BomUnresolvedRow,
-} from "./BomRow";
+  BomItem,
+  BomUnresolvedItem,
+} from "./BomItem";
 import { colorKey, normalizeColor, toBomLink, toBomPrice } from "./itemFacts";
 
 const partDimensions = (part: Part): BomDimensions => {
@@ -55,14 +55,14 @@ const colorFields = (partColor: PartColor | undefined) =>
 const paramKey = (params: readonly BomParam[]) =>
   params.map(({ key, value }) => [key, value]);
 
-const unresolvedRow = (
-  placement: CatalogPlacement,
-  reason: BomUnresolvedRow["reason"],
+const unresolvedItem = (
+  placedPart: CatalogPlacedPart,
+  reason: BomUnresolvedItem["reason"],
   partLinks: PartLinks,
-): BomRow => {
-  const { partId } = placement;
-  const partColor = normalizeColor(placement.partColor);
-  const params = listParams(placement.params ?? {}, {});
+): BomItem => {
+  const { partId } = placedPart;
+  const partColor = normalizeColor(placedPart.partColor);
+  const params = listParams(placedPart.params ?? {}, {});
   return {
     kind: "unresolved",
     key: JSON.stringify([
@@ -83,20 +83,20 @@ const unresolvedRow = (
   };
 };
 
-const catalogRow = (
-  placement: CatalogPlacement,
+const catalogItem = (
+  placedPart: CatalogPlacedPart,
   catalog: BomCatalog,
   partLinks: PartLinks,
-): BomRow => {
-  const part = findPartById(catalog.parts, placement.partId);
+): BomItem => {
+  const part = findPartById(catalog.parts, placedPart.partId);
   if (part === undefined) {
-    return unresolvedRow(placement, "unknownPart", partLinks);
+    return unresolvedItem(placedPart, "unknownPart", partLinks);
   }
-  const validation = validateParams(part.params, placement.params);
+  const validation = validateParams(part.params, placedPart.params);
   if (!validation.ok) {
-    return unresolvedRow(placement, "invalidParams", partLinks);
+    return unresolvedItem(placedPart, "invalidParams", partLinks);
   }
-  const partColor = normalizeColor(placement.partColor);
+  const partColor = normalizeColor(placedPart.partColor);
   const params = listParams(validation.params, part.params);
   return {
     kind: "part",
@@ -119,9 +119,9 @@ const catalogRow = (
   };
 };
 
-const customRow = (placement: CustomPlacement): BomCustomRow => {
-  const { width, depth, height } = placement;
-  const partColor = normalizeColor(placement.partColor);
+const customItem = (placedPart: CustomPlacedPart): BomCustomItem => {
+  const { width, depth, height } = placedPart;
+  const partColor = normalizeColor(placedPart.partColor);
   // A rotation exchanges width and depth, so both orders are one object.
   const dimensions = {
     width: maxUm(width, depth),
@@ -147,12 +147,12 @@ const customRow = (placement: CustomPlacement): BomCustomRow => {
   };
 };
 
-/** The row of one placement, with a count of 1. */
-export const placementRow = (
-  placement: Placement,
+/** The item of one placed part, with a count of 1. */
+export const placedPartItem = (
+  placedPart: PlacedPart,
   catalog: BomCatalog,
   partLinks: PartLinks,
-): BomRow =>
-  placement.kind === "custom"
-    ? customRow(placement)
-    : catalogRow(placement, catalog, partLinks);
+): BomItem =>
+  placedPart.kind === "custom"
+    ? customItem(placedPart)
+    : catalogItem(placedPart, catalog, partLinks);

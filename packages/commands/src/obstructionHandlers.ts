@@ -1,33 +1,33 @@
 import {
   obstructionId as toObstructionId,
   type ObstructionId,
-  type SurfaceId,
+  type SpaceId,
 } from "@storagemaxxing/domain/Ids";
 import type { Obstruction } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { createRect } from "@storagemaxxing/geometry/Outline";
 import { draftOf, type CommandHandlers, type Draft } from "./CommandHandler";
-import { findSurface, updateSurface } from "./editProject";
+import { findSpace, updateSpace } from "./editProject";
 import { unknownTarget } from "./PlanFailure";
 
 type Target = {
-  readonly surfaceId: SurfaceId;
+  readonly spaceId: SpaceId;
   readonly obstructionId: ObstructionId;
 };
 
 /** Replace one obstruction with the result of `change`: none or one. */
 const editObstruction = (
   project: Project,
-  { surfaceId, obstructionId }: Target,
+  { spaceId, obstructionId }: Target,
   change: (obstruction: Obstruction) => readonly Obstruction[],
 ): Draft => {
-  const surface = findSurface(project, surfaceId);
-  if (surface === undefined) return unknownTarget("surface", surfaceId);
-  if (surface.obstructions.every((item) => item.id !== obstructionId)) {
+  const space = findSpace(project, spaceId);
+  if (space === undefined) return unknownTarget("space", spaceId);
+  if (space.obstructions.every((item) => item.id !== obstructionId)) {
     return unknownTarget("obstruction", obstructionId);
   }
   return draftOf(
-    updateSurface(project, surfaceId, (current) => ({
+    updateSpace(project, spaceId, (current) => ({
       ...current,
       obstructions: current.obstructions.flatMap((item) =>
         item.id === obstructionId ? change(item) : [item],
@@ -55,9 +55,9 @@ export const obstructionHandlers: Pick<
   | "removeObstruction"
 > = {
   addObstruction: (project, command, { newIds }) => {
-    const { surfaceId, name, position, width, depth } = command;
-    if (findSurface(project, surfaceId) === undefined) {
-      return unknownTarget("surface", surfaceId);
+    const { spaceId, name, position, width, depth } = command;
+    if (findSpace(project, spaceId) === undefined) {
+      return unknownTarget("space", spaceId);
     }
     const added = withLimit(
       {
@@ -68,9 +68,9 @@ export const obstructionHandlers: Pick<
       command.maxAllowedHeight,
     );
     return draftOf(
-      updateSurface(project, surfaceId, (surface) => ({
-        ...surface,
-        obstructions: [...surface.obstructions, added],
+      updateSpace(project, spaceId, (space) => ({
+        ...space,
+        obstructions: [...space.obstructions, added],
       })),
     );
   },

@@ -22,17 +22,17 @@ export const groupHandlers: Pick<
         })
       : unknownTarget("group", groupId),
 
-  /** The surfaces stay and have no group. */
+  /** The spaces stay and have no group. */
   removeGroup: (project, { groupId }) =>
     project.groups.some((group) => group.id === groupId)
       ? draftOf({
           ...project,
           groups: project.groups.filter((group) => group.id !== groupId),
-          surfaces: project.surfaces.map((surface) => {
-            const { groupId: current, ...rest } = surface;
-            return current === groupId ? rest : surface;
+          spaces: project.spaces.map((space) => {
+            const { groupId: current, ...rest } = space;
+            return current === groupId ? rest : space;
           }),
-          constraints: project.constraints.filter(
+          rules: project.rules.filter(
             ({ scope }) => scope.kind !== "group" || scope.groupId !== groupId,
           ),
         })

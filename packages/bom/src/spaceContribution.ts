@@ -3,25 +3,25 @@ import {
   findSystemById,
 } from "@storagemaxxing/catalog/catalogLookup";
 import type { PartLinks } from "@storagemaxxing/domain/PartLinks";
-import type { Placement } from "@storagemaxxing/domain/Placement";
-import type { Surface } from "@storagemaxxing/domain/Planning";
+import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
+import type { Space } from "@storagemaxxing/domain/Planning";
 import type { BomCatalog } from "./BomCatalog";
 import type { BomNotice } from "./BomNotice";
 import type { BomContribution } from "./contribution";
-import { installationContribution } from "./installationRows";
-import { placementRow } from "./placementRows";
+import { installationContribution } from "./installationItems";
+import { placedPartItem } from "./placedPartItems";
 import { unevaluatedRuleNotices } from "./ruleNotices";
 
 /**
  * Rules of a placed part and of its system that no pass evaluates. A seam rule
  * of a system applies to tiles, so the installation pass handles it.
  */
-const placementNotices = (
-  placement: Placement,
+const placedPartNotices = (
+  placedPart: PlacedPart,
   catalog: BomCatalog,
 ): readonly BomNotice[] => {
-  if (placement.kind !== "catalog") return [];
-  const part = findPartById(catalog.parts, placement.partId);
+  if (placedPart.kind !== "catalog") return [];
+  const part = findPartById(catalog.parts, placedPart.partId);
   if (part === undefined) return [];
   const system = findSystemById(catalog.systems, part.systemId);
   return [
@@ -38,38 +38,34 @@ const placementNotices = (
   ];
 };
 
-const outOfScopeNotices = ({
-  id,
-  name,
-  layout,
-}: Surface): readonly BomNotice[] =>
+const outOfScopeNotices = ({ id, name, layout }: Space): readonly BomNotice[] =>
   (["dividers", "cableRoutes"] as const)
     .filter((feature) => layout[feature].length > 0)
     .map((feature) => ({
       kind: "notCounted",
       feature,
-      surfaceId: id,
-      surfaceName: name,
+      spaceId: id,
+      spaceName: name,
     }));
 
-export const surfaceContribution = (
-  surface: Surface,
+export const spaceContribution = (
+  space: Space,
   catalog: BomCatalog,
   partLinks: PartLinks,
 ): BomContribution => {
-  const installations = surface.layout.gridInstallations.map((installation) =>
-    installationContribution(surface, installation, catalog, partLinks),
+  const installations = space.layout.gridInstallations.map((installation) =>
+    installationContribution(space, installation, catalog, partLinks),
   );
-  const { placements } = surface.layout;
+  const { placedParts } = space.layout;
   return {
-    rows: [
-      ...placements.map((p) => placementRow(p, catalog, partLinks)),
-      ...installations.flatMap((c) => c.rows),
+    items: [
+      ...placedParts.map((p) => placedPartItem(p, catalog, partLinks)),
+      ...installations.flatMap((c) => c.items),
     ],
     notices: [
       ...installations.flatMap((c) => c.notices),
-      ...placements.flatMap((p) => placementNotices(p, catalog)),
-      ...outOfScopeNotices(surface),
+      ...placedParts.flatMap((p) => placedPartNotices(p, catalog)),
+      ...outOfScopeNotices(space),
     ],
   };
 };

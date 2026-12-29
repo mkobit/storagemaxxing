@@ -1,34 +1,34 @@
 import { z } from "zod";
 import { PartColorSchema } from "@storagemaxxing/domain/Colors";
 import {
-  ConstraintRuleSchema,
-  ConstraintStrengthSchema,
-} from "@storagemaxxing/domain/Constraints";
+  RuleContentSchema,
+  RuleStrengthSchema,
+} from "@storagemaxxing/domain/Rules";
 import {
   AreaIdSchema,
-  ConstraintIdSchema,
+  RuleIdSchema,
   GridInstallationIdSchema,
   GroupIdSchema,
   ObstructionIdSchema,
   PartIdSchema,
-  PlacementIdSchema,
-  SurfaceIdSchema,
-  SurfaceShapeIdSchema,
+  PlacedPartIdSchema,
+  SpaceIdSchema,
+  SpaceTypeIdSchema,
 } from "@storagemaxxing/domain/Ids";
 import { PartLinkSchema } from "@storagemaxxing/domain/PartLinks";
 import {
   ParamValueSchema,
   RotationQuarterTurnsSchema,
-} from "@storagemaxxing/domain/Placement";
+} from "@storagemaxxing/domain/PlacedPart";
 import {
   DisplayUnitSchema,
-  SurfaceKindSchema,
+  SpaceKindSchema,
 } from "@storagemaxxing/domain/Planning";
 import {
   GroupScopeSchema,
   ProjectScopeSchema,
   ScopeSchema,
-  SurfaceScopeSchema,
+  SpaceScopeSchema,
 } from "@storagemaxxing/domain/Scope";
 import { MicrometresSchema } from "@storagemaxxing/geometry/Micrometres";
 
@@ -52,14 +52,14 @@ const CoordinateSchema = MicrometresSchema.refine(
   { message: "Coordinate must be from -10 m to 10 m" },
 );
 
-/** Relative to the surface. */
+/** Relative to the space. */
 const PositionSchema = z
   .object({ x: CoordinateSchema, y: CoordinateSchema })
   .readonly();
 
 const NameSchema = z.string().min(1);
 
-const SurfaceSizeSchema = z
+const SpaceSizeSchema = z
   .object({
     width: LengthSchema,
     depth: LengthSchema,
@@ -67,18 +67,18 @@ const SurfaceSizeSchema = z
   })
   .readonly();
 
-export type SurfaceSize = z.infer<typeof SurfaceSizeSchema>;
+export type SpaceSize = z.infer<typeof SpaceSizeSchema>;
 
-/** A shape that the project has, or a new one. */
-const ShapeChoiceSchema = z.discriminatedUnion("kind", [
+/** A space type that the project has, or a new one. */
+const SpaceTypeChoiceSchema = z.discriminatedUnion("kind", [
   z
-    .object({ kind: z.literal("existing"), shapeId: SurfaceShapeIdSchema })
+    .object({ kind: z.literal("existing"), spaceTypeId: SpaceTypeIdSchema })
     .readonly(),
-  z.object({ kind: z.literal("new"), size: SurfaceSizeSchema }).readonly(),
+  z.object({ kind: z.literal("new"), size: SpaceSizeSchema }).readonly(),
 ]);
 
-/** What a box is: a catalog container, or a container with its own size. */
-const BoxPartSchema = z.discriminatedUnion("kind", [
+/** What a placed part is: a catalog container, or a container with its own size. */
+const PartChoiceSchema = z.discriminatedUnion("kind", [
   z
     .object({
       kind: z.literal("catalog"),
@@ -96,71 +96,71 @@ const BoxPartSchema = z.discriminatedUnion("kind", [
     .readonly(),
 ]);
 
-export type BoxPart = z.infer<typeof BoxPartSchema>;
+export type PartChoice = z.infer<typeof PartChoiceSchema>;
 
 const RefillScopeSchema = z.discriminatedUnion("kind", [
   ProjectScopeSchema,
   GroupScopeSchema,
-  SurfaceScopeSchema,
+  SpaceScopeSchema,
 ]);
 
-const PlacementIdsSchema = z.array(PlacementIdSchema).readonly();
+const PlacedPartIdsSchema = z.array(PlacedPartIdSchema).readonly();
 
-const surfaceCommands = [
+const spaceCommands = [
   z
     .object({
-      kind: z.literal("addSurface"),
+      kind: z.literal("addSpace"),
       name: NameSchema,
-      surfaceKind: SurfaceKindSchema,
+      spaceKind: SpaceKindSchema,
       groupId: GroupIdSchema.optional(),
-      shape: ShapeChoiceSchema,
+      spaceType: SpaceTypeChoiceSchema,
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("resizeSurface"),
-      surfaceId: SurfaceIdSchema,
-      size: SurfaceSizeSchema,
+      kind: z.literal("resizeSpace"),
+      spaceId: SpaceIdSchema,
+      size: SpaceSizeSchema,
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("renameSurface"),
-      surfaceId: SurfaceIdSchema,
+      kind: z.literal("renameSpace"),
+      spaceId: SpaceIdSchema,
       name: NameSchema,
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("setSurfaceGroup"),
-      surfaceId: SurfaceIdSchema,
-      /** `null` takes the surface out of its group. */
+      kind: z.literal("setSpaceGroup"),
+      spaceId: SpaceIdSchema,
+      /** `null` takes the space out of its group. */
       groupId: GroupIdSchema.nullable(),
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("removeSurface"),
-      surfaceId: SurfaceIdSchema,
+      kind: z.literal("removeSpace"),
+      spaceId: SpaceIdSchema,
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("resizeShape"),
-      shapeId: SurfaceShapeIdSchema,
-      size: SurfaceSizeSchema,
+      kind: z.literal("resizeSpaceType"),
+      spaceTypeId: SpaceTypeIdSchema,
+      size: SpaceSizeSchema,
     })
     .readonly(),
   z
     .object({
       kind: z.literal("copyLayout"),
-      fromSurfaceId: SurfaceIdSchema,
-      toSurfaceIds: z.array(SurfaceIdSchema).min(1).readonly(),
+      fromSpaceId: SpaceIdSchema,
+      toSpaceIds: z.array(SpaceIdSchema).min(1).readonly(),
     })
     .readonly(),
 ] as const;
 
-const areaTarget = { surfaceId: SurfaceIdSchema, areaId: AreaIdSchema };
+const areaTarget = { spaceId: SpaceIdSchema, areaId: AreaIdSchema };
 
 const areaCommands = [
   z
@@ -169,7 +169,7 @@ const areaCommands = [
       ...areaTarget,
       /** `width`: a left and a right part. `depth`: a front and a back part. */
       across: z.enum(["width", "depth"]),
-      /** The new edge, relative to the surface. */
+      /** The new edge, relative to the space. */
       at: CoordinateSchema,
       /** The name of the right or the back part. */
       name: NameSchema,
@@ -180,14 +180,14 @@ const areaCommands = [
       kind: z.literal("moveAreaEdge"),
       ...areaTarget,
       side: z.enum(["left", "right", "front", "back"]),
-      /** Relative to the surface. */
+      /** Relative to the space. */
       to: CoordinateSchema,
     })
     .readonly(),
   z
     .object({
       kind: z.literal("joinAreas"),
-      surfaceId: SurfaceIdSchema,
+      spaceId: SpaceIdSchema,
       keepAreaId: AreaIdSchema,
       removeAreaId: AreaIdSchema,
     })
@@ -216,7 +216,7 @@ const groupCommands = [
 ] as const;
 
 const obstructionTarget = {
-  surfaceId: SurfaceIdSchema,
+  spaceId: SpaceIdSchema,
   obstructionId: ObstructionIdSchema,
 };
 
@@ -224,7 +224,7 @@ const obstructionCommands = [
   z
     .object({
       kind: z.literal("addObstruction"),
-      surfaceId: SurfaceIdSchema,
+      spaceId: SpaceIdSchema,
       name: NameSchema,
       position: PositionSchema,
       width: LengthSchema,
@@ -256,7 +256,7 @@ const obstructionCommands = [
 ] as const;
 
 const gridTarget = {
-  surfaceId: SurfaceIdSchema,
+  spaceId: SpaceIdSchema,
   installationId: GridInstallationIdSchema,
 };
 
@@ -288,12 +288,12 @@ const gridCommands = [
     .readonly(),
 ] as const;
 
-const boxCommands = [
+const partCommands = [
   z
     .object({
-      kind: z.literal("addBox"),
-      surfaceId: SurfaceIdSchema,
-      part: BoxPartSchema,
+      kind: z.literal("addPart"),
+      spaceId: SpaceIdSchema,
+      part: PartChoiceSchema,
       position: PositionSchema,
       /** Absent: 0. */
       rotation: RotationQuarterTurnsSchema.optional(),
@@ -301,69 +301,69 @@ const boxCommands = [
     .readonly(),
   z
     .object({
-      kind: z.literal("moveBox"),
-      placementId: PlacementIdSchema,
+      kind: z.literal("movePart"),
+      placedPartId: PlacedPartIdSchema,
       position: PositionSchema,
-      /** Absent: the box stays on its surface. */
-      surfaceId: SurfaceIdSchema.optional(),
+      /** Absent: the part stays on its space. */
+      spaceId: SpaceIdSchema.optional(),
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("rotateBox"),
-      placementId: PlacementIdSchema,
+      kind: z.literal("rotatePart"),
+      placedPartId: PlacedPartIdSchema,
       rotation: RotationQuarterTurnsSchema,
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("swapBox"),
-      placementId: PlacementIdSchema,
-      part: BoxPartSchema,
+      kind: z.literal("swapPart"),
+      placedPartId: PlacedPartIdSchema,
+      part: PartChoiceSchema,
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("setBoxLabel"),
-      placementId: PlacementIdSchema,
+      kind: z.literal("setPartLabel"),
+      placedPartId: PlacedPartIdSchema,
       label: NameSchema.nullable(),
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("setBoxColor"),
-      placementId: PlacementIdSchema,
+      kind: z.literal("setPartColor"),
+      placedPartId: PlacedPartIdSchema,
       partColor: PartColorSchema.nullable(),
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("removeBox"),
-      placementId: PlacementIdSchema,
+      kind: z.literal("removePart"),
+      placedPartId: PlacedPartIdSchema,
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("setBoxConstraint"),
-      placementId: PlacementIdSchema,
-      constraint: z.enum(["fixedPosition", "fixedSize", "fixedSurface"]),
+      kind: z.literal("setPartSetting"),
+      placedPartId: PlacedPartIdSchema,
+      setting: z.enum(["fixedPosition", "fixedSize", "fixedSpace"]),
       value: z.boolean(),
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("keepBoxesTogether"),
-      placementIds: PlacementIdsSchema.refine(
+      kind: z.literal("keepPartsTogether"),
+      placedPartIds: PlacedPartIdsSchema.refine(
         (ids) => ids.length > 1 && new Set(ids).size === ids.length,
-        { message: "Give two or more different boxes" },
+        { message: "Give two or more different parts" },
       ),
     })
     .readonly(),
   z
     .object({
       kind: z.literal("stopKeepingTogether"),
-      placementIds: PlacementIdsSchema.refine((ids) => ids.length > 0, {
-        message: "Give one or more boxes",
+      placedPartIds: PlacedPartIdsSchema.refine((ids) => ids.length > 0, {
+        message: "Give one or more parts",
       }),
     })
     .readonly(),
@@ -374,18 +374,18 @@ const ruleCommands = [
     .object({
       kind: z.literal("addRule"),
       scope: ScopeSchema,
-      strength: ConstraintStrengthSchema,
-      rule: ConstraintRuleSchema,
+      strength: RuleStrengthSchema,
+      content: RuleContentSchema,
       label: NameSchema.optional(),
     })
     .readonly(),
   z
     .object({
       kind: z.literal("changeRule"),
-      constraintId: ConstraintIdSchema,
+      ruleId: RuleIdSchema,
       scope: ScopeSchema.optional(),
-      strength: ConstraintStrengthSchema.optional(),
-      rule: ConstraintRuleSchema.optional(),
+      strength: RuleStrengthSchema.optional(),
+      content: RuleContentSchema.optional(),
       /** `null` removes the label. */
       label: NameSchema.nullable().optional(),
     })
@@ -393,7 +393,7 @@ const ruleCommands = [
   z
     .object({
       kind: z.literal("removeRule"),
-      constraintId: ConstraintIdSchema,
+      ruleId: RuleIdSchema,
     })
     .readonly(),
 ] as const;
@@ -419,12 +419,12 @@ const projectCommands = [
 
 /** Each change that the UI or a tool can make to a plan. */
 export const PlanCommandSchema = z.discriminatedUnion("kind", [
-  ...surfaceCommands,
+  ...spaceCommands,
   ...areaCommands,
   ...groupCommands,
   ...obstructionCommands,
   ...gridCommands,
-  ...boxCommands,
+  ...partCommands,
   ...ruleCommands,
   ...projectCommands,
 ]);

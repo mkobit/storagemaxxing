@@ -10,24 +10,20 @@ import {
   type FillBox,
 } from "./Boxes";
 import type { FillCatalog, FillSettings } from "./FillInput";
-import type { ResolvedBox } from "./KeptBoxes";
+import type { ResolvedPart } from "./KeptParts";
 import { fullCells, latticesFor, type PlanGrid } from "./Lattice";
 import { variantsOf, type PartVariant } from "./PartVariant";
 import { reachableBoxes } from "./Positions";
-import {
-  blockingCount,
-  type FillArea,
-  type SurfaceModel,
-} from "./SurfaceModel";
+import { blockingCount, type FillArea, type SpaceModel } from "./SpaceModel";
 
 type GapScene = {
   readonly project: Project;
-  readonly model: SurfaceModel;
+  readonly model: SpaceModel;
   readonly input: {
     readonly catalog: FillCatalog;
     readonly settings: FillSettings;
   };
-  readonly boxes: readonly ResolvedBox[];
+  readonly parts: readonly ResolvedPart[];
   readonly grids: readonly PlanGrid[];
 };
 
@@ -50,7 +46,7 @@ const sameLattice = (small: PartVariant, large: PartVariant): boolean =>
 const covers = (
   small: PartVariant,
   large: PartVariant,
-  barriers: SurfaceModel["barriers"],
+  barriers: SpaceModel["barriers"],
 ): boolean =>
   small.width <= large.width &&
   small.depth <= large.depth &&
@@ -60,7 +56,7 @@ const covers = (
 
 const smallestVariants = (
   variants: readonly PartVariant[],
-  barriers: SurfaceModel["barriers"],
+  barriers: SpaceModel["barriers"],
 ): readonly PartVariant[] =>
   [...variants]
     .sort((a, b) => a.width * a.depth - b.width * b.depth)
@@ -74,12 +70,12 @@ const smallestVariants = (
 
 /** Where an allowed part can still go. */
 const freeRegion = (
-  { model, boxes, grids }: GapScene,
+  { model, parts, grids }: GapScene,
   area: FillArea,
   variants: readonly PartVariant[],
 ): readonly FillBox[] => {
-  const occupied = boxes
-    .map((box) => box.nominal)
+  const occupied = parts
+    .map((part) => part.nominal)
     .filter((box) => boxesOverlap(box, area.box));
   const smallest = smallestVariants(variants, model.barriers);
   const counts = new Set(
@@ -178,7 +174,7 @@ const classifyArea = (
   const clearance = take(
     reserved,
     "clearance",
-    scene.boxes.map((box) => box.nominal),
+    scene.parts.map((part) => part.nominal),
   );
   const free = take(clearance, "free", freeRegion(scene, area, variants));
   const cells = gridCells(scene, area, variants);
@@ -205,19 +201,19 @@ const classifyOutside = (
   const clearance = take(
     reserved,
     "clearance",
-    scene.boxes.map((box) => box.nominal),
+    scene.parts.map((part) => part.nominal),
   );
   return take(clearance, "too-small", clearance.rest);
 };
 
 /**
- * One reason for each empty region. The gaps and the clipped box bodies cover
- * the surface exactly once.
+ * One reason for each empty region. The gaps and the clipped part bodies cover
+ * the space exactly once.
  */
 export const gapsOf = (scene: GapScene): readonly Gap[] => {
   const empty = takeBoxes(
     [scene.model.bounds],
-    scene.boxes.map((box) => box.body),
+    scene.parts.map((part) => part.body),
   ).rest;
   const inAreas = scene.model.areas.reduce<Sorted>(
     (sorted, area) => {

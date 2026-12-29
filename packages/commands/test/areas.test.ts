@@ -11,9 +11,9 @@ import type { Plan } from "../src/Plan";
 import type { PlanCommand } from "../src/PlanCommand";
 import {
   A,
-  box,
-  boxesOf,
-  boxOf,
+  placed,
+  partsOf,
+  partOf,
   chest,
   context,
   drawer,
@@ -21,7 +21,7 @@ import {
   rectMm,
   rule,
   run,
-  surfaceOf,
+  spaceOf,
   systems,
   VIEW,
 } from "./fixtures";
@@ -34,7 +34,7 @@ const divide = (
   change: Partial<Extract<PlanCommand, { readonly kind: "divideArea" }>> = {},
 ): PlanCommand => ({
   kind: "divideArea",
-  surfaceId: A,
+  spaceId: A,
   areaId: ALL,
   across: "width",
   at: mmToUm(42),
@@ -42,7 +42,7 @@ const divide = (
   ...change,
 });
 
-const areasOf = (plan: Plan): readonly Area[] => surfaceOf(plan, "a").areas;
+const areasOf = (plan: Plan): readonly Area[] => spaceOf(plan, "a").areas;
 
 const outlines = (plan: Plan) => areasOf(plan).map((area) => area.outline);
 
@@ -73,10 +73,10 @@ describe("divide an area", () => {
     expect(right).not.toBe(ALL);
   });
 
-  test("refills only this surface, with no box across the edge", () => {
-    expect(divided.effects.surfaceEffects.map((e) => e.surfaceId)).toEqual([A]);
-    expect(boxesOf(divided.plan, "b")).toEqual(boxesOf(start, "b"));
-    expect(boxesOf(divided.plan, "a").length).toBeGreaterThan(0);
+  test("refills only this space, with no part across the edge", () => {
+    expect(divided.effects.spaceEffects.map((e) => e.spaceId)).toEqual([A]);
+    expect(partsOf(divided.plan, "b")).toEqual(partsOf(start, "b"));
+    expect(partsOf(divided.plan, "a").length).toBeGreaterThan(0);
     expect(divided.effects.constraintEffects).not.toContainEqual(
       expect.objectContaining({ reason: "crosses-area-edge" }),
     );
@@ -90,19 +90,19 @@ describe("divide an area", () => {
       ),
     );
     const { plan } = run(ruled, divide());
-    expect(plan.project.constraints).toEqual(ruled.project.constraints);
+    expect(plan.project.rules).toEqual(ruled.project.rules);
   });
 
-  test("a box of the user stays, and is reported when it crosses the edge", () => {
+  test("a part of the user stays, and is reported when it crosses the edge", () => {
     const plan = filled(
-      chest([drawer("a", [box("mine", "gridfinity-2x1x1", 0, 0)])]),
+      chest([drawer("a", [placed("mine", "gridfinity-2x1x1", 0, 0)])]),
     );
     const { plan: after, effects } = run(plan, divide());
-    expect(boxOf(after, "mine")).toEqual(boxOf(plan, "mine"));
+    expect(partOf(after, "mine")).toEqual(partOf(plan, "mine"));
     expect(effects.constraintEffects).toContainEqual(
       expect.objectContaining({
         reason: "crosses-area-edge",
-        placementIds: ["mine"],
+        placedPartIds: ["mine"],
       }),
     );
   });
@@ -115,7 +115,7 @@ describe("divide an area", () => {
   test.each([0, 126, 500, -5])("refuses an edge at %i mm", (at) => {
     refused(start, divide({ at: mmToUm(at) }), {
       reason: "area-would-disappear",
-      surfaceId: A,
+      spaceId: A,
       areaIds: [ALL],
     });
   });
@@ -136,7 +136,7 @@ describe("move the edge of an area", () => {
     to: number,
   ): PlanCommand => ({
     kind: "moveAreaEdge",
-    surfaceId: A,
+    spaceId: A,
     areaId: id,
     side,
     to: mmToUm(to),
@@ -164,19 +164,19 @@ describe("move the edge of an area", () => {
     ]);
   });
 
-  test("refuses the border of the surface, and an edge past an area", () => {
+  test("refuses the border of the space, and an edge past an area", () => {
     refused(three, move(ALL, "left", 10), {
       reason: "edge-at-border",
       areaId: ALL,
     });
     refused(three, move(ALL, "right", 126), {
       reason: "area-would-disappear",
-      surfaceId: A,
+      spaceId: A,
       areaIds: [right, back],
     });
     refused(three, move(ALL, "right", 0), {
       reason: "area-would-disappear",
-      surfaceId: A,
+      spaceId: A,
       areaIds: [ALL],
     });
   });
@@ -185,7 +185,7 @@ describe("move the edge of an area", () => {
 describe("join two areas", () => {
   const join = (keep: typeof ALL, remove: typeof ALL): PlanCommand => ({
     kind: "joinAreas",
-    surfaceId: A,
+    spaceId: A,
     keepAreaId: keep,
     removeAreaId: remove,
   });
@@ -195,12 +195,12 @@ describe("join two areas", () => {
       kind: "addRule",
       scope: areaScope(A, right),
       strength: "hard",
-      rule: systems("schaller"),
+      content: systems("schaller"),
     }).plan;
     const { plan } = run(ruled, join(ALL, right));
     expect(areasOf(plan)).toEqual(areasOf(start));
-    expect(plan.project.constraints).toEqual(start.project.constraints);
-    expect(boxesOf(plan, "a").length).toBe(boxesOf(start, "a").length);
+    expect(plan.project.rules).toEqual(start.project.rules);
+    expect(partsOf(plan, "a").length).toBe(partsOf(start, "a").length);
   });
 
   test("refuses two areas that do not make a rectangle, or one area", () => {
@@ -218,12 +218,12 @@ describe("join two areas", () => {
 test("rename an area without a refill", () => {
   const { plan, effects } = run(divided.plan, {
     kind: "renameArea",
-    surfaceId: A,
+    spaceId: A,
     areaId: right,
     name: "Small parts",
   });
   expect(areasOf(plan)[1].name).toBe("Small parts");
-  expect(boxesOf(plan, "a")).toEqual(boxesOf(divided.plan, "a"));
+  expect(partsOf(plan, "a")).toEqual(partsOf(divided.plan, "a"));
   expect(effects.constraintEffects).toEqual([]);
 });
 
@@ -251,14 +251,14 @@ test("the areas stay a partition after many changes", () => {
           divide({ areaId: pick(1), across, at: length }),
           {
             kind: "moveAreaEdge",
-            surfaceId: A,
+            spaceId: A,
             areaId: pick(1),
             side,
             to: length,
           },
           {
             kind: "joinAreas",
-            surfaceId: A,
+            spaceId: A,
             keepAreaId: pick(1),
             removeAreaId: pick(2),
           },

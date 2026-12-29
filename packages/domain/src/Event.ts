@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ConstraintEffectSchema, SurfaceEffectSchema } from "./Effects";
+import { ConstraintEffectSchema, SpaceEffectSchema } from "./Effects";
 import { EventIdSchema } from "./Ids";
 import { ProjectSliceSchema } from "./ProjectSlice";
 
@@ -18,7 +18,7 @@ export const EventSchema = z
     command: z.string().min(1),
     timestamp: z.string().min(1),
     delta: EventDeltaSchema,
-    surfaceEffects: z.array(SurfaceEffectSchema).readonly(),
+    spaceEffects: z.array(SpaceEffectSchema).readonly(),
     constraintEffects: z.array(ConstraintEffectSchema).readonly(),
   })
   .readonly();

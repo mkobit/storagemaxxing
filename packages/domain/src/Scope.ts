@@ -3,20 +3,15 @@ import {
   AreaIdSchema,
   GroupIdSchema,
   ProjectIdSchema,
-  SurfaceIdSchema,
+  SpaceIdSchema,
   type AreaId,
   type GroupId,
   type ProjectId,
-  type SurfaceId,
+  type SpaceId,
 } from "./Ids";
 
-/** Nearest-to-broadest scope precedence: `area > surface > group > project`. */
-export const SCOPE_PRECEDENCE = [
-  "area",
-  "surface",
-  "group",
-  "project",
-] as const;
+/** Nearest-to-broadest scope precedence: `area > space > group > project`. */
+export const SCOPE_PRECEDENCE = ["area", "space", "group", "project"] as const;
 
 export type ScopeKind = (typeof SCOPE_PRECEDENCE)[number];
 
@@ -34,17 +29,17 @@ export const GroupScopeSchema = z
   })
   .readonly();
 
-export const SurfaceScopeSchema = z
+export const SpaceScopeSchema = z
   .object({
-    kind: z.literal("surface"),
-    surfaceId: SurfaceIdSchema,
+    kind: z.literal("space"),
+    spaceId: SpaceIdSchema,
   })
   .readonly();
 
 export const AreaScopeSchema = z
   .object({
     kind: z.literal("area"),
-    surfaceId: SurfaceIdSchema,
+    spaceId: SpaceIdSchema,
     areaId: AreaIdSchema,
   })
   .readonly();
@@ -53,7 +48,7 @@ export const AreaScopeSchema = z
 export const ScopeSchema = z.discriminatedUnion("kind", [
   ProjectScopeSchema,
   GroupScopeSchema,
-  SurfaceScopeSchema,
+  SpaceScopeSchema,
   AreaScopeSchema,
 ]);
 
@@ -63,7 +58,7 @@ export type Scope = z.infer<typeof ScopeSchema>;
 export type ScopeContext = {
   readonly projectId: ProjectId;
   readonly groupId?: GroupId;
-  readonly surfaceId?: SurfaceId;
+  readonly spaceId?: SpaceId;
   readonly areaId?: AreaId;
 };
 
@@ -77,18 +72,18 @@ export const groupScope = (groupId: GroupId): Scope => ({
   groupId,
 });
 
-export const surfaceScope = (surfaceId: SurfaceId): Scope => ({
-  kind: "surface",
-  surfaceId,
+export const spaceScope = (spaceId: SpaceId): Scope => ({
+  kind: "space",
+  spaceId,
 });
 
-export const areaScope = (surfaceId: SurfaceId, areaId: AreaId): Scope => ({
+export const areaScope = (spaceId: SpaceId, areaId: AreaId): Scope => ({
   kind: "area",
-  surfaceId,
+  spaceId,
   areaId,
 });
 
-/** Lower rank means higher precedence (`area = 0`, `surface = 1`, `group = 2`, `project = 3`). */
+/** Lower rank means higher precedence (`area = 0`, `space = 1`, `group = 2`, `project = 3`). */
 export const scopeRank = (scope: Scope): number =>
   SCOPE_PRECEDENCE.indexOf(scope.kind);
 
@@ -102,11 +97,11 @@ export const scopeMatchesContext = (
       return scope.projectId === context.projectId;
     case "group":
       return scope.groupId === context.groupId;
-    case "surface":
-      return scope.surfaceId === context.surfaceId;
+    case "space":
+      return scope.spaceId === context.spaceId;
     case "area":
       return (
-        scope.surfaceId === context.surfaceId && scope.areaId === context.areaId
+        scope.spaceId === context.spaceId && scope.areaId === context.areaId
       );
   }
 };

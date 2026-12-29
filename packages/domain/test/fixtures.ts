@@ -1,27 +1,23 @@
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
 import { createRect, type Rect } from "@storagemaxxing/geometry/Outline";
-import type { Constraint, ConstraintRule } from "../src/Constraints";
+import type { Rule, RuleContent } from "../src/Rules";
 import type { Event } from "../src/Event";
 import {
   areaId,
-  constraintId,
+  ruleId,
   eventId,
   groupId,
   partId,
-  placementId,
+  placedPartId,
   projectId,
-  surfaceId,
-  surfaceShapeId,
+  spaceId,
+  spaceTypeId,
 } from "../src/Ids";
 import {
-  DEFAULT_PLACEMENT_CONSTRAINTS,
-  type Placement,
-} from "../src/Placement";
-import {
-  createEmptyLayout,
-  type Surface,
-  type SurfaceShape,
-} from "../src/Planning";
+  DEFAULT_PLACED_PART_SETTINGS,
+  type PlacedPart,
+} from "../src/PlacedPart";
+import { createEmptyLayout, type Space, type SpaceType } from "../src/Planning";
 import { createEmptyProject, type Project } from "../src/Project";
 import type { Scope } from "../src/Scope";
 
@@ -38,35 +34,35 @@ export const rect = (
     micrometres(height),
   );
 
-export const box = (id: string): Placement => ({
+export const part = (id: string): PlacedPart => ({
   kind: "catalog",
-  id: placementId(id),
+  id: placedPartId(id),
   origin: "auto",
   partId: partId("bin-1x1"),
   position: { x: micrometres(0), y: micrometres(0) },
   rotation: 0,
-  constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+  settings: DEFAULT_PLACED_PART_SETTINGS,
 });
 
-export const shape: SurfaceShape = {
-  id: surfaceShapeId("shape"),
+export const spaceType: SpaceType = {
+  id: spaceTypeId("spaceType"),
   name: "Drawer",
   outline: rect(0, 0, 100, 100),
   usableHeight: micrometres(50),
 };
 
-export const drawer = (id: string, group = "chest"): Surface => ({
-  id: surfaceId(id),
+export const drawer = (id: string, group = "chest"): Space => ({
+  id: spaceId(id),
   groupId: groupId(group),
   name: id,
   kind: "drawer",
-  shapeId: shape.id,
-  areas: [{ id: areaId(`${id}-all`), name: "All", outline: shape.outline }],
+  spaceTypeId: spaceType.id,
+  areas: [{ id: areaId(`${id}-all`), name: "All", outline: spaceType.outline }],
   obstructions: [],
-  layout: { ...createEmptyLayout(), placements: [box(`${id}-box`)] },
+  layout: { ...createEmptyLayout(), placedParts: [part(`${id}-part`)] },
 });
 
-export const ungroupedDrawer = (id: string): Surface => {
+export const ungroupedDrawer = (id: string): Space => {
   const { groupId: group, ...rest } = drawer(id);
   return rest;
 };
@@ -74,20 +70,20 @@ export const ungroupedDrawer = (id: string): Surface => {
 export const rule = (
   id: string,
   scope: Scope,
-  value: ConstraintRule,
-  strength: Constraint["strength"] = "hard",
-): Constraint => ({
-  id: constraintId(id),
+  value: RuleContent,
+  strength: Rule["strength"] = "hard",
+): Rule => ({
+  id: ruleId(id),
   scope,
   strength,
-  rule: value,
+  content: value,
 });
 
 export const home = (): Project => ({
   ...createEmptyProject(projectId("home"), "Home"),
   groups: [{ id: groupId("chest"), name: "Chest" }],
-  surfaceShapes: [shape],
-  surfaces: [drawer("a"), drawer("b"), drawer("c")],
+  spaceTypes: [spaceType],
+  spaces: [drawer("a"), drawer("b"), drawer("c")],
 });
 
 export const renameEvent = (index: number): Event => ({
@@ -99,7 +95,7 @@ export const renameEvent = (index: number): Event => ({
     before: { name: `Name ${index}` },
     after: { name: `Name ${index + 1}` },
   },
-  surfaceEffects: [],
+  spaceEffects: [],
   constraintEffects: [],
 });
 

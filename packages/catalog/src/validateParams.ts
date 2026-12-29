@@ -1,4 +1,4 @@
-import type { ParamValue } from "@storagemaxxing/domain/Placement";
+import type { ParamValue } from "@storagemaxxing/domain/PlacedPart";
 import type { ParamSpec, ParamSpecs } from "./ParamSpec";
 
 export type ParamErrorReason =
@@ -48,7 +48,7 @@ const rejectionOf = (
 };
 
 /**
- * Validate `Placement.params` against the parameter specs of its part.
+ * Validate `PlacedPart.params` against the parameter specs of its part.
  * Returns a result value and does not throw.
  */
 export const validateParams = (

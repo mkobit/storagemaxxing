@@ -31,19 +31,17 @@ describe("share payload", () => {
     expect(decodeSharePayload(encode(plan))).toEqual({ ok: true, plan });
   });
 
-  test("round-trips a surface that has no group", () => {
+  test("round-trips a space that has no group", () => {
     const plan = {
       ...chestProject(),
-      surfaces: chestProject().surfaces.map(
-        ({ groupId: group, ...surface }, index) =>
-          index === 0 ? surface : { ...surface, groupId: group },
+      spaces: chestProject().spaces.map(
+        ({ groupId: group, ...space }, index) =>
+          index === 0 ? space : { ...space, groupId: group },
       ),
     };
     const decoded = decodeSharePayload(encode(plan));
     expect(decoded).toEqual({ ok: true, plan });
-    expect(decoded.ok && decoded.plan.surfaces[0]).not.toHaveProperty(
-      "groupId",
-    );
+    expect(decoded.ok && decoded.plan.spaces[0]).not.toHaveProperty("groupId");
   });
 
   test("round-trips non-ASCII names", () => {
@@ -59,10 +57,10 @@ describe("share payload", () => {
   test("does not depend on property order", () => {
     const plan = chestProject();
     const reversed = {
-      constraints: plan.constraints,
+      rules: plan.rules,
       partLinks: plan.partLinks,
-      surfaces: plan.surfaces,
-      surfaceShapes: plan.surfaceShapes,
+      spaces: plan.spaces,
+      spaceTypes: plan.spaceTypes,
       groups: plan.groups,
       displayUnit: plan.displayUnit,
       name: plan.name,
@@ -115,9 +113,9 @@ describe("untrusted payload", () => {
   const inconsistent = {
     ok: false,
     error: "inconsistent-plan",
-    issues: broken.surfaces.map((surface) => ({
+    issues: broken.spaces.map((space) => ({
       kind: "missing-group",
-      surfaceId: surface.id,
+      spaceId: space.id,
       groupId: groupId("chest"),
     })),
   };

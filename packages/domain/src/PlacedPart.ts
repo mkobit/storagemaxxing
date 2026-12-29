@@ -12,7 +12,7 @@ import {
   DividerIdSchema,
   KeepTogetherGroupIdSchema,
   PartIdSchema,
-  PlacementIdSchema,
+  PlacedPartIdSchema,
 } from "./Ids";
 import { OriginSchema } from "./Origin";
 
@@ -38,89 +38,87 @@ export const ParamValueSchema = z.union([
 
 export type ParamValue = z.infer<typeof ParamValueSchema>;
 
-/** Group adjacency constraint (`mode: "adjacent"` for MVP). */
-export const KeepTogetherConstraintSchema = z
+/** Group adjacency setting (`mode: "adjacent"` for MVP). */
+export const KeepTogetherSettingSchema = z
   .object({
     groupId: KeepTogetherGroupIdSchema,
     mode: z.literal("adjacent"),
   })
   .readonly();
 
-export type KeepTogetherConstraint = z.infer<
-  typeof KeepTogetherConstraintSchema
->;
+export type KeepTogetherSetting = z.infer<typeof KeepTogetherSettingSchema>;
 
 /**
- * Four independent placement constraints.
+ * Four independent settings of a placed part.
  * There is intentionally no single `locked` boolean.
  */
-export const PlacementConstraintsSchema = z
+export const PlacedPartSettingsSchema = z
   .object({
     fixedPosition: z.boolean(),
     fixedSize: z.boolean(),
-    fixedSurface: z.boolean(),
-    keepTogether: KeepTogetherConstraintSchema.optional(),
+    fixedSpace: z.boolean(),
+    keepTogether: KeepTogetherSettingSchema.optional(),
   })
   .readonly();
 
-export type PlacementConstraints = z.infer<typeof PlacementConstraintsSchema>;
+export type PlacedPartSettings = z.infer<typeof PlacedPartSettingsSchema>;
 
-export const DEFAULT_PLACEMENT_CONSTRAINTS: PlacementConstraints = {
+export const DEFAULT_PLACED_PART_SETTINGS: PlacedPartSettings = {
   fixedPosition: false,
   fixedSize: false,
-  fixedSurface: false,
+  fixedSpace: false,
 };
 
 /** `auto`: from fill. `user`: added, moved, rotated, or swapped by the user. */
-export type PlacementOrigin = z.infer<typeof OriginSchema>;
+export type PlacedPartOrigin = z.infer<typeof OriginSchema>;
 
-const SharedPlacementFields = {
-  id: PlacementIdSchema,
+const SharedPlacedPartFields = {
+  id: PlacedPartIdSchema,
   origin: OriginSchema,
   /**
    * Minimum corner of the rotated nominal footprint (body plus clearance),
-   * relative to the surface.
+   * relative to the space.
    */
   position: UmPointSchema,
   rotation: RotationQuarterTurnsSchema,
   label: z.string().min(1).optional(),
   partColor: PartColorSchema.optional(),
-  constraints: PlacementConstraintsSchema,
+  settings: PlacedPartSettingsSchema,
 };
 
-/** Placement backed by a catalog part with optional opaque parameter overrides. */
-export const CatalogPlacementSchema = z
+/** Placed part backed by a catalog part with optional opaque parameter overrides. */
+export const CatalogPlacedPartSchema = z
   .object({
     kind: z.literal("catalog"),
-    ...SharedPlacementFields,
+    ...SharedPlacedPartFields,
     partId: PartIdSchema,
     params: z.record(z.string(), ParamValueSchema).readonly().optional(),
     plugClearance: OutlineSchema.optional(),
   })
   .readonly();
 
-export type CatalogPlacement = z.infer<typeof CatalogPlacementSchema>;
+export type CatalogPlacedPart = z.infer<typeof CatalogPlacedPartSchema>;
 
-/** User-defined container placement without a catalog part. */
-export const CustomPlacementSchema = z
+/** User-defined placed container without a catalog part. */
+export const CustomPlacedPartSchema = z
   .object({
     kind: z.literal("custom"),
-    ...SharedPlacementFields,
+    ...SharedPlacedPartFields,
     width: PositiveUmSchema,
     depth: PositiveUmSchema,
     height: PositiveUmSchema,
   })
   .readonly();
 
-export type CustomPlacement = z.infer<typeof CustomPlacementSchema>;
+export type CustomPlacedPart = z.infer<typeof CustomPlacedPartSchema>;
 
-/** Discriminated union of placements (`catalog` vs `custom`). */
-export const PlacementSchema = z.discriminatedUnion("kind", [
-  CatalogPlacementSchema,
-  CustomPlacementSchema,
+/** Discriminated union of placed parts (`catalog` vs `custom`). */
+export const PlacedPartSchema = z.discriminatedUnion("kind", [
+  CatalogPlacedPartSchema,
+  CustomPlacedPartSchema,
 ]);
 
-export type Placement = z.infer<typeof PlacementSchema>;
+export type PlacedPart = z.infer<typeof PlacedPartSchema>;
 
 /** Linear wall segment geometry for divider parts. */
 export const DividerSegmentSchema = z
@@ -136,41 +134,45 @@ export const DividerSegmentSchema = z
 
 export type DividerSegment = z.infer<typeof DividerSegmentSchema>;
 
-export const isCatalogPlacement = (
-  placement: Placement,
-): placement is CatalogPlacement => placement.kind === "catalog";
+export const isCatalogPlacedPart = (
+  placedPart: PlacedPart,
+): placedPart is CatalogPlacedPart => placedPart.kind === "catalog";
 
-export const isCustomPlacement = (
-  placement: Placement,
-): placement is CustomPlacement => placement.kind === "custom";
+export const isCustomPlacedPart = (
+  placedPart: PlacedPart,
+): placedPart is CustomPlacedPart => placedPart.kind === "custom";
 
-/** True when a refill must keep the placement as it is. */
-export const isKeptOnRefill = (placement: Placement): boolean => {
-  const { fixedPosition, fixedSize, fixedSurface, keepTogether } =
-    placement.constraints;
+/** True when a refill must keep the placed part as it is. */
+export const isKeptOnRefill = (placedPart: PlacedPart): boolean => {
+  const { fixedPosition, fixedSize, fixedSpace, keepTogether } =
+    placedPart.settings;
   return [
-    placement.origin === "user",
+    placedPart.origin === "user",
     fixedPosition,
     fixedSize,
-    fixedSurface,
+    fixedSpace,
     keepTogether !== undefined,
-    placement.label !== undefined,
-    placement.partColor !== undefined,
+    placedPart.label !== undefined,
+    placedPart.partColor !== undefined,
   ].includes(true);
 };
 
 /** Return the holder plug clearance zone when present, separate from part body geometry. */
-export const getHolderClearanceZone = (placement: Placement): Outline | null =>
-  placement.kind === "catalog" ? (placement.plugClearance ?? null) : null;
+export const getHolderClearanceZone = (
+  placedPart: PlacedPart,
+): Outline | null =>
+  placedPart.kind === "catalog" ? (placedPart.plugClearance ?? null) : null;
 
-/** Compute the axis-aligned footprint of a custom placement after quarter-turn rotation. */
-export const customPlacementFootprint = (placement: CustomPlacement): Rect => {
-  const rotated = placement.rotation === 90 || placement.rotation === 270;
+/** Compute the axis-aligned footprint of a custom placed part after quarter-turn rotation. */
+export const customPlacedPartFootprint = (
+  placedPart: CustomPlacedPart,
+): Rect => {
+  const rotated = placedPart.rotation === 90 || placedPart.rotation === 270;
   return createRect(
-    placement.position.x,
-    placement.position.y,
-    rotated ? placement.depth : placement.width,
-    rotated ? placement.width : placement.depth,
+    placedPart.position.x,
+    placedPart.position.y,
+    rotated ? placedPart.depth : placedPart.width,
+    rotated ? placedPart.width : placedPart.depth,
   );
 };
 

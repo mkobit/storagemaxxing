@@ -38,11 +38,10 @@ const MATCH_ORDER: readonly ImportMatch[] = ["same-id", "same-name", "none"];
 const withProjectId = (project: Project, id: ProjectId): Project => ({
   ...project,
   id,
-  constraints: project.constraints.map((constraint) =>
-    constraint.scope.kind === "project" &&
-    constraint.scope.projectId === project.id
-      ? { ...constraint, scope: projectScope(id) }
-      : constraint,
+  rules: project.rules.map((rule) =>
+    rule.scope.kind === "project" && rule.scope.projectId === project.id
+      ? { ...rule, scope: projectScope(id) }
+      : rule,
   ),
 });
 

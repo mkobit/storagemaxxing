@@ -38,7 +38,7 @@ const areNeighbors = (a: Area, b: Area, axis: Axis): boolean => {
 /**
  * The areas that must change together when an edge of `start` moves. The areas
  * on the two sides of the edge cover the same length of it, so the areas
- * continue to cover the surface.
+ * continue to cover the space.
  */
 const areasAtEdge = (
   areas: readonly Area[],

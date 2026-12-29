@@ -2,38 +2,33 @@ import { describe, expect, test } from "bun:test";
 import {
   ConflictReasonSchema,
   ConstraintEffectSchema,
-  SurfaceEffectSchema,
+  SpaceEffectSchema,
   type ConflictReason,
   type ConstraintTarget,
-  type SurfaceChange,
+  type SpaceChange,
 } from "../src/Effects";
-import {
-  constraintId,
-  keepTogetherGroupId,
-  placementId,
-  surfaceId,
-} from "../src/Ids";
+import { ruleId, keepTogetherGroupId, placedPartId, spaceId } from "../src/Ids";
 import { PartLinkSchema } from "../src/PartLinks";
 import { rect } from "./fixtures";
 
 const conflict = {
   status: "conflict",
   reason: "overlap",
-  surfaceId: surfaceId("a"),
-  placementIds: [placementId("1"), placementId("2")],
+  spaceId: spaceId("a"),
+  placedPartIds: [placedPartId("1"), placedPartId("2")],
   outline: rect(0, 0, 5, 5),
 } as const;
 
 describe("constraint effects", () => {
   const targets: readonly (readonly [string, ConstraintTarget])[] = [
-    ["a rule", { kind: "rule", constraintId: constraintId("c") }],
-    ["a box", { kind: "placement", placementId: placementId("1") }],
+    ["a rule", { kind: "rule", ruleId: ruleId("c") }],
+    ["a part", { kind: "placedPart", placedPartId: placedPartId("1") }],
     [
-      "a box constraint",
+      "a part setting",
       {
-        kind: "placementConstraint",
-        placementId: placementId("1"),
-        constraint: "fixedPosition",
+        kind: "setting",
+        placedPartId: placedPartId("1"),
+        setting: "fixedPosition",
       },
     ],
     [
@@ -57,18 +52,18 @@ describe("constraint effects", () => {
       "crosses-area-edge",
       "not-adjacent",
       "obstructed",
-      "outside-surface",
+      "outside-space",
       "overlap",
       "system-not-allowed",
       "too-high",
     ]);
   });
 
-  const target = { kind: "rule", constraintId: constraintId("c") };
+  const target = { kind: "rule", ruleId: ruleId("c") };
 
   test("only a problem needs a reason", () => {
     const parse = (value: object) =>
-      ConstraintEffectSchema.safeParse({ target, placementIds: [], ...value })
+      ConstraintEffectSchema.safeParse({ target, placedPartIds: [], ...value })
         .success;
     expect(parse({ status: "satisfied" })).toBe(true);
     expect(parse({ status: "violated" })).toBe(false);
@@ -77,24 +72,24 @@ describe("constraint effects", () => {
   });
 });
 
-describe("surface effects", () => {
-  const changes: readonly SurfaceChange[] = [
+describe("space effects", () => {
+  const changes: readonly SpaceChange[] = [
     "added",
     "removed",
     "resized",
     "changed",
   ];
 
-  test.each(changes)("says that a surface was %s", (change) => {
+  test.each(changes)("says that a space was %s", (change) => {
     const effect = {
-      surfaceId: surfaceId("a"),
+      spaceId: spaceId("a"),
       change,
-      placementsAdded: 0,
-      placementsRemoved: 0,
-      placementsMoved: 0,
+      placedPartsAdded: 0,
+      placedPartsRemoved: 0,
+      placedPartsMoved: 0,
       gapAreaChanged: false,
     };
-    expect<unknown>(SurfaceEffectSchema.parse(effect)).toEqual(effect);
+    expect<unknown>(SpaceEffectSchema.parse(effect)).toEqual(effect);
   });
 });
 

@@ -7,11 +7,11 @@ import {
 } from "@storagemaxxing/geometry/Micrometres";
 import type { Bom } from "./Bom";
 import type { BomNotice } from "./BomNotice";
-import type { BomParam, BomRow } from "./BomRow";
+import type { BomParam, BomItem } from "./BomItem";
 
 /** One line of an export. All fields are text, and `""` means no value. */
 export type BomExportRow = {
-  readonly category: BomRow["kind"] | "notice";
+  readonly category: BomItem["kind"] | "notice";
   readonly name: string;
   readonly sku: string;
   readonly partId: string;
@@ -73,7 +73,7 @@ const formatParam = (
 
 const formatMoney = (cents: number): string => (cents / 100).toFixed(2);
 
-const priceFields = ({ price, count }: BomRow) =>
+const priceFields = ({ price, count }: BomItem) =>
   price.status === "unknown"
     ? { priceStatus: price.status }
     : {
@@ -83,55 +83,55 @@ const priceFields = ({ price, count }: BomRow) =>
         priceStatus: price.status,
       };
 
-const productFields = (row: BomRow, unit: DisplayUnit) => ({
-  partId: "partId" in row ? row.partId : "",
-  sku: "sku" in row ? (row.sku ?? "") : "",
+const productFields = (item: BomItem, unit: DisplayUnit) => ({
+  partId: "partId" in item ? item.partId : "",
+  sku: "sku" in item ? (item.sku ?? "") : "",
   params:
-    "params" in row
-      ? row.params.map((p) => formatParam(p, unit)).join("; ")
+    "params" in item
+      ? item.params.map((p) => formatParam(p, unit)).join("; ")
       : "",
 });
 
-const colorFields = (row: BomRow) =>
-  "partColor" in row
+const colorFields = (item: BomItem) =>
+  "partColor" in item
     ? {
-        color: row.partColor?.color ?? "",
-        colorName: row.partColor?.name ?? "",
+        color: item.partColor?.color ?? "",
+        colorName: item.partColor?.name ?? "",
       }
     : {};
 
-const sizeFields = (row: BomRow, unit: DisplayUnit) =>
-  "dimensions" in row
+const sizeFields = (item: BomItem, unit: DisplayUnit) =>
+  "dimensions" in item
     ? {
-        width: formatLength(row.dimensions.width, unit),
-        depth: formatLength(row.dimensions.depth, unit),
-        height: formatLength(row.dimensions.height, unit),
+        width: formatLength(item.dimensions.width, unit),
+        depth: formatLength(item.dimensions.depth, unit),
+        height: formatLength(item.dimensions.height, unit),
         unit,
       }
     : {};
 
-const evidenceFields = (row: BomRow) =>
-  "evidence" in row
+const evidenceFields = (item: BomItem) =>
+  "evidence" in item
     ? {
-        footprintEvidence: row.evidence.footprint,
-        heightEvidence: row.evidence.height,
+        footprintEvidence: item.evidence.footprint,
+        heightEvidence: item.evidence.height,
       }
     : {};
 
-const linkFields = ({ link }: BomRow) =>
+const linkFields = ({ link }: BomItem) =>
   link === null ? {} : { linkSource: link.source, link: link.url };
 
-const itemRow = (row: BomRow, unit: DisplayUnit): BomExportRow => ({
+const itemRow = (item: BomItem, unit: DisplayUnit): BomExportRow => ({
   ...EMPTY_ROW,
-  category: row.kind,
-  name: row.name,
-  count: String(row.count),
-  ...linkFields(row),
-  ...productFields(row, unit),
-  ...colorFields(row),
-  ...sizeFields(row, unit),
-  ...evidenceFields(row),
-  ...priceFields(row),
+  category: item.kind,
+  name: item.name,
+  count: String(item.count),
+  ...linkFields(item),
+  ...productFields(item, unit),
+  ...colorFields(item),
+  ...sizeFields(item, unit),
+  ...evidenceFields(item),
+  ...priceFields(item),
 });
 
 const NOT_COUNTED = {
@@ -142,28 +142,28 @@ const NOT_COUNTED = {
 const noticeText = (notice: BomNotice): string => {
   switch (notice.kind) {
     case "noTileSelected":
-      return `No tile is selected for a grid on ${notice.surfaceName}`;
+      return `No tile is selected for a grid on ${notice.spaceName}`;
     case "unknownGrid":
-      return `A grid on ${notice.surfaceName} is not in the catalog`;
+      return `A grid on ${notice.spaceName} is not in the catalog`;
     case "unknownTile":
-      return `A tile on ${notice.surfaceName} is not in the catalog`;
+      return `A tile on ${notice.spaceName} is not in the catalog`;
     case "tileGridMismatch":
-      return `A tile on ${notice.surfaceName} is for a different grid`;
+      return `A tile on ${notice.spaceName} is for a different grid`;
     case "noWholeCells":
-      return `A grid on ${notice.surfaceName} has a part without a whole cell`;
+      return `A grid on ${notice.spaceName} has a part without a whole cell`;
     case "ruleNotEvaluated":
       return `Hardware is not counted: ${notice.itemId}`;
     case "notCounted":
-      return `${NOT_COUNTED[notice.feature]} on ${notice.surfaceName} are not counted`;
+      return `${NOT_COUNTED[notice.feature]} on ${notice.spaceName} are not counted`;
   }
 };
 
-/** Rows and then notices, with dimensions in the unit of the project. */
+/** Items and then notices, with dimensions in the unit of the project. */
 export const listBomExportRows = ({
-  rows,
+  items,
   notices,
   displayUnit,
 }: Bom): readonly BomExportRow[] => [
-  ...rows.map((row) => itemRow(row, displayUnit)),
+  ...items.map((item) => itemRow(item, displayUnit)),
   ...notices.map((notice) => ({ ...EMPTY_ROW, name: noticeText(notice) })),
 ];

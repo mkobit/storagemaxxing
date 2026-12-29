@@ -1,7 +1,14 @@
 import { describe, expect, test } from "bun:test";
 import { projectId, systemId } from "@storagemaxxing/domain/Ids";
 import { compareSystems } from "../src/Compare";
-import { CATALOG, chest, DRAWER, only, REAL_DRAWER, userBox } from "./fixtures";
+import {
+  CATALOG,
+  chest,
+  DRAWER,
+  only,
+  REAL_DRAWER,
+  userPart,
+} from "./fixtures";
 
 const areas = (row: ReturnType<typeof compareSystems>[number]) =>
   row.usedArea +
@@ -15,8 +22,8 @@ describe("compareSystems", () => {
   const project = chest({
     ...REAL_DRAWER,
     drawers: 2,
-    placements: [userBox("mine", "gridfinity-2x2x4", 0, 0)],
-    constraints: [only("akromils")],
+    placedParts: [userPart("mine", "gridfinity-2x2x4", 0, 0)],
+    rules: [only("akromils")],
   });
   const rows = compareSystems(
     project,
@@ -38,7 +45,7 @@ describe("compareSystems", () => {
     expect(byId.get(systemId("gridfinity"))?.partCount).toBeGreaterThan(1);
   });
 
-  test("counts kept boxes of other systems separately", () => {
+  test("counts kept parts of other systems separately", () => {
     expect(byId.get(systemId("schaller"))).toMatchObject({
       otherPartCount: 1,
       otherUsedArea: 83_500 * 83_500,
@@ -71,7 +78,7 @@ describe("compareSystems", () => {
   test("gives the capacity and the used height", () => {
     const [row] = compareSystems(
       chest({ width: 42, depth: 42 }),
-      { kind: "surface", surfaceId: DRAWER },
+      { kind: "space", spaceId: DRAWER },
       CATALOG,
       { idSeed: "c", systemIds: [systemId("gridfinity")] },
     );

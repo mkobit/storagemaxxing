@@ -6,17 +6,12 @@ import { listBomExportRows } from "@storagemaxxing/bom/bomExport";
 import {
   groupScope,
   projectScope,
-  surfaceScope,
+  spaceScope,
   type Scope,
 } from "@storagemaxxing/domain/Scope";
-import {
-  groupId,
-  partId,
-  surfaceId,
-  systemId,
-} from "@storagemaxxing/domain/Ids";
+import { groupId, partId, spaceId, systemId } from "@storagemaxxing/domain/Ids";
 import { compareSystems } from "@storagemaxxing/fill/Compare";
-import { layoutEffects, surfaceGaps } from "@storagemaxxing/fill/Fill";
+import { layoutEffects, spaceGaps } from "@storagemaxxing/fill/Fill";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { createPlanViews, type ViewScope } from "../src/planViews";
 import type { PlanStore } from "../src/PlanStore";
@@ -41,21 +36,21 @@ const chest = async () => {
   await createNamed(tab, "Chest");
   const ids = ["A", "B", "C"].map((name) => {
     tab.actions.runCommand(addDrawer(name));
-    return projectOf(tab).surfaces.at(-1)!.id;
+    return projectOf(tab).spaces.at(-1)!.id;
   });
   tab.actions.runCommand({ kind: "addGroup", name: "Pair" });
   const pair = projectOf(tab).groups[0].id;
   ids.slice(0, 2).forEach((id) =>
     tab.actions.runCommand({
-      kind: "setSurfaceGroup",
-      surfaceId: id,
+      kind: "setSpaceGroup",
+      spaceId: id,
       groupId: pair,
     }),
   );
   [0, 5].forEach((x) =>
     tab.actions.runCommand({
-      kind: "addBox",
-      surfaceId: ids[0],
+      kind: "addPart",
+      spaceId: ids[0],
       part: {
         kind: "custom",
         width: mmToUm(40),
@@ -75,31 +70,31 @@ const scopes: readonly (readonly [
   ViewScope,
   readonly (typeof ids)[number][],
 ])[] = [
-  ["surface", { kind: "surface", surfaceId: ids[0] }, [ids[0]]],
+  ["space", { kind: "space", spaceId: ids[0] }, [ids[0]]],
   ["group", { kind: "group", groupId: pair }, ids.slice(0, 2)],
   ["project", { kind: "project", projectId: project.id }, ids],
 ];
 
-describe.each(scopes)("the views of a %s", (_name, scope, surfaces) => {
+describe.each(scopes)("the views of a %s", (_name, scope, spaces) => {
   const views = createPlanViews({ catalog: CATALOG });
 
   test("equal the pure functions", () => {
     const bom = calculateBom(project, CATALOG, scope);
-    expect(bom.rows).not.toEqual([]);
+    expect(bom.items).not.toEqual([]);
     expect(views.bom(project, scope)).toEqual(bom);
     expect(views.bomCost(project, scope)).toEqual(summarizeBomCost(bom));
     expect(views.bomCsv(project, scope)).toBe(
       formatBomCsv(listBomExportRows(bom)),
     );
 
-    const gaps = surfaces.map((id) => ({
-      surfaceId: id,
-      gaps: surfaceGaps(project, id, CATALOG, {}),
+    const gaps = spaces.map((id) => ({
+      spaceId: id,
+      gaps: spaceGaps(project, id, CATALOG, {}),
     }));
     expect(gaps[0].gaps).not.toEqual([]);
     expect(views.gaps(project, scope)).toEqual(gaps);
 
-    const conflicts = layoutEffects(project, surfaces, CATALOG);
+    const conflicts = layoutEffects(project, spaces, CATALOG);
     expect(conflicts).toMatchObject([{ reason: "overlap" }]);
     expect(views.conflicts(project, scope)).toEqual(conflicts);
 
@@ -137,8 +132,8 @@ describe("illustrative parts", () => {
     );
     expect(included.gaps(project, scope)).toEqual(
       ids.map((id) => ({
-        surfaceId: id,
-        gaps: surfaceGaps(project, id, CATALOG, { includeIllustrative: true }),
+        spaceId: id,
+        gaps: spaceGaps(project, id, CATALOG, { includeIllustrative: true }),
       })),
     );
   });
@@ -147,8 +142,8 @@ describe("illustrative parts", () => {
 describe("a repeated view", () => {
   const views = createPlanViews({ catalog: CATALOG });
   const at = (id: (typeof ids)[number]): ViewScope => ({
-    kind: "surface",
-    surfaceId: id,
+    kind: "space",
+    spaceId: id,
   });
 
   test("is the same object for the same project and an equal scope", () => {
@@ -173,8 +168,8 @@ describe("a repeated view", () => {
       partId: partId("a"),
       link: "https://example.com/a",
     });
-    tab.actions.runCommand({ kind: "removeSurface", surfaceId: ids[0] });
-    expect(views.bom(projectOf(tab), at(ids[0])).rows).toEqual([]);
+    tab.actions.runCommand({ kind: "removeSpace", spaceId: ids[0] });
+    expect(views.bom(projectOf(tab), at(ids[0])).items).toEqual([]);
     tab.actions.undo();
     expect(views.bom(projectOf(tab), at(ids[0]))).toEqual(before);
     Array.from({ length: 5 }, (_, i) => ({ ...project, name: `${i}` })).forEach(
@@ -186,10 +181,10 @@ describe("a repeated view", () => {
   test("does not mix scopes that have the same ID", () => {
     const same = "x";
     const list: readonly Scope[] = [
-      surfaceScope(surfaceId(same)),
+      spaceScope(spaceId(same)),
       groupScope(groupId(same)),
     ];
     const boms = list.map((scope) => views.bom(project, scope as ViewScope));
-    expect(boms.map((bom) => bom.scope.kind)).toEqual(["surface", "group"]);
+    expect(boms.map((bom) => bom.scope.kind)).toEqual(["space", "group"]);
   });
 });

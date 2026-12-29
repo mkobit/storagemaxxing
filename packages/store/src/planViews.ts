@@ -8,21 +8,18 @@ import { formatBomCsv } from "@storagemaxxing/bom/bomCsv";
 import { listBomExportRows } from "@storagemaxxing/bom/bomExport";
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { Gap } from "@storagemaxxing/domain/Gap";
-import type { SurfaceId, SystemId } from "@storagemaxxing/domain/Ids";
-import {
-  listScopeSurfaces,
-  type Project,
-} from "@storagemaxxing/domain/Project";
+import type { SpaceId, SystemId } from "@storagemaxxing/domain/Ids";
+import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
 import type { Scope } from "@storagemaxxing/domain/Scope";
 import {
   compareSystems,
   type SystemComparison,
 } from "@storagemaxxing/fill/Compare";
-import { layoutEffects, surfaceGaps } from "@storagemaxxing/fill/Fill";
+import { layoutEffects, spaceGaps } from "@storagemaxxing/fill/Fill";
 import type { FillCatalog } from "@storagemaxxing/fill/FillInput";
 import { cacheByProject } from "./resultCache";
 
-/** A surface, a group, or the project. */
+/** A space, a group, or the project. */
 export type ViewScope = Exclude<Scope, { readonly kind: "area" }>;
 
 export type PlanViewOptions = {
@@ -31,9 +28,9 @@ export type PlanViewOptions = {
   readonly includeIllustrative?: boolean;
 };
 
-type SurfaceGaps = {
-  readonly surfaceId: SurfaceId;
-  /** `null` when the project does not have the shape of the surface. */
+type SpaceGaps = {
+  readonly spaceId: SpaceId;
+  /** `null` when the project does not have the space type of the space. */
   readonly gaps: readonly Gap[] | null;
 };
 
@@ -42,8 +39,8 @@ export type PlanViews = {
   readonly bom: (project: Project, scope: ViewScope) => Bom;
   readonly bomCost: (project: Project, scope: ViewScope) => BomCostSummary;
   readonly bomCsv: (project: Project, scope: ViewScope) => string;
-  /** One item for each surface of the scope, in project order. */
-  readonly gaps: (project: Project, scope: ViewScope) => readonly SurfaceGaps[];
+  /** One item for each space of the scope, in project order. */
+  readonly gaps: (project: Project, scope: ViewScope) => readonly SpaceGaps[];
   /** The conflicts of the layout as it is, without a refill. */
   readonly conflicts: (
     project: Project,
@@ -57,7 +54,7 @@ export type PlanViews = {
   ) => readonly SystemComparison[];
 };
 
-/** The boxes of a comparison are not saved, so their IDs can be constant. */
+/** The parts of a comparison are not saved, so their IDs can be constant. */
 const COMPARISON_SEED = "compare";
 
 /** Two scopes with the same kind and ID are equal. */
@@ -67,16 +64,13 @@ const scopeKey = (scope: ViewScope): string => {
       return `project:${scope.projectId}`;
     case "group":
       return `group:${scope.groupId}`;
-    case "surface":
-      return `surface:${scope.surfaceId}`;
+    case "space":
+      return `space:${scope.spaceId}`;
   }
 };
 
-const surfaceIdsIn = (
-  project: Project,
-  scope: ViewScope,
-): readonly SurfaceId[] =>
-  listScopeSurfaces(project, scope).map((surface) => surface.id);
+const spaceIdsIn = (project: Project, scope: ViewScope): readonly SpaceId[] =>
+  listScopeSpaces(project, scope).map((space) => space.id);
 
 /**
  * Pure views for one catalog. Make them one time for each catalog, because the
@@ -88,7 +82,7 @@ export const createPlanViews = ({
 }: PlanViewOptions): PlanViews => {
   const boms = cacheByProject<Bom>();
   const costs = cacheByProject<BomCostSummary>();
-  const gapLists = cacheByProject<readonly SurfaceGaps[]>();
+  const gapLists = cacheByProject<readonly SpaceGaps[]>();
   const conflictLists = cacheByProject<readonly ConstraintEffect[]>();
   const comparisons = cacheByProject<readonly SystemComparison[]>();
 
@@ -105,16 +99,16 @@ export const createPlanViews = ({
       formatBomCsv(listBomExportRows(bom(project, scope))),
     gaps: (project, scope) =>
       gapLists(project, scopeKey(scope), () =>
-        surfaceIdsIn(project, scope).map((surfaceId) => ({
-          surfaceId,
-          gaps: surfaceGaps(project, surfaceId, catalog, {
+        spaceIdsIn(project, scope).map((spaceId) => ({
+          spaceId,
+          gaps: spaceGaps(project, spaceId, catalog, {
             includeIllustrative,
           }),
         })),
       ),
     conflicts: (project, scope) =>
       conflictLists(project, scopeKey(scope), () =>
-        layoutEffects(project, surfaceIdsIn(project, scope), catalog),
+        layoutEffects(project, spaceIdsIn(project, scope), catalog),
       ),
     comparison: (project, scope, systemIds) =>
       comparisons(
