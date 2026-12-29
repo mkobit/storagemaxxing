@@ -1,8 +1,10 @@
 import type { ParamError } from "@storagemaxxing/catalog/validateParams";
 import type {
   AreaId,
+  PackId,
   PartId,
   PlacedPartId,
+  RuleId,
   SpaceId,
   SystemId,
 } from "@storagemaxxing/domain/Ids";
@@ -17,7 +19,9 @@ export type TargetEntity =
   | "obstruction"
   | "gridInstallation"
   | "placedPart"
-  | "rule";
+  | "rule"
+  | "inventoryItem"
+  | "importedSystem";
 
 type FailureDetail =
   /** The data does not agree with `PlanCommandSchema`. */
@@ -63,6 +67,27 @@ type FailureDetail =
       readonly reason: "areas-not-a-rectangle";
       readonly areaIds: readonly AreaId[];
     }
+  /** `needed` is the number of placed parts that the command would give. */
+  | {
+      readonly reason: "above-inventory-count";
+      readonly parts: readonly {
+        readonly partId: PartId;
+        readonly count: number;
+        readonly needed: number;
+      }[];
+    }
+  | { readonly reason: "unknown-pack"; readonly packId: PackId }
+  /** The project has an imported system with this ID. */
+  | { readonly reason: "system-exists"; readonly systemId: SystemId }
+  /** Remove these parts and rules first, or change them. */
+  | {
+      readonly reason: "system-in-use";
+      readonly systemId: SystemId;
+      readonly placedPartIds: readonly PlacedPartId[];
+      readonly ruleIds: readonly RuleId[];
+    }
+  /** The user cannot change the size of a built-in part. */
+  | { readonly reason: "not-imported"; readonly partId: PartId }
   /** The project after the command is not consistent. */
   | {
       readonly reason: "inconsistent-project";

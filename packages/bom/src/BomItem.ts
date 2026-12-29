@@ -1,7 +1,7 @@
-import type { CatalogLink } from "@storagemaxxing/catalog/CatalogLink";
-import type { CatalogPrice } from "@storagemaxxing/catalog/CatalogPrice";
-import type { DimensionEvidence } from "@storagemaxxing/catalog/Evidence";
-import type { ParamSpec } from "@storagemaxxing/catalog/ParamSpec";
+import type { CatalogLink } from "@storagemaxxing/domain/CatalogLink";
+import type { CatalogPrice } from "@storagemaxxing/domain/CatalogPrice";
+import type { DimensionEvidence } from "@storagemaxxing/domain/Evidence";
+import type { ParamSpec } from "@storagemaxxing/domain/ParamSpec";
 import type { PartColor } from "@storagemaxxing/domain/Colors";
 import type { PartId } from "@storagemaxxing/domain/Ids";
 import type { ParamValue } from "@storagemaxxing/domain/PlacedPart";

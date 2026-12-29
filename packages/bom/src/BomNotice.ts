@@ -1,4 +1,4 @@
-import type { HardwareRule } from "@storagemaxxing/catalog/HardwareRule";
+import type { HardwareRule } from "@storagemaxxing/domain/HardwareRule";
 import type {
   GridId,
   GridInstallationId,

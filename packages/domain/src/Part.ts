@@ -1,7 +1,7 @@
 import { z } from "zod";
-import { GridIdSchema, PortIdSchema } from "@storagemaxxing/domain/Ids";
-import { UmPointSchema } from "@storagemaxxing/domain/GridInstallation";
-import { RotationQuarterTurnsSchema } from "@storagemaxxing/domain/PlacedPart";
+import { GridIdSchema, PortIdSchema } from "./Ids";
+import { UmPointSchema } from "./GridInstallation";
+import { RotationQuarterTurnsSchema } from "./PlacedPart";
 import { OutlineSchema } from "@storagemaxxing/geometry/Outline";
 import { catalogEntryShape } from "./catalogEntry";
 import { PositiveLengthSchema } from "./CatalogLength";

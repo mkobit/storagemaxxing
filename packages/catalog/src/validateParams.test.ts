@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
-import { ParamSpecSchema, ParamSpecsSchema } from "./ParamSpec";
+import {
+  ParamSpecSchema,
+  ParamSpecsSchema,
+} from "@storagemaxxing/domain/ParamSpec";
 import {
   validateParams,
   type ParamError,

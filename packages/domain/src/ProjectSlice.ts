@@ -3,11 +3,16 @@ import { RuleSchema } from "./Rules";
 import {
   RuleIdSchema,
   GroupIdSchema,
+  InventoryItemIdSchema,
   PartIdSchema,
   SpaceIdSchema,
   SpaceTypeIdSchema,
+  SystemIdSchema,
 } from "./Ids";
-import { PartLinkSchema, type PartLinks } from "./PartLinks";
+import { ImportedSystemSchema } from "./ImportedSystem";
+import { InventoryItemSchema } from "./Inventory";
+import { PartLinkSchema } from "./PartLinks";
+import { PartLookSchema } from "./PartLook";
 import {
   DisplayUnitSchema,
   GroupSchema,
@@ -66,6 +71,19 @@ export const ProjectSliceSchema = z
       .record(PartIdSchema, PartLinkSchema.nullable())
       .readonly()
       .optional(),
+    importedSystems: entityChangesSchema(
+      ImportedSystemSchema,
+      SystemIdSchema,
+    ).optional(),
+    inventory: entityChangesSchema(
+      InventoryItemSchema,
+      InventoryItemIdSchema,
+    ).optional(),
+    /** By part ID. `null` means that the type has no look. */
+    partLooks: z
+      .record(PartIdSchema, PartLookSchema.nullable())
+      .readonly()
+      .optional(),
   })
   .readonly();
 
@@ -97,15 +115,16 @@ const applyEntities = <T extends Identified>(
   return [...ids].map((id) => merged.get(id)).filter(isPresent);
 };
 
-const applyPartLinks = (
-  current: PartLinks,
-  changes: ProjectSlice["partLinks"],
-): PartLinks =>
+/** Values by part ID, for example links. */
+const applyRecord = <T>(
+  current: Readonly<Record<string, T>>,
+  changes: Readonly<Record<string, T | null>> | undefined,
+): Readonly<Record<string, T>> =>
   changes === undefined
     ? current
     : Object.fromEntries(
-        Object.entries({ ...current, ...changes }).flatMap(([id, link]) =>
-          typeof link === "string" ? [[id, link]] : [],
+        Object.entries<T | null>({ ...current, ...changes }).flatMap(
+          ([id, value]) => (value === null ? [] : [[id, value]]),
         ),
       );
 
@@ -124,7 +143,13 @@ export const applyProjectSlice = (
   spaceTypes: applyEntities(project.spaceTypes, slice.spaceTypes),
   spaces: applyEntities(project.spaces, slice.spaces),
   rules: applyEntities(project.rules, slice.rules),
-  partLinks: applyPartLinks(project.partLinks, slice.partLinks),
+  partLinks: applyRecord(project.partLinks, slice.partLinks),
+  importedSystems: applyEntities(
+    project.importedSystems,
+    slice.importedSystems,
+  ),
+  inventory: applyEntities(project.inventory, slice.inventory),
+  partLooks: applyRecord(project.partLooks, slice.partLooks),
 });
 
 const diffEntities = <T extends Identified>(
@@ -152,17 +177,17 @@ const diffEntities = <T extends Identified>(
     : { before: side(old, before), after: side(next, after) };
 };
 
-const diffPartLinks = (
-  before: PartLinks,
-  after: PartLinks,
-): SnapshotDelta<NonNullable<ProjectSlice["partLinks"]>> | undefined => {
-  const old = new Map<string, string>(Object.entries(before));
-  const next = new Map<string, string>(Object.entries(after));
+const diffRecord = <T>(
+  before: Readonly<Record<string, T>>,
+  after: Readonly<Record<string, T>>,
+): SnapshotDelta<Readonly<Record<string, T | null>>> | undefined => {
+  const old = new Map<string, T>(Object.entries(before));
+  const next = new Map<string, T>(Object.entries(after));
   const changed = [...new Set([...old.keys(), ...next.keys()])].filter(
-    (id) => old.get(id) !== next.get(id),
+    (id) => !isSameData(old.get(id), next.get(id)),
   );
-  const side = (links: ReadonlyMap<string, string>) =>
-    Object.fromEntries(changed.map((id) => [id, links.get(id) ?? null]));
+  const side = (values: ReadonlyMap<string, T>) =>
+    Object.fromEntries(changed.map((id) => [id, values.get(id) ?? null]));
   return changed.length === 0
     ? undefined
     : { before: side(old), after: side(next) };
@@ -174,6 +199,21 @@ const diffSettings = (from: Project, to: Project): ProjectSlice => ({
     ? {}
     : { displayUnit: from.displayUnit }),
 });
+
+const diffTypes = (
+  before: Project,
+  after: Project,
+): SnapshotDelta<ProjectSlice> => {
+  const systems = diffEntities(before.importedSystems, after.importedSystems);
+  const inventory = diffEntities(before.inventory, after.inventory);
+  const looks = diffRecord(before.partLooks, after.partLooks);
+  const sideOf = (side: keyof SnapshotDelta<unknown>): ProjectSlice => ({
+    ...(systems && { importedSystems: systems[side] }),
+    ...(inventory && { inventory: inventory[side] }),
+    ...(looks && { partLooks: looks[side] }),
+  });
+  return { before: sideOf("before"), after: sideOf("after") };
+};
 
 /**
  * The delta between two versions of one project. It contains only what changed.
@@ -187,7 +227,8 @@ export const diffProjects = (
   const spaceTypes = diffEntities(before.spaceTypes, after.spaceTypes);
   const spaces = diffEntities(before.spaces, after.spaces);
   const rules = diffEntities(before.rules, after.rules);
-  const links = diffPartLinks(before.partLinks, after.partLinks);
+  const links = diffRecord(before.partLinks, after.partLinks);
+  const types = diffTypes(before, after);
   const sideOf = (
     side: keyof SnapshotDelta<unknown>,
     settings: ProjectSlice,
@@ -198,6 +239,7 @@ export const diffProjects = (
     ...(spaces && { spaces: spaces[side] }),
     ...(rules && { rules: rules[side] }),
     ...(links && { partLinks: links[side] }),
+    ...types[side],
   });
   return {
     before: sideOf("before", diffSettings(before, after)),

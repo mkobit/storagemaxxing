@@ -2,7 +2,9 @@
 
 ## Responsibility
 
-This package contains the schemas for systems, grids, grid tiles, and parts, their built-in data, pure lookup functions, and parameter validation. The legacy `BinSpec` catalogs stay beside them until the cutover.
+This package contains the built-in systems, parts, grids, and grid tiles, the schemas of a grid and a grid tile, pure lookup functions, and parameter validation. The schemas of a system, a part, and a pack are in `domain/`, because a project saves the systems that the user imports. The legacy `BinSpec` catalogs stay beside them until the cutover.
+
+`projectCatalog` joins the built-in catalog and the imported systems of a project. Give its result to each lookup and calculation, and do not join them in another place.
 
 The new types use integer `Micrometres`, one `clearancePerSide` convention, `attribution`, and an evidence status. Do not present `illustrative` or `unverified` data as vendor facts. It has no layout planning, no BOM totals, no React, and no browser APIs.
 
@@ -13,29 +15,13 @@ AKROMILS_CATALOG
 AKROMILS_PARTS
 AKROMILS_SYSTEM
 ALL_BINS
-Attribution
-AttributionSchema
 BUILTIN_GRIDS
 BUILTIN_GRID_TILES
 BUILTIN_PARTS
 BUILTIN_SYSTEMS
 BinId
 BinSpec
-CatalogLink
-CatalogLinkSchema
-CatalogPrice
-CatalogPriceSchema
 CatalogSource
-ChannelPart
-ChannelPartSchema
-ContainerPart
-ContainerPartSchema
-DimensionEvidence
-DimensionEvidenceSchema
-DividerPart
-DividerPartSchema
-EvidenceStatus
-EvidenceStatusSchema
 FootprintCatalog
 GOLDEN_PATH_STARTER_BIN_IDS
 GOLDEN_PATH_SYSTEM
@@ -51,14 +37,7 @@ GridCombination
 GridSchema
 GridTile
 GridTileSchema
-HardwareItem
-HardwareItemSchema
-HardwareRule
-HardwareRuleSchema
-HolderPart
-HolderPartSchema
 InstallationRequirement
-NonNegativeLengthSchema
 OPENGRID_CATALOG
 OPENGRID_GRID
 OPENGRID_PARTS
@@ -66,16 +45,9 @@ OPENGRID_SYSTEM
 OPENGRID_TILES
 ParamError
 ParamErrorReason
-ParamSpec
-ParamSpecSchema
-ParamSpecs
-ParamSpecsSchema
 ParamValidation
-Part
 PartIdSchema
-PartSchema
 PlacedPartFootprint
-PositiveLengthSchema
 SCHALLER_CATALOG
 SCHALLER_PARTS
 SCHALLER_PART_0
@@ -89,11 +61,8 @@ SCHALLER_PART_7
 SCHALLER_SYSTEM
 StorageSystem
 StorageSystemSchema
-System
-SystemSchema
 binId
 binsForDepth
-catalogEntryShape
 clearanceFromTotal
 createBasePartSchema
 createPartDimensionsSchema
@@ -101,11 +70,13 @@ findBinById
 findGridById
 findGridPitch
 findGridTileById
+findPackById
 findPartById
 findSystemById
 occupiedLength
 partsForSystems
 placedPartFootprint
+projectCatalog
 validateParams
 ```
 

@@ -31,6 +31,15 @@ const layoutInputs = (project: Project, id: SpaceId) => {
       maxAllowedHeight,
     ]),
     layout: space.layout,
+    // A new part or a corrected size can change the layout of each space.
+    importedParts: project.importedSystems.flatMap(({ parts }) =>
+      parts.map(({ id, size, clearancePerSide, gridFootprint }) => [
+        id,
+        size,
+        clearancePerSide,
+        gridFootprint,
+      ]),
+    ),
     rules: project.rules
       .filter((rule) => coversSpace(project, space, rule))
       .map(({ scope, strength, content }) => [scope, strength, content]),

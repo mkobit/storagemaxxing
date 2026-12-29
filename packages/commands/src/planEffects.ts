@@ -1,3 +1,4 @@
+import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
 import { listKeepAtLeastTotals, type Rule } from "@storagemaxxing/domain/Rules";
 import type {
   ConstraintEffect,
@@ -84,7 +85,10 @@ const gapAreas = (
   id: SpaceId,
   { catalog, includeIllustrative }: LayoutView,
 ): readonly number[] => {
-  const gaps = spaceGaps(project, id, catalog, { includeIllustrative }) ?? [];
+  const gaps =
+    spaceGaps(project, id, projectCatalog(project, catalog), {
+      includeIllustrative,
+    }) ?? [];
   return GAP_REASON_PRECEDENCE.map((reason) =>
     gaps
       .filter((gap) => gap.reason === reason)
@@ -145,8 +149,9 @@ const rulesInForce = (
 const constraintEffects = (
   project: Project,
   spaceIds: readonly SpaceId[],
-  { catalog }: LayoutView,
+  view: LayoutView,
 ): readonly ConstraintEffect[] => {
+  const catalog = projectCatalog(project, view.catalog);
   // A rule can be met here and broken on another space of its scope.
   const broken = new Set(
     layoutEffects(

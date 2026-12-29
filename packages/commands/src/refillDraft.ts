@@ -1,3 +1,4 @@
+import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
 import type { SpaceId } from "@storagemaxxing/domain/Ids";
 import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
 import { fillSpaceList } from "@storagemaxxing/fill/Fill";
@@ -31,7 +32,7 @@ export const refillDraft = (
   const { spaces: fills } = fillSpaceList(
     project,
     refillIds(before, draft),
-    catalog,
+    projectCatalog(project, catalog),
     { idSeed, includeIllustrative },
   );
   return {

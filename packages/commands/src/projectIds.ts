@@ -10,6 +10,7 @@ const usedIds = (project: Project): ReadonlySet<string> =>
     ...idsOf(project.spaceTypes),
     ...idsOf(project.spaces),
     ...idsOf(project.rules),
+    ...idsOf(project.inventory),
     ...project.spaces.flatMap(({ areas, obstructions, layout }) => [
       ...idsOf(areas),
       ...idsOf(obstructions),

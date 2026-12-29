@@ -4,15 +4,18 @@ import {
   mulUm,
   subUm,
 } from "@storagemaxxing/geometry/Micrometres";
-import type { Attribution } from "./Attribution";
-import type { CatalogLink } from "./CatalogLink";
+import type { Attribution } from "@storagemaxxing/domain/Attribution";
+import type { CatalogLink } from "@storagemaxxing/domain/CatalogLink";
 import { clearanceFromTotal } from "./Clearance";
 import { GridSchema, type Grid } from "./Grid";
 import { GRID_COMBINATIONS } from "./gridCombinations";
 import { GridTileSchema, type GridTile } from "./GridTile";
-import { HardwareRuleSchema, type HardwareRule } from "./HardwareRule";
-import { ContainerPartSchema, type Part } from "./Part";
-import { SystemSchema, type System } from "./System";
+import {
+  HardwareRuleSchema,
+  type HardwareRule,
+} from "@storagemaxxing/domain/HardwareRule";
+import { ContainerPartSchema, type Part } from "@storagemaxxing/domain/Part";
+import { SystemSchema, type System } from "@storagemaxxing/domain/System";
 
 const PRINTABLES_URL =
   "https://www.printables.com/model/1214361-opengrid-walldesk-mounting-framework-and-ecosystem";
@@ -57,6 +60,7 @@ export const OPENGRID_SYSTEM: System = SystemSchema.parse({
   attribution: ATTRIBUTION,
   gridIds: [OPENGRID_GRID.id],
   hardware: [],
+  packs: [],
   links: LINKS,
 });
 

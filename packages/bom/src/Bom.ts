@@ -1,5 +1,6 @@
 import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
-import type { DisplayUnit } from "@storagemaxxing/domain/Planning";
+import { placedPartLook } from "@storagemaxxing/domain/PartLook";
+import type { DisplayUnit, Space } from "@storagemaxxing/domain/Planning";
 import type { BomCatalog } from "./BomCatalog";
 import type { BomNotice } from "./BomNotice";
 import type { BomItem } from "./BomItem";
@@ -22,13 +23,29 @@ const unique = (notices: readonly BomNotice[]): readonly BomNotice[] => [
   ).values(),
 ];
 
+/** Give each placed part the look of its type, so that its color counts. */
+const withTypeLooks = (space: Space, { partLooks }: Project): Space => ({
+  ...space,
+  layout: {
+    ...space.layout,
+    placedParts: space.layout.placedParts.map((placedPart) => ({
+      ...placedPart,
+      ...placedPartLook(placedPart, partLooks),
+    })),
+  },
+});
+
 export const calculateBom = (
   project: Project,
   catalog: BomCatalog,
   scope: BomScope,
 ): Bom => {
   const contributions = listScopeSpaces(project, scope).map((space) =>
-    spaceContribution(space, catalog, project.partLinks),
+    spaceContribution(
+      withTypeLooks(space, project),
+      catalog,
+      project.partLinks,
+    ),
   );
   return {
     scope,

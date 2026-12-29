@@ -1,11 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { GridTileSchema } from "./GridTile";
-import type { CatalogPrice } from "./CatalogPrice";
+import type { CatalogPrice } from "../src/CatalogPrice";
 import {
   HardwareItemSchema,
   HardwareRuleSchema,
   type HardwareItem,
-} from "./HardwareRule";
+} from "../src/HardwareRule";
 import {
   ChannelPartSchema,
   DividerPartSchema,
@@ -14,7 +13,7 @@ import {
   type ChannelPart,
   type DividerPart,
   type HolderPart,
-} from "./Part";
+} from "../src/Part";
 
 const shared = {
   id: "fixture-part",
@@ -122,19 +121,6 @@ describe("HardwareItemSchema", () => {
         price: { ...price, amountCents: 0.5 },
       }).success,
     ).toBe(false);
-  });
-});
-
-describe("GridTileSchema", () => {
-  test("accepts a tile, which is not one of the four part kinds", () => {
-    const tile = {
-      ...shared,
-      kind: "gridTile",
-      gridId: "fixture-grid",
-      thickness: 4_000,
-    };
-    expect(GridTileSchema.safeParse(tile).success).toBe(true);
-    expect(PartSchema.safeParse(tile).success).toBe(false);
   });
 });
 

@@ -51,6 +51,15 @@ export const PartIdSchema = nonEmptyId.brand("PartId");
 export type PartId = z.infer<typeof PartIdSchema>;
 export const partId = (value: string): PartId => PartIdSchema.parse(value);
 
+export const PackIdSchema = nonEmptyId.brand("PackId");
+export type PackId = z.infer<typeof PackIdSchema>;
+export const packId = (value: string): PackId => PackIdSchema.parse(value);
+
+export const InventoryItemIdSchema = nonEmptyId.brand("InventoryItemId");
+export type InventoryItemId = z.infer<typeof InventoryItemIdSchema>;
+export const inventoryItemId = (value: string): InventoryItemId =>
+  InventoryItemIdSchema.parse(value);
+
 export const PlacedPartIdSchema = nonEmptyId.brand("PlacedPartId");
 export type PlacedPartId = z.infer<typeof PlacedPartIdSchema>;
 export const placedPartId = (value: string): PlacedPartId =>

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { GridIdSchema } from "@storagemaxxing/domain/Ids";
-import { catalogEntryShape } from "./catalogEntry";
-import { PositiveLengthSchema } from "./CatalogLength";
+import { catalogEntryShape } from "@storagemaxxing/domain/catalogEntry";
+import { PositiveLengthSchema } from "@storagemaxxing/domain/CatalogLength";
 
 /**
  * A board or baseplate that provides a grid; `GridInstallation.tilePartId`

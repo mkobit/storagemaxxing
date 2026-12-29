@@ -1,4 +1,4 @@
-import type { CatalogPrice } from "@storagemaxxing/catalog/CatalogPrice";
+import type { CatalogPrice } from "@storagemaxxing/domain/CatalogPrice";
 import type { Bom } from "./Bom";
 import type { BomScope } from "./BomScope";
 

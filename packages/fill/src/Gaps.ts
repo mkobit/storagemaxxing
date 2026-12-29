@@ -1,4 +1,4 @@
-import type { ContainerPart } from "@storagemaxxing/catalog/Part";
+import type { ContainerPart } from "@storagemaxxing/domain/Part";
 import type { Gap, GapReason } from "@storagemaxxing/domain/Gap";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { allowedContainers } from "./AllowedParts";

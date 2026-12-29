@@ -1,5 +1,5 @@
-import type { Part } from "@storagemaxxing/catalog/Part";
-import type { ParamSpecs } from "@storagemaxxing/catalog/ParamSpec";
+import type { Part } from "@storagemaxxing/domain/Part";
+import type { ParamSpecs } from "@storagemaxxing/domain/ParamSpec";
 import { findPartById } from "@storagemaxxing/catalog/catalogLookup";
 import { validateParams } from "@storagemaxxing/catalog/validateParams";
 import type { PartColor } from "@storagemaxxing/domain/Colors";

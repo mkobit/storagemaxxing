@@ -57,6 +57,9 @@ describe("share payload", () => {
   test("does not depend on property order", () => {
     const plan = chestProject();
     const reversed = {
+      partLooks: plan.partLooks,
+      inventory: plan.inventory,
+      importedSystems: plan.importedSystems,
       rules: plan.rules,
       partLinks: plan.partLinks,
       spaces: plan.spaces,

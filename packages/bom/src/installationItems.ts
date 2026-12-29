@@ -1,6 +1,6 @@
 import type { Grid } from "@storagemaxxing/catalog/Grid";
 import type { GridTile } from "@storagemaxxing/catalog/GridTile";
-import type { HardwareRule } from "@storagemaxxing/catalog/HardwareRule";
+import type { HardwareRule } from "@storagemaxxing/domain/HardwareRule";
 import {
   findGridById,
   findGridTileById,

@@ -1,4 +1,4 @@
-import type { ContainerPart, Part } from "@storagemaxxing/catalog/Part";
+import type { ContainerPart, Part } from "@storagemaxxing/domain/Part";
 import { isSystemAllowed } from "@storagemaxxing/domain/Rules";
 import type { AreaId } from "@storagemaxxing/domain/Ids";
 import type { Project } from "@storagemaxxing/domain/Project";

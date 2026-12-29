@@ -17,14 +17,17 @@ import {
   partsForSystems,
 } from "./catalogLookup";
 import { occupiedLength } from "./Clearance";
-import type { DimensionEvidence, EvidenceStatus } from "./Evidence";
+import type {
+  DimensionEvidence,
+  EvidenceStatus,
+} from "@storagemaxxing/domain/Evidence";
 import { GRIDFINITY_CATALOG } from "./gridfinity";
 import { GridSchema } from "./Grid";
 import { GridTileSchema } from "./GridTile";
 import { OPENGRID_CATALOG } from "./opengrid";
-import { PartSchema, type ContainerPart } from "./Part";
+import { PartSchema, type ContainerPart } from "@storagemaxxing/domain/Part";
 import { SCHALLER_CATALOG } from "./schaller";
-import { SystemSchema } from "./System";
+import { SystemSchema } from "@storagemaxxing/domain/System";
 import { validateParams } from "./validateParams";
 
 const containers = BUILTIN_PARTS.filter(

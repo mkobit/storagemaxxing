@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-This package contains the immutable planning data model, discriminated unions, invariants, pure scope/rule resolution, project validation, project deltas, and the event history described in `docs/domain-model.md` and `docs/core-architecture.md`. It has no packing algorithms, no catalog data, no persistence, no React, and no browser APIs.
+This package contains the immutable planning data model, discriminated unions, invariants, pure scope/rule resolution, the schemas of a system, a part, and a pack, the inventory and its counts, project validation, project deltas, and the event history described in `docs/domain-model.md` and `docs/core-architecture.md`. It has no packing algorithms, no built-in catalog data, no persistence, no React, and no browser APIs.
 
 ## Rules
 
@@ -10,6 +10,10 @@ This package contains the immutable planning data model, discriminated unions, i
 - Hard and soft `allowedSystems` rules resolve separately. A soft rule sets only the order to try systems. With the same kind, strength, and scope, the later rule wins.
 - A `keepAtLeast` count is a total for the spaces of the rule scope.
 - A `ProjectSlice` holds only the changed entities, by ID; `null` means that the entity does not exist on that side. Use `diffProjects` to make a delta.
+- An imported ID starts with `import:`, and `ImportedSystemSchema` requires it. No built-in ID starts with it, so an import cannot replace built-in data. Make these IDs with `importedSystemId`, `importedPartId`, and `importedPackId`.
+- A size of an imported part is `listing` or `measured`. The schema refuses `verified`.
+- `listPartCounts` gives the count, used, and left number of each part in the inventory. A part that is not in its result has no limit.
+- A link of a catalog entry can come from a shared link, so each one is `http` or `https`.
 - `validateProject` reports problems and does not repair data. `diffProjects` needs unique IDs.
 
 ## Type Ownership
@@ -21,14 +25,22 @@ AreaId
 AreaIdSchema
 AreaSchema
 AreaScopeSchema
+Attribution
+AttributionSchema
 CableHop
 CableHopSchema
 CableRoute
 CableRouteId
 CableRouteIdSchema
 CableRouteSchema
+CatalogLink
+CatalogLinkSchema
 CatalogPlacedPart
 CatalogPlacedPartSchema
+CatalogPrice
+CatalogPriceSchema
+ChannelPart
+ChannelPartSchema
 ConflictReason
 ConflictReasonSchema
 Connection
@@ -46,13 +58,19 @@ RuleSchema
 RuleStrength
 RuleStrengthSchema
 ConstraintTarget
+ContainerPart
+ContainerPartSchema
 CustomPlacedPart
 CustomPlacedPartSchema
 DEFAULT_PLACED_PART_SETTINGS
+DimensionEvidence
+DimensionEvidenceSchema
 DisplayUnit
 DisplayUnitSchema
 DividerId
 DividerIdSchema
+DividerPart
+DividerPartSchema
 DividerSegment
 DividerSegmentSchema
 EMPTY_HISTORY
@@ -61,6 +79,8 @@ EventDeltaSchema
 EventId
 EventIdSchema
 EventSchema
+EvidenceStatus
+EvidenceStatusSchema
 FixedPosition
 GAP_REASON_PRECEDENCE
 Gap
@@ -78,8 +98,25 @@ GroupId
 GroupIdSchema
 GroupSchema
 GroupScopeSchema
+HardwareItem
+HardwareItemSchema
+HardwareRule
+HardwareRuleSchema
 HexColor
 HexColorSchema
+HolderPart
+HolderPartSchema
+ImportUse
+ImportedPart
+ImportedSystem
+ImportedSystemSchema
+InventoryCountSchema
+InventoryItem
+InventoryItemId
+InventoryItemIdSchema
+InventoryItemSchema
+InventoryType
+InventoryTypeSchema
 KeepAtLeastRule
 KeepAtLeastContentSchema
 KeepTogetherSetting
@@ -88,21 +125,39 @@ KeepTogetherGroupId
 KeepTogetherGroupIdSchema
 Layout
 LayoutSchema
+MAX_COUNT
 MAX_HISTORY_EVENTS
+MissingImportIssue
+NonNegativeLengthSchema
 Obstruction
 ObstructionId
 ObstructionIdSchema
 ObstructionSchema
 OriginSchema
+Pack
+PackId
+PackIdSchema
+PackSchema
+ParamSpec
+ParamSpecSchema
+ParamSpecs
+ParamSpecsSchema
 ParamValue
 ParamValueSchema
+Part
 PartColor
 PartColorSchema
+PartCount
 PartId
 PartIdSchema
 PartLinkSchema
 PartLinks
 PartLinksSchema
+PartLook
+PartLookSchema
+PartLooks
+PartLooksSchema
+PartSchema
 PlacedPart
 PlacedPartSettings
 PlacedPartSettingsSchema
@@ -115,6 +170,7 @@ PortId
 PortIdSchema
 PortRef
 PortRefSchema
+PositiveLengthSchema
 PrintBedSplitStrategy
 PrintBedSplitStrategySchema
 Project
@@ -149,8 +205,10 @@ SpaceType
 SpaceTypeId
 SpaceTypeIdSchema
 SpaceTypeSchema
+System
 SystemId
 SystemIdSchema
+SystemSchema
 UmPoint
 UmPointSchema
 appendEvent
@@ -159,6 +217,7 @@ areaId
 areaScope
 cableRouteId
 capHistory
+catalogEntryShape
 connectionId
 ruleId
 createEmptyLayout
@@ -169,6 +228,7 @@ createUmPoint
 customPlacedPartFootprint
 diffProjects
 dividerId
+drawerBins
 eventId
 findSpaceScopeContext
 gapReasonRank
@@ -179,10 +239,17 @@ groupId
 groupScope
 hasScopeTarget
 hasUniqueEventIds
+importedPackId
+importedPartId
+importedSystemId
+importedSystemOf
+inventoryItemId
 isCatalogPlacedPart
 isCursorInRange
 isCustomPlacedPart
 isGridKeptOnRefill
+isIdInSystem
+isImportedId
 isKeptOnRefill
 isSameData
 isSystemAllowed
@@ -190,12 +257,17 @@ isValidCableRoute
 isValidDividerSegment
 isWastedGap
 keepTogetherGroupId
+listImportUses
 listKeepAtLeastTotals
+listPartCounts
 listScopeSpaces
+missingImportIssues
 obstructionId
 orderSystemsByPreference
+packId
 partId
 placedPartId
+placedPartLook
 portId
 projectId
 projectScope

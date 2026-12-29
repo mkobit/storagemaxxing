@@ -4,14 +4,14 @@ import {
   mulUm,
   subUm,
 } from "@storagemaxxing/geometry/Micrometres";
-import type { Attribution } from "./Attribution";
-import type { CatalogLink } from "./CatalogLink";
+import type { Attribution } from "@storagemaxxing/domain/Attribution";
+import type { CatalogLink } from "@storagemaxxing/domain/CatalogLink";
 import { clearanceFromTotal } from "./Clearance";
 import { GridSchema, type Grid } from "./Grid";
 import { GRID_COMBINATIONS } from "./gridCombinations";
 import { GridTileSchema, type GridTile } from "./GridTile";
-import { ContainerPartSchema, type Part } from "./Part";
-import { SystemSchema, type System } from "./System";
+import { ContainerPartSchema, type Part } from "@storagemaxxing/domain/Part";
+import { SystemSchema, type System } from "@storagemaxxing/domain/System";
 
 const ATTRIBUTION: Attribution = {
   author: "Zack Freedman (system), Kenneth Hodson (Gridfinity Rebuilt CAD)",
@@ -47,6 +47,7 @@ export const GRIDFINITY_SYSTEM: System = SystemSchema.parse({
   attribution: ATTRIBUTION,
   gridIds: [GRIDFINITY_GRID.id],
   hardware: [],
+  packs: [],
   links: LINKS,
 });
 
