@@ -79,6 +79,7 @@ export const SpaceSwitcher: React.FC<SpaceSwitcherProps> = ({
         <Panel
           variant="raised"
           padding="none"
+          role="group"
           aria-label="Spaces"
           data-testid="space-switcher-menu"
           className={styles.menu}

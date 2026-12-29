@@ -306,6 +306,8 @@ export const ConstraintEditorPanel: React.FC = () => {
                   key={c.binId}
                   variant="panel"
                   padding="sm"
+                  role="group"
+                  aria-label={binName}
                   data-testid={`constraint-row-${c.binId}`}
                 >
                   <ConstraintRow

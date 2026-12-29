@@ -247,6 +247,12 @@ function buildResolveElementsFn(): string {
           return 'ul, ol, [role="list"]';
         case "tab":
           return '[role="tab"]';
+        case "row":
+          return 'tr, [role="row"]';
+        case "cell":
+          return 'td, [role="cell"]';
+        case "spinbutton":
+          return 'input[type="number"], [role="spinbutton"]';
         case "tablist":
           return '[role="tablist"]';
         case "dialog":

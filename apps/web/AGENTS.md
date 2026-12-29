@@ -37,4 +37,7 @@ For a UX review, use the `ux-review` skill.
 - Style components with CSS Modules and the tokens in `src/styles/tokens.css`. The app does not use Tailwind.
 - Keep business logic out of components. Put it in the packages or the store.
 - Add or update a test in `e2e/` for each user-facing feature. Prefer it to an isolated component test, because it checks the UI, store, and solver together.
+- Journey tests (`e2e/journey-*.spec.ts`) and screenshot recipes find elements as a user does: by role and accessible name, by label, or by visible text. Do not use a test id or a CSS selector in them. `compare` runs the recipes of the new code against an older build, which can have other ids.
+- When an element has no accessible name, add a correct name to the markup. Do not add a test id for it.
+- Older specs still use test ids. Do not add more.
 - To get an exact bin count in a test, set Min and Max to the same value. Without Max, automatic fill adds more bins.
