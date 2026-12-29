@@ -261,6 +261,7 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
   onSelectAndCustomize,
 }) => {
   const [expanded, setExpanded] = useState(false);
+  const titleId = useId();
   const { metrics, placedCounts, preview } = resolveCardData(
     resolution,
     template,
@@ -271,10 +272,14 @@ export const StrategyCard: React.FC<StrategyCardProps> = ({
     <Panel
       variant="glass"
       padding="md"
+      role="group"
+      aria-labelledby={titleId}
       data-testid={`strategy-card-${system}`}
       className={styles.card}
     >
-      <h3 className={styles.title}>{SYSTEM_LABELS[system]}</h3>
+      <h3 id={titleId} className={styles.title}>
+        {SYSTEM_LABELS[system]}
+      </h3>
       <dl className={styles.metrics}>
         <div>
           <dt className={styles.metricLabel}>Cost</dt>
