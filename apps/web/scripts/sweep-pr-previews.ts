@@ -1,7 +1,7 @@
-export const PREVIEW_WORKER_PREFIX = "storagemaxxing-web-pr-";
+export const PREVIEW_WORKER_PREFIX = "storagemaxxing-pr-";
 export const DEFAULT_TTL_DAYS = 7;
 
-const PREVIEW_WORKER_PATTERN = /^storagemaxxing-web-pr-(\d+)$/;
+const PREVIEW_WORKER_PATTERN = /^storagemaxxing-pr-(\d+)$/;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 export interface CloudflareWorkerScript {

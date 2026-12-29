@@ -293,7 +293,7 @@ jobs:
         id: deploy
         run: |
           set -euo pipefail
-          worker_name="storagemaxxing-web-pr-${{ github.event.pull_request.number }}"
+          worker_name="storagemaxxing-pr-${{ github.event.pull_request.number }}"
           output_file="$(mktemp)"
           WRANGLER_OUTPUT_FILE_PATH="$output_file" bun run --cwd apps/web preview:deploy --name "$worker_name"
           echo "output_file=$output_file" >> "$GITHUB_OUTPUT"

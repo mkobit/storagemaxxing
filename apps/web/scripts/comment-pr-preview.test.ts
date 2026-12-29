@@ -13,33 +13,31 @@ describe("comment-pr-preview", () => {
     it("extracts target URL from wrangler deploy ND-JSON output", () => {
       const output = JSON.stringify({
         type: "deploy",
-        targets: [
-          "https://storagemaxxing-web-pr-42.mkobit-cloudflare.workers.dev",
-        ],
+        targets: ["https://storagemaxxing-pr-42.mkobit-cloudflare.workers.dev"],
       });
       const url = extractPreviewUrl(output, 42);
       expect(url).toBe(
-        "https://storagemaxxing-web-pr-42.mkobit-cloudflare.workers.dev",
+        "https://storagemaxxing-pr-42.mkobit-cloudflare.workers.dev",
       );
     });
 
     it("ensures https protocol prefix if target lacks scheme", () => {
       const output = JSON.stringify({
         type: "deploy",
-        targets: ["storagemaxxing-web-pr-42.mkobit-cloudflare.workers.dev"],
+        targets: ["storagemaxxing-pr-42.mkobit-cloudflare.workers.dev"],
       });
       const url = extractPreviewUrl(output, 42);
       expect(url).toBe(
-        "https://storagemaxxing-web-pr-42.mkobit-cloudflare.workers.dev",
+        "https://storagemaxxing-pr-42.mkobit-cloudflare.workers.dev",
       );
     });
 
     it("falls back to regex match if output contains plain log text", () => {
       const output =
-        "Deployed triggers\n  https://storagemaxxing-web-pr-99.mkobit-cloudflare.workers.dev\nDone!";
+        "Deployed triggers\n  https://storagemaxxing-pr-99.mkobit-cloudflare.workers.dev\nDone!";
       const url = extractPreviewUrl(output, 99);
       expect(url).toBe(
-        "https://storagemaxxing-web-pr-99.mkobit-cloudflare.workers.dev",
+        "https://storagemaxxing-pr-99.mkobit-cloudflare.workers.dev",
       );
     });
 
@@ -53,14 +51,12 @@ describe("comment-pr-preview", () => {
   describe("formatCommentBody", () => {
     it("formats body containing comment marker, commit sha, and timestamp", () => {
       const body = formatCommentBody(
-        "https://storagemaxxing-web-pr-42.custom.workers.dev",
+        "https://storagemaxxing-pr-42.custom.workers.dev",
         "abcdef1234567890",
         "2026-09-26T12:00:00.000Z",
       );
       expect(body).toContain(COMMENT_MARKER);
-      expect(body).toContain(
-        "https://storagemaxxing-web-pr-42.custom.workers.dev",
-      );
+      expect(body).toContain("https://storagemaxxing-pr-42.custom.workers.dev");
       expect(body).toContain("`abcdef1`");
       expect(body).toContain("2026-09-26T12:00:00.000Z");
     });
@@ -70,7 +66,7 @@ describe("comment-pr-preview", () => {
     it("formats teardown comment containing marker, PR number, and timestamp", () => {
       const body = formatTeardownCommentBody(42, "2026-09-26T12:00:00.000Z");
       expect(body).toContain(COMMENT_MARKER);
-      expect(body).toContain("storagemaxxing-web-pr-42");
+      expect(body).toContain("storagemaxxing-pr-42");
       expect(body).toContain("torn down at 2026-09-26T12:00:00.000Z");
     });
   });

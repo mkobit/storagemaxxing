@@ -15,7 +15,7 @@ describe("teardown-pr-preview", () => {
       const parsed = parseTeardownArgs(
         [
           "--name",
-          "storagemaxxing-web-pr-42",
+          "storagemaxxing-pr-42",
           "--account-id=acc-123",
           "--cf-token",
           "cf-secret",
@@ -24,19 +24,19 @@ describe("teardown-pr-preview", () => {
       );
       expect(parsed).toEqual({
         accountId: "acc-123",
-        workerName: "storagemaxxing-web-pr-42",
+        workerName: "storagemaxxing-pr-42",
         cloudflareToken: "cf-secret",
       });
     });
 
     it("falls back to environment variables", () => {
-      const parsed = parseTeardownArgs(["--name=storagemaxxing-web-pr-7"], {
+      const parsed = parseTeardownArgs(["--name=storagemaxxing-pr-7"], {
         CLOUDFLARE_ACCOUNT_ID: "acc-env",
         CLOUDFLARE_API_TOKEN: "cf-env",
       });
       expect(parsed).toEqual({
         accountId: "acc-env",
-        workerName: "storagemaxxing-web-pr-7",
+        workerName: "storagemaxxing-pr-7",
         cloudflareToken: "cf-env",
       });
     });
@@ -44,7 +44,7 @@ describe("teardown-pr-preview", () => {
     it("throws when required values are missing", () => {
       expect(() => parseTeardownArgs([], {})).toThrow("Missing required");
       expect(() =>
-        parseTeardownArgs(["--name", "storagemaxxing-web-pr-7"], {}),
+        parseTeardownArgs(["--name", "storagemaxxing-pr-7"], {}),
       ).toThrow("CLOUDFLARE_ACCOUNT_ID");
     });
   });
@@ -92,7 +92,7 @@ describe("teardown-pr-preview", () => {
 
       await teardownPreviewWorker({
         accountId: "acc-123",
-        workerName: "storagemaxxing-web-pr-42",
+        workerName: "storagemaxxing-pr-42",
         cloudflareToken: "cf-token",
         fetchFn: cfFetch,
         log: () => {},
@@ -147,13 +147,13 @@ describe("teardown-pr-preview", () => {
       await expect(
         teardownPreviewWorker({
           accountId: "acc-123",
-          workerName: "storagemaxxing-web-pr-42",
+          workerName: "storagemaxxing-pr-42",
           cloudflareToken: "cf-token",
           fetchFn: cfFetch,
           log: () => {},
         }),
       ).rejects.toThrow(
-        'Failed to delete Cloudflare Worker "storagemaxxing-web-pr-42" (403)',
+        'Failed to delete Cloudflare Worker "storagemaxxing-pr-42" (403)',
       );
 
       expect(ghFetch).not.toHaveBeenCalled();
@@ -172,13 +172,13 @@ describe("teardown-pr-preview", () => {
         await expect(
           teardownPreviewWorker({
             accountId: "acc-123",
-            workerName: "storagemaxxing-web-pr-42",
+            workerName: "storagemaxxing-pr-42",
             cloudflareToken: "cf-token",
             fetchFn: cfFetch,
             log: () => {},
           }),
         ).rejects.toThrow(
-          `Failed to delete Cloudflare Worker "storagemaxxing-web-pr-42" (${status})`,
+          `Failed to delete Cloudflare Worker "storagemaxxing-pr-42" (${status})`,
         );
 
         expect(ghFetch).not.toHaveBeenCalled();

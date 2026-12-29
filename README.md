@@ -4,7 +4,7 @@
 
 Storagemaxxing is a Bun workspace monorepo for planning, packing, and visualizing modular storage layouts (Akro-Mils, Gridfinity, openGrid, and Schaller). It pairs pure TypeScript domain, geometry, catalog, and packing packages with a React/Vite web application, a Web Worker CP-SAT solver compiled from Google OR-Tools to WebAssembly, and repository verification scripts.
 
-Live web application: [storagemaxxing-web.mkobit-cloudflare.workers.dev](https://storagemaxxing-web.mkobit-cloudflare.workers.dev)
+Live web application: [storagemaxxing.mkobit-cloudflare.workers.dev](https://storagemaxxing.mkobit-cloudflare.workers.dev)
 
 ## Subdirectories & system boundaries
 
