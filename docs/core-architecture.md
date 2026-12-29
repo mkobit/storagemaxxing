@@ -196,6 +196,9 @@ flowchart TD
 The owner reviewed the terms on 2026-12-28 (sm-nagj.7, sm-nagj.8).
 The [domain model](domain-model.md) has the result, and it is correct if another section of this document does not agree.
 The other sections and the code still use the old names until the follow-up beads change them.
+`Space` replaces `Surface`, and `SpaceType` replaces `SurfaceShape`. A `Base` is a placed part that other parts sit on.
+New code must not assume that the outline of a space is a rectangle, although only rectangles have a schema now.
+A project saves a look for a part type, and a placed part can replace each item of it.
 Make these changes before `apps/web` saves a plan with the new packages, because each one changes the saved data:
 
 | Package        | Change                                                                                                                                                                                                                                                                                                                                                                                                                                  |

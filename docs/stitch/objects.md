@@ -13,24 +13,25 @@ The drawing is the main tool. The app is one workspace, not a sequence of steps.
 
 ## The objects
 
-| Object         | What it is                                                                                 |
-| -------------- | ------------------------------------------------------------------------------------------ |
-| Project        | Everything that the user plans together                                                    |
-| Group          | A chest or a room. A drawer can be in no group                                             |
-| Drawer         | One flat face with a height. It can also be a counter or a desk                            |
-| Zone           | A region of a drawer with its own rules. A zone can be inside another zone                 |
-| Base           | A baseplate or a board below the bins. It is optional                                      |
-| Bin            | One part at one position in the drawer                                                     |
-| Rule           | A limit, a choice, or a quantity for a project, a group, a drawer, or a zone               |
-| System         | A family of parts, for example Gridfinity, Schaller, Akro-Mils, or openGrid                |
-| Catalog part   | A product that the user can add                                                            |
-| Inventory item | A pack or a part that the project can use, with its count. All drawers share the inventory |
-| BOM item       | One thing to buy, print, or cut, with its count                                            |
-| Change         | One entry in the history                                                                   |
+| Object         | What it is                                                                                       |
+| -------------- | ------------------------------------------------------------------------------------------------ |
+| Project        | Everything that the user plans together                                                          |
+| Group          | A chest or a room. A drawer can be in no group                                                   |
+| Space          | A place to fill: a drawer, a shelf, or a counter. It can have any shape. The example is a drawer |
+| Zone           | A region of a space with its own rules. A zone can be inside another zone                        |
+| Base           | A part that other parts sit on, for example a baseplate or a board. It is optional               |
+| Bin            | One instance of a part, at one position                                                          |
+| Rule           | A limit, a choice, or a quantity for a project, a group, a drawer, or a zone                     |
+| System         | A family of parts, for example Gridfinity, Schaller, Akro-Mils, or openGrid                      |
+| Part           | The type of a bin or a base: a product to buy, print, or cut                                     |
+| Inventory item | A pack or a part that the project can use, with its count. All drawers share the inventory       |
+| BOM item       | One thing to buy, print, or cut, with its count                                                  |
+| Change         | One entry in the history                                                                         |
 
-The core is drawer, zone, rule, base, catalog part, and bin.
-A catalog part is the type of a bin. All bins of one type have the same size and system. Each bin has its own position, pin, label, and real color.
-Empty space is not an object. It is what is left in a zone after the bins are placed.
+The core is space, zone, rule, and part.
+A part is a type, and a bin or a base is an instance of it. All instances of one type have the same size and system. Each bin has its own position and pin.
+A bin sits on a base or directly on the space. A zone is not physical, so nothing sits on a zone.
+Unused area is not an object. It is what is left in a zone after the bins are placed.
 
 ## How each design uses the objects
 
@@ -63,21 +64,23 @@ Empty space is not an object. It is what is left in a zone after the bins are pl
 
 - Draw each bin to scale. A bin of 3 × 3 cells is larger than a bin of 2 × 3 cells.
 - Show its size in cells first, for example 3 × 3. Show its real size separately, for example 125.5 × 125.5 mm. A bin without a grid has only its real size.
-- Show less on a small bin. A bin of 1 × 1 cell shows only its size and its color chip. A large bin also shows its label, its real size, and its system icon.
+- Show less on a small bin. A bin of 1 × 1 cell shows only its size and a dot in its real color. The name of the color shows when the user selects the bin. A large bin also shows its label, its real size, its system icon, and a chip with the name of its real color.
+- In the details of a bin, use two groups. The first has the name of the part, and shows what is the same for all bins of this type. The second is "This bin", and shows what belongs only to this bin.
 - The system icon shows which system the bin comes from. One zone can mix systems. Use a simple shape for each system, and not the logo of a maker.
 - A drag moves the bin and does not pin it. A separate action pins it, and then it shows a pin.
 - On the bin: move, rotate, swap, and remove. All other actions are in the details.
 
-## Color and empty space
+## Color and unused area
 
-- A bin has a white body and a colored border. The border color shows its type: bins of the same size have the same border color.
-- The part color is the real color of the object. Show it only as a small chip with a swatch and a name, for example "Black", "Clear", or a color that the user named, such as "Shop red".
-- Bins of the same type can have different part colors. A bin without a part color has no chip.
+- The drawing color shows the type. A bin has a light tint and a thick border in this color. Bins of the same size have the same drawing color.
+- The real color is the color of the object. Show it only as a dot or a chip, for example "Black", "Clear", or a color that the user named, such as "Shop red".
+- The user sets the label and the real color on the type or on one bin. A bin uses the look of its type until the user changes it on that bin.
+- A bin without a real color has no dot and no chip.
 - A zone and a drawer show their use, for example 80% bins, 15% free, and 5% off grid. A click on a free place selects the zone and lets the user add a bin there.
-- The reasons for empty space are: free, clearance, off grid, too small, and blocked. Free, blocked, and wasted space must look different. Off grid and too small are wasted space.
+- The reasons for unused area are: free, clearance, off grid, too small, and blocked. Free, blocked, and wasted space must look different. Off grid and too small are wasted space.
 - A bin on a grid uses full cells. If its body is smaller, the rest of its cells is off grid.
 - Clearance is the small space around each bin. It is not a strip at the edge of the drawer.
-- Bins and empty space together are 100% of the drawer. A base is not counted.
+- Bins and unused area together are 100% of the drawer. A base is not counted.
 
 ## Words
 

@@ -194,13 +194,14 @@
         stroke-width: 2.5;
       }
       .bin {
-        fill: #fff;
-        stroke-width: 4;
+        stroke-width: 5;
       }
       .bin.a {
+        fill: #dcecf7;
         stroke: #1f78b4;
       }
       .bin.b {
+        fill: #fbe8d2;
         stroke: #c26a00;
       }
       .free {
@@ -273,7 +274,7 @@
         <svg
           viewBox="0 0 1034 696"
           role="img"
-          aria-label="Top view of a drawer with zones, a base, bins, and empty space"
+          aria-label="Top view of a drawer with zones, a base, bins, and unused area"
         >
           <rect class="drawer" x="60.0" y="56.0" width="914.4" height="600.1" />
           <rect class="base" x="60.0" y="89.1" width="567.0" height="567.0" />
@@ -428,8 +429,8 @@
             <li>
               <b class="n">6</b
               ><span
-                ><strong>Bin</strong><br />One placed part. The border color
-                shows its type.</span
+                ><strong>Bin</strong><br />One instance of a part. The tint and
+                the border show its type.</span
               >
             </li>
             <li>
@@ -472,14 +473,14 @@
             <rect class="bin b" x="286" y="160" width="130" height="88" />
             <rect class="blocked" x="668" y="41" width="30" height="227" />
             <text class="t" x="26" y="104">
-              Zone "Small parts" sits on the drawer and has the base.
+              Zone "Small parts" is on the drawer and has the base.
             </text>
             <text class="t" x="26" y="124">
-              Zone "Front row" sits on the base.
+              Zone "Front row" is on the base.
             </text>
             <path class="lead" d="M88 132 V156" />
             <text class="t" x="450" y="206">Zone "Loose tools"</text>
-            <text class="t" x="450" y="226">sits on the drawer</text>
+            <text class="t" x="450" y="226">is on the drawer</text>
             <text class="t" x="22" y="298">
               Base. The app calculates its height offset.
             </text>
@@ -495,9 +496,10 @@
     <h2>What each object has and does</h2>
     <p class="intro">
       Read each column from the blue object. The actions are above it. Below it,
-      the most important item is first. This order is a first proposal. Empty
-      space is not an object: it is what is left in a zone after the bins are
-      placed.
+      the most important item is first. The first six columns are the core:
+      space, zone, rule, and part, with a bin and a base as its instances. The
+      order in a column is a first proposal. Unused area is not an object: it is
+      what is left in a zone after the bins are placed.
     </p>
     <div class="key">
       <p class="cta">Action</p>
@@ -507,44 +509,6 @@
       <p class="data">Data to sort, filter, or check</p>
     </div>
     <div class="map">
-      <section class="col">
-        <div class="ctas">
-          <p class="cta">Add a group or a drawer</p>
-          <p class="cta">Open the BOM</p>
-          <p class="cta">Share</p>
-          <p class="cta">Undo, redo</p>
-          <p class="cta">Rename</p>
-          <p class="cta">Change units</p>
-        </div>
-        <header>
-          <h3>Project</h3>
-          <p>Everything you plan together</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="nest">0–many groups</p>
-        <p class="nest">0–many drawers</p>
-        <p class="nest">0–many inventory items</p>
-        <p class="nest">0–many rules</p>
-        <p class="nest">0–many changes</p>
-        <p class="data">Units: in or mm</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
-          <p class="cta">Add a drawer</p>
-          <p class="cta">Compare systems</p>
-          <p class="cta">Open the BOM</p>
-          <p class="cta">Rename</p>
-          <p class="cta">Remove</p>
-        </div>
-        <header>
-          <h3>Group</h3>
-          <p>A chest or a room</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="nest">0–many drawers</p>
-        <p class="data">Number of drawers</p>
-        <p class="nest">0–many rules</p>
-      </section>
       <section class="col">
         <div class="ctas">
           <p class="cta">Add a bin</p>
@@ -557,17 +521,17 @@
           <p class="cta">Remove</p>
         </div>
         <header>
-          <h3>Drawer</h3>
-          <p>Or a counter, or a desk</p>
+          <h3>Space</h3>
+          <p>A drawer, a shelf, or a counter</p>
         </header>
         <p class="core">Name</p>
-        <p class="data">Width × depth × height</p>
+        <p class="data">Shape and height: 24 × 15 3/4 × 6 in</p>
         <p class="data">Totals of 100%</p>
         <p class="nest">0–many bins</p>
         <p class="nest">0–many zones</p>
         <p class="nest">0–many bases</p>
         <p class="nest">0–many rules</p>
-        <p class="data">Size shared with other drawers</p>
+        <p class="data">Type: shared with other spaces</p>
       </section>
       <section class="col">
         <div class="ctas">
@@ -588,58 +552,11 @@
         </header>
         <p class="core">Name</p>
         <p class="data">&quot;Blocked&quot; or height limit</p>
-        <p class="data">Its use: bins, and empty space with its reason</p>
+        <p class="data">Its use: bins, and unused area with its reason</p>
         <p class="nest">0–many rules</p>
         <p class="data">Size</p>
         <p class="nest">0–many zones inside it</p>
-        <p class="nest">Sits on 1 drawer or 1 base</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
-          <p class="cta">Slide, with its bins</p>
-          <p class="cta">Change the type</p>
-          <p class="cta">Set the largest tile</p>
-          <p class="cta">Align only</p>
-          <p class="cta">Remove</p>
-        </div>
-        <header>
-          <h3>Base</h3>
-          <p>A baseplate or a board</p>
-        </header>
-        <p class="data">Type</p>
-        <p class="data">Size in cells</p>
-        <p class="data">Tile sizes and seams</p>
-        <p class="nest">0–many bins on it</p>
-        <p class="nest">0–many zones on it</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
-          <p class="cta">Move</p>
-          <p class="cta">Rotate</p>
-          <p class="cta">Swap</p>
-          <p class="cta">Remove</p>
-          <p class="cta">Pin</p>
-          <p class="cta">Label</p>
-          <p class="cta">Set part color</p>
-          <p class="cta">Fix size</p>
-          <p class="cta">Fix drawer</p>
-          <p class="cta">Keep together</p>
-        </div>
-        <header>
-          <h3>Bin</h3>
-          <p>One part in the drawer</p>
-        </header>
-        <p class="data">Size in cells: 3 × 3</p>
-        <p class="data">Real size: 125.5 × 125.5 mm</p>
-        <p class="core">Label, if it has one</p>
-        <p class="data">System icon</p>
-        <p class="data">Border color: its type</p>
-        <p class="data">Color chip: its real color</p>
-        <p class="data">Pinned or not</p>
-        <p class="nest">Sits on 1 base, 1 grid, or 1 drawer</p>
-        <p class="nest">0–1 catalog part</p>
-        <p class="data">Fixed size, fixed drawer</p>
-        <p class="nest">0–many bins kept together</p>
+        <p class="nest">Is on 1 space or 1 base</p>
       </section>
       <section class="col">
         <div class="ctas">
@@ -655,8 +572,111 @@
         <p class="core">Its text</p>
         <p class="data">Met or not met</p>
         <p class="data">Must or prefer</p>
-        <p class="nest">Applies to 1 project, group, drawer, or zone</p>
-        <p class="nest">0–many bins that meet it, for each drawer</p>
+        <p class="nest">Applies to 1 project, group, space, or zone</p>
+        <p class="nest">0–many bins that meet it, for each space</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Add</p>
+          <p class="cta">Use as a replacement</p>
+          <p class="cta">Set the look of the type</p>
+        </div>
+        <header>
+          <h3>Part</h3>
+          <p>The type of a bin or a base</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="data">Size</p>
+        <p class="data">How it mounts</p>
+        <p class="data">Look: label, real color</p>
+        <p class="data">Price</p>
+        <p class="nest">1 system</p>
+        <p class="data">Source</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Move</p>
+          <p class="cta">Rotate</p>
+          <p class="cta">Swap</p>
+          <p class="cta">Remove</p>
+          <p class="cta">Pin</p>
+          <p class="cta">Label</p>
+          <p class="cta">Set real color</p>
+          <p class="cta">Fix size</p>
+          <p class="cta">Fix drawer</p>
+          <p class="cta">Keep together</p>
+        </div>
+        <header>
+          <h3>Bin</h3>
+          <p>One instance of a part</p>
+        </header>
+        <p class="data">Size in cells: 3 × 3</p>
+        <p class="data">Real size: 125.5 × 125.5 mm</p>
+        <p class="core">Label, if it has one</p>
+        <p class="data">System icon</p>
+        <p class="data">Tint and border: its type</p>
+        <p class="data">Dot or chip: its real color</p>
+        <p class="data">Pinned or not</p>
+        <p class="nest">Sits on 1 base, 1 grid, or 1 space</p>
+        <p class="nest">0–1 part: its type</p>
+        <p class="data">Fixed size, fixed drawer</p>
+        <p class="nest">0–many bins kept together</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Slide, with its bins</p>
+          <p class="cta">Change the type</p>
+          <p class="cta">Set the largest tile</p>
+          <p class="cta">Align only</p>
+          <p class="cta">Remove</p>
+        </div>
+        <header>
+          <h3>Base</h3>
+          <p>A part that bins sit on</p>
+        </header>
+        <p class="data">Type</p>
+        <p class="data">Size in cells</p>
+        <p class="data">Tile sizes and seams</p>
+        <p class="nest">0–many bins on it</p>
+        <p class="nest">0–many zones on it</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Add a group or a space</p>
+          <p class="cta">Open the BOM</p>
+          <p class="cta">Share</p>
+          <p class="cta">Undo, redo</p>
+          <p class="cta">Rename</p>
+          <p class="cta">Change units</p>
+        </div>
+        <header>
+          <h3>Project</h3>
+          <p>Everything you plan together</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="nest">0–many groups</p>
+        <p class="nest">0–many spaces</p>
+        <p class="nest">0–many inventory items</p>
+        <p class="nest">0–many rules</p>
+        <p class="nest">0–many changes</p>
+        <p class="data">Units: in or mm</p>
+      </section>
+      <section class="col">
+        <div class="ctas">
+          <p class="cta">Add a space</p>
+          <p class="cta">Compare systems</p>
+          <p class="cta">Open the BOM</p>
+          <p class="cta">Rename</p>
+          <p class="cta">Remove</p>
+        </div>
+        <header>
+          <h3>Group</h3>
+          <p>A chest or a room</p>
+        </header>
+        <p class="core">Name</p>
+        <p class="nest">0–many spaces</p>
+        <p class="data">Number of spaces</p>
+        <p class="nest">0–many rules</p>
       </section>
       <section class="col">
         <div class="ctas">
@@ -673,7 +693,7 @@
         <p class="data">Count</p>
         <p class="data">Placed and left over, for each size</p>
         <p class="data">Have or may buy</p>
-        <p class="nest">1 pack or 1 catalog part</p>
+        <p class="nest">1 pack or 1 part</p>
         <p class="data">Size: listed or measured</p>
       </section>
       <section class="col">
@@ -683,26 +703,10 @@
           <p>A family of parts</p>
         </header>
         <p class="core">Name</p>
-        <p class="data">Result for the selected drawer or group</p>
+        <p class="data">Result for the selected space or group</p>
         <p class="data">Print or buy</p>
-        <p class="nest">1–many catalog parts</p>
+        <p class="nest">1–many parts</p>
         <p class="nest">0–many packs</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
-          <p class="cta">Add</p>
-          <p class="cta">Use as a replacement</p>
-        </div>
-        <header>
-          <h3>Catalog part</h3>
-          <p>A product you can add</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="data">Size</p>
-        <p class="data">How it mounts</p>
-        <p class="data">Price</p>
-        <p class="nest">1 system</p>
-        <p class="data">Source</p>
       </section>
       <section class="col">
         <div class="ctas"><p class="cta">Replace the link</p></div>
@@ -710,10 +714,10 @@
           <h3>BOM item</h3>
           <p>Calculated by the app</p>
         </header>
-        <p class="nest">1 catalog part or custom bin</p>
+        <p class="nest">1 part or custom bin</p>
         <p class="data">Count</p>
         <p class="data">Dimensions</p>
-        <p class="data">Part color</p>
+        <p class="data">Real color</p>
         <p class="data">Price: known, estimated, unknown</p>
         <p class="core">Link</p>
       </section>
@@ -724,7 +728,7 @@
           <p>One entry in the history</p>
         </header>
         <p class="core">What changed</p>
-        <p class="nest">0–many drawers, with the effect</p>
+        <p class="nest">0–many spaces, with the effect</p>
         <p class="data">Current or undone</p>
       </section>
     </div>
