@@ -48,7 +48,7 @@ Unused area is not an object. It is what is left in a zone after the bins are pl
 - When a zone uses Gridfinity, the app adds a baseplate. Show the zone and its base together, without a panel for layers. The user can change the type of baseplate, set the largest tile, or select "align only".
 - A rule is "must" or "prefer", and it is "met" or "not met". A height limit and "leave open" have no "must" or "prefer".
 - "Keep at least" counts in total or in each drawer. When the user selects the rule, show the split, for example 2 + 2 + 2, and mark those bins in each drawer.
-- These are settings of a bin and not rules: pinned, fixed size, fixed drawer, and keep together. Do not show one lock.
+- These are settings of a bin and not rules: pinned, keep size, keep in this drawer, and keep together. Do not show one lock.
 - A bin on a base belongs to the base. When the user slides the base, its bins move with it and stay in their cells. A pinned bin moves too, because it is pinned to the base.
 
 ## Inventory
@@ -64,11 +64,37 @@ Unused area is not an object. It is what is left in a zone after the bins are pl
 
 - Draw each bin to scale. A bin of 3 × 3 cells is larger than a bin of 2 × 3 cells.
 - Show its size in cells first, for example 3 × 3. Show its real size separately, for example 125.5 × 125.5 mm. A bin without a grid has only its real size.
-- Show less on a small bin. A bin of 1 × 1 cell shows only its size and a dot in its real color. The name of the color shows when the user selects the bin. A large bin also shows its label, its real size, its system icon, and a chip with the name of its real color.
+- Show less on a small bin. The section [Text on a bin](#text-on-a-bin) says what each size shows.
 - In the details of a bin, use two groups. The first has the name of the part, and shows what is the same for all bins of this type. The second is "This bin", and shows what belongs only to this bin.
-- The system icon shows which system the bin comes from. One zone can mix systems. Use a simple shape for each system, and not the logo of a maker.
+- The system icon shows which system the bin comes from. One zone can mix systems. Show the icon on the bins only if the drawer has more than one system. Use a simple shape for each system, and not the logo of a maker.
 - A drag moves the bin and does not pin it. A separate action pins it, and then it shows a pin.
 - On the bin: move, rotate, swap, and remove. All other actions are in the details.
+
+## Text on a bin
+
+A drawer can have 50 bins, so each word on a bin repeats many times. This order is **provisional**.
+
+| Bin                | Shows                                                       |
+| ------------------ | ----------------------------------------------------------- |
+| Small, 1 cell wide | Size, and a dot in its real color                           |
+| Medium             | Label if it has one, size, and the color dot                |
+| Large, or selected | Label if it has one, size, and the color chip with its name |
+
+- If a bin has a label, the label is first and the size is below it. The label is the word of the user.
+- Show no more than one label, one size, and one color. Use icons without text for the pin and the system.
+- Do not write what is the same for most bins, for example "bin", "loose", "no grid", "listed size", or the name of the system. This text is in the details.
+- A bin without a grid shows its size with the unit, for example 9 × 6 in. A bin on a grid shows its size in cells, for example 3 × 3. Its real size is in the details.
+- Do not make text smaller to make it fit. Remove the least important item: first the color name, then the label.
+
+In the details, use short words that say how many bins change:
+
+| Say                                     | Do not say                     |
+| --------------------------------------- | ------------------------------ |
+| All 4 bins of this type                 | Same for all 4 in this project |
+| Only this bin                           | This bin                       |
+| Color                                   | Real color, part color         |
+| 2 of 3 used, 1 left                     | Inventory item: 2 of 3 placed  |
+| All 25 are used. Add a pack to use more | Inventory limit exceeded       |
 
 ## Color and unused area
 
