@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
 import {
   inventoryItemId,
+  partId,
   projectId,
   spaceId,
   zoneId,
@@ -75,7 +76,7 @@ const fillAll = (project: Project): Project => {
       layout: {
         ...space.layout,
         placedParts: spaces[index].placedParts,
-        gridInstallations: spaces[index].gridInstallations,
+        grids: spaces[index].grids,
       },
     })),
   };
@@ -294,6 +295,55 @@ describe("the reason for a left-over part", () => {
     expect(usage(value).map((item) => String(item.leftOverReason))).toEqual(
       expected.map(String),
     );
+  });
+});
+
+describe("the reason for a left-over base", () => {
+  const THIN = partId("gridfinity-baseplate-thin");
+  const BOX = partId("gridfinity-1x1x1");
+  const project = (change: Partial<DrawerOptions> = {}): Project => ({
+    ...chest({ width: 126, depth: 84, rules: [only("gridfinity")], ...change }),
+    inventory: [single(THIN, 2)],
+  });
+
+  test.each([
+    ["a second base has no place", fillAll(project()), 1, "no-space"],
+    ["no fill used it", project(), 0, "not-filled"],
+    [
+      "no zone permits the parts on it",
+      fillAll(project({ rules: [only("schaller")] })),
+      0,
+      "excluded-by-rule",
+    ],
+    ["the space is too low", project({ height: 5 }), 0, "too-high"],
+  ])("%s", (_name, value, used, leftOverReason) => {
+    expect(usage(value)).toMatchObject([
+      { partId: THIN, used, left: 2 - used, leftOverReason },
+    ]);
+  });
+
+  test("a part that needs a base has no base", () => {
+    const parts = CATALOG.parts.flatMap((part) =>
+      part.kind === "container" && part.id === BOX
+        ? [
+            {
+              ...part,
+              mounts: part.mounts.filter((mount) => mount.kind === "base"),
+            },
+          ]
+        : [],
+    );
+    const bases = CATALOG.parts.filter((part) => part.kind === "base");
+    const catalog = { ...CATALOG, parts: [...parts, ...bases] };
+    const value = {
+      ...project(),
+      inventory: [single(THIN, 0), single(BOX, 3)],
+    };
+    const { spaces } = fillScope(value, HOME, catalog, { idSeed: "s" });
+    expect(spaces[0].placedParts).toEqual([]);
+    expect(
+      partUsage(value, catalog).map((item) => item.leftOverReason),
+    ).toEqual([null, "no-base"]);
   });
 });
 

@@ -128,11 +128,10 @@ classDiagram
   Space "1" *-- "many" Zone
   Space "1" *-- "1" Layout
   Layout "1" *-- "many" LayoutGrid
-  Layout "1" *-- "many" Base
   Layout "1" *-- "many" PlacedPart
   LayoutGrid "many" --> "1" Grid
   Base --|> PlacedPart : is a
-  Base "many" --> "1" LayoutGrid : follows
+  LayoutGrid "1" *-- "0..1" Base
   PlacedPart "many" --> "0..1" Base : sits on
   Zone "many" --> "0..1" Base : is on
   PlacedPart "many" --> "0..1" Part
@@ -207,6 +206,9 @@ Drawer
 - A height limit is measured from the space, so it applies to the base and to the parts on it.
 - If the user removes a base, its zones stay and sit on the space. A part that needs the base stays visible with a conflict.
 - The user can slide a grid with its base, for example to move the off-grid strip from the back to the front. The bins on it stay in their cells.
+- The user can rotate a base in steps of 90 degrees. Its parts turn with it as one group, also the pinned parts, and stay in their cells. Four rotations give the first state again.
+- To rotate only one part does not turn the base. If the part is pinned, the user releases it first.
+- The app refuses a slide or a rotation that goes outside the space or into a blocked zone, and gives the reason.
 - A base is a part, but the first version has only one level: no base on a base, and no stacked bins. "Sits on" is the relation that stacking can use later.
 
 ### Parts that do not fill their cells

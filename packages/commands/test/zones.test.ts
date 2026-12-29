@@ -32,6 +32,8 @@ import {
   spaceOf,
   systems,
   VIEW,
+  placesIn,
+  placeOf,
 } from "./fixtures";
 
 const ALL = zoneId("all");
@@ -319,7 +321,7 @@ describe("add a zone", () => {
   const added = run(empty, add());
   const [slide] = zonesOf(added.plan);
   const covered = (x: number, plan = added.plan) =>
-    partsOf(plan, "a").some((item) => item.position.x < mmToUm(x));
+    placesIn(plan, "a").some((item) => item.x < x);
 
   test("with a maximum height of 0, no new part goes there", () => {
     expect(slide).toEqual({
@@ -374,9 +376,7 @@ describe("add a zone", () => {
     });
     expect(zonesOf(plan)).toEqual([]);
     expect(plan.project.rules).toEqual(empty.project.rules);
-    expect(partsOf(plan, "a").map((item) => item.position)).toEqual(
-      partsOf(empty, "a").map((item) => item.position),
-    );
+    expect(placesIn(plan, "a")).toEqual(placesIn(empty, "a"));
   });
 
   test("a part of the user stays and is reported", () => {
@@ -521,9 +521,10 @@ describe("zones with a choice that partly overlap", () => {
       depth: mmToUm(42),
       rules: [{ strength: "hard", content: systems("gridfinity") }],
     });
-    const inner = partsOf(plan, "a").filter(
-      ({ position }) => position.x < mmToUm(42) && position.y < mmToUm(42),
-    );
+    const inner = partsOf(plan, "a").filter(({ id }) => {
+      const { x, y } = placeOf(plan, id);
+      return x < 42 && y < 42;
+    });
     expect(
       inner.map((item) => item.kind === "catalog" && String(item.partId)),
     ).toEqual(["gridfinity-1x1x4"]);

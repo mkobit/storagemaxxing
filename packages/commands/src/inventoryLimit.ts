@@ -2,9 +2,10 @@ import { listPartCounts } from "@storagemaxxing/domain/PartCounts";
 import { isKeptOnRefill } from "@storagemaxxing/domain/PlacedPart";
 import type { Project } from "@storagemaxxing/domain/Project";
 import type { System } from "@storagemaxxing/domain/System";
+import { isGridKept } from "@storagemaxxing/fill/SpaceModel";
 import { failure, type PlanFailure } from "./PlanFailure";
 
-/** The counts of the parts that a refill keeps. */
+/** The counts of the parts and the bases that a refill keeps. */
 const keptCounts = (
   project: Project,
   spaces: Project["spaces"],
@@ -18,6 +19,9 @@ const keptCounts = (
         layout: {
           ...space.layout,
           placedParts: space.layout.placedParts.filter(isKeptOnRefill),
+          grids: space.layout.grids.filter((grid) =>
+            isGridKept(grid, space.layout.placedParts),
+          ),
         },
       })),
     },

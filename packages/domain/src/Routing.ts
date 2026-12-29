@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { MicrometresSchema } from "@storagemaxxing/geometry/Micrometres";
-import { UmPointSchema } from "./GridInstallation";
+import { UmPointSchema } from "./UmPoint";
 import {
   CableRouteIdSchema,
   ConnectionIdSchema,

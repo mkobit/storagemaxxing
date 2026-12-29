@@ -1,13 +1,8 @@
-import { findPartById } from "@storagemaxxing/catalog/catalogLookup";
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { Gap } from "@storagemaxxing/domain/Gap";
-import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
-import {
-  gridInstallationId,
-  placedPartId,
-  type GridId,
-  type SpaceId,
-} from "@storagemaxxing/domain/Ids";
+import { cellsAt } from "@storagemaxxing/domain/gridFrame";
+import { placedPartId, type SpaceId } from "@storagemaxxing/domain/Ids";
+import type { LayoutGrid } from "@storagemaxxing/domain/LayoutGrid";
 import {
   DEFAULT_PLACED_PART_SETTINGS,
   isKeptOnRefill,
@@ -18,30 +13,33 @@ import { orderSystemsByPreference } from "@storagemaxxing/domain/Rules";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { isSameData } from "@storagemaxxing/domain/SameData";
 import { micrometres } from "@storagemaxxing/geometry/Micrometres";
+import { addTurns, oppositeTurn } from "@storagemaxxing/geometry/QuarterTurn";
 import { allowedContainers } from "./AllowedParts";
-import { toFillBox, toFillRect } from "./Boxes";
+import { toFillRect } from "./Boxes";
 import { partConflicts } from "./Conflicts";
 import type { FillCatalog, FillSettings } from "./FillInput";
 import { gapsOf } from "./Gaps";
+import type { GridScene } from "./GridOptions";
 import { regionDemands } from "./KeepCounts";
 import {
   resolveParts,
   type ResolvedPart,
   type UnresolvedPlacedPart,
 } from "./KeptParts";
-import { latticesFor, type PlanGrid } from "./Lattice";
+import { baseLimit, layoutGridsOf } from "./NewGrids";
 import { newIds } from "./NewIds";
 import { createPackState, packRegion } from "./Pack";
 import { variantsOf } from "./PartVariant";
+import { planGridOf } from "./PlanGrid";
 import type { Spot } from "./Positions";
-import { overlapsRegion, type FillRegion } from "./Regions";
+import type { FillRegion } from "./Regions";
 import { zoneContext, type SpaceModel } from "./SpaceModel";
 import type { Stock } from "./Stock";
 import { zoneConflicts } from "./ZoneConflicts";
 
 export type SpaceFill = {
   readonly spaceId: SpaceId;
-  readonly gridInstallations: readonly GridInstallation[];
+  readonly grids: readonly LayoutGrid[];
   /** The kept placed parts in their order, then the new ones. */
   readonly placedParts: readonly PlacedPart[];
   readonly gaps: readonly Gap[];
@@ -59,8 +57,8 @@ export type FillRequest = {
   };
   /** The parts that the refill replaces, for their IDs. */
   readonly replaced: readonly PlacedPart[];
-  /** The grids that the refill builds again, for their IDs and tiles. */
-  readonly replacedGrids: readonly GridInstallation[];
+  /** The grids that the refill builds again, for their IDs and bases. */
+  readonly replacedGrids: readonly LayoutGrid[];
   /** All IDs that a new part or grid must not have. */
   readonly taken: ReadonlySet<string>;
   /** What the inventory has for this space and the spaces after it. */
@@ -70,44 +68,53 @@ export type FillRequest = {
 };
 
 type Filled = {
-  readonly grids: readonly PlanGrid[];
+  readonly scene: GridScene;
   readonly spots: readonly Spot[];
   readonly stock: Stock;
 };
 
-const toPlacedPart = (spot: Spot, id: string): CatalogPlacedPart => ({
+/** A new part before its grid has its final cells, and thus without a cell. */
+const pendingPart = ({ variant, x, y }: Spot): CatalogPlacedPart => ({
   kind: "catalog",
-  id: placedPartId(id),
+  id: placedPartId("pending"),
   origin: "auto",
-  partId: spot.variant.part.id,
-  position: { x: micrometres(spot.x), y: micrometres(spot.y) },
-  rotation: spot.variant.rotation,
+  partId: variant.part.id,
+  mount: {
+    kind: "loose",
+    position: { x: micrometres(x), y: micrometres(y) },
+  },
+  rotation: variant.rotation,
   settings: DEFAULT_PLACED_PART_SETTINGS,
 });
 
-/** The grids of a region, with a grid for each kept part in it that needs one. */
-const gridsForKept = (
-  { catalog }: FillRequest["input"],
-  kept: readonly ResolvedPart[],
-  grids: readonly PlanGrid[],
-  region: FillRegion,
-): readonly PlanGrid[] =>
-  kept
-    .filter((part) => overlapsRegion(part.nominal, region))
-    .flatMap(({ placedPart }) => {
-      const part =
-        placedPart.kind === "catalog"
-          ? findPartById(catalog.parts, placedPart.partId)
-          : undefined;
-      return part?.kind === "container"
-        ? variantsOf(part, catalog.grids).slice(0, 1)
-        : [];
-    })
-    .reduce<readonly PlanGrid[]>((current, { cells }) => {
-      if (cells === null) return current;
-      const [lattice] = latticesFor(cells, region, current);
-      return lattice === undefined ? current : [...current, ...lattice.added];
-    }, grids);
+const toPlacedPart = (
+  spot: Spot,
+  layoutGrids: ReadonlyMap<string, LayoutGrid>,
+): CatalogPlacedPart => {
+  const { variant, x, y, grid } = spot;
+  const pending = pendingPart(spot);
+  const layoutGrid = grid === null ? undefined : layoutGrids.get(grid.key);
+  if (grid === null || layoutGrid === undefined) return pending;
+  const cells = cellsAt(
+    layoutGrid,
+    grid.pitch,
+    toFillRect({
+      x0: x,
+      y0: y,
+      x1: x + variant.width,
+      y1: y + variant.depth,
+    }),
+  );
+  return {
+    ...pending,
+    mount: {
+      kind: grid.basePartId === null ? "grid" : "base",
+      layoutGridId: layoutGrid.id,
+      cell: { x: cells.x, y: cells.y },
+    },
+    rotation: addTurns(variant.rotation, oppositeTurn(layoutGrid.rotation)),
+  };
+};
 
 const fillRegion = (
   { project, model, input, parts: wanted }: FillRequest,
@@ -115,19 +122,20 @@ const fillRegion = (
   filled: Filled,
   region: FillRegion,
 ): Filled => {
-  const grids = gridsForKept(input, kept, filled.grids, region);
   const parts = allowedContainers(project, model, region, input);
-  const variants = parts.flatMap((part) =>
-    variantsOf(part, input.catalog.grids),
-  );
+  const variants = parts.flatMap((part) => variantsOf(part, input.catalog));
   const context = zoneContext(project, model.space, region.zoneIds);
   const state = createPackState(
     region,
-    model.barriers,
-    { boxes: kept.map((part) => part.nominal), grids, stock: filled.stock },
+    model.support.get(region) ?? region,
+    {
+      boxes: kept.map((part) => part.occupied),
+      scene: filled.scene,
+      stock: filled.stock,
+    },
     variants,
   );
-  const placed = filled.spots.map((spot) => toPlacedPart(spot, "pending"));
+  const placed = filled.spots.map(pendingPart);
   const packed = packRegion(state, variants, {
     demands: regionDemands(
       project,
@@ -146,124 +154,105 @@ const fillRegion = (
           ]),
   });
   return {
-    grids: packed.grids,
+    scene: packed.scene,
     spots: [...filled.spots, ...packed.spots],
     stock: packed.stock,
   };
 };
 
-const samePart = (a: PlacedPart, b: CatalogPlacedPart): boolean =>
-  a.kind === "catalog" &&
-  a.partId === b.partId &&
-  a.params === undefined &&
+const isSamePlace = (a: ResolvedPart, b: ResolvedPart): boolean =>
+  isSameData(a.occupied, b.occupied) &&
   a.rotation === b.rotation &&
-  a.position.x === b.position.x &&
-  a.position.y === b.position.y;
+  a.placedPart.mount.kind === b.placedPart.mount.kind;
+
+const samePart = (a: ResolvedPart, b: ResolvedPart): boolean =>
+  a.placedPart.kind === "catalog" &&
+  b.placedPart.kind === "catalog" &&
+  a.placedPart.partId === b.placedPart.partId &&
+  a.placedPart.params === undefined &&
+  isSamePlace(a, b);
 
 /** Give each new part the ID of an equal old part, or a new ID. */
-const newPlacedParts = (
-  { replaced, taken, input }: FillRequest,
-  spots: readonly Spot[],
+const withIds = (
+  { replaced, replacedGrids, taken, input, model }: FillRequest,
+  parts: readonly PlacedPart[],
   kept: readonly PlacedPart[],
+  layoutGrids: readonly LayoutGrid[],
 ): readonly PlacedPart[] => {
   const keptIds = new Set(kept.map((placedPart) => placedPart.id));
-  const candidates = spots.map((spot) => {
-    const part = toPlacedPart(spot, "pending");
-    const old = replaced.find(
-      (item) => samePart(item, part) && !keptIds.has(item.id),
-    );
-    return { part, old: old?.id };
-  });
+  const old = resolveParts(replaced, input.catalog, [
+    ...model.space.layout.grids,
+    ...replacedGrids,
+  ]).parts.filter(({ placedPart }) => !keptIds.has(placedPart.id));
+  const candidates = resolveParts(parts, input.catalog, layoutGrids).parts.map(
+    (part) => ({
+      part: part.placedPart,
+      old: old.find((item) => samePart(item, part))?.placedPart.id,
+    }),
+  );
   const fresh = candidates.filter((item) => item.old === undefined);
   const ids = newIds(`${input.settings.idSeed}-`, fresh.length, taken);
-  return candidates.map(({ part, old }) => ({
-    ...part,
-    id: old ?? placedPartId(ids[fresh.findIndex((item) => item.part === part)]),
+  return candidates.map((item) => ({
+    ...item.part,
+    id: item.old ?? placedPartId(ids[fresh.indexOf(item)]),
   }));
 };
 
-/** The tile for a grid when there is no choice, or nothing. */
-const defaultTile = (
-  { gridTiles }: FillCatalog,
-  gridId: GridId,
-): Pick<GridInstallation, "tilePartId"> => {
-  const tiles = gridTiles.filter((tile) => tile.gridId === gridId);
-  return tiles.length === 1 ? { tilePartId: tiles[0].id } : {};
-};
+type LayoutRequest = Pick<FillRequest, "project" | "model" | "input">;
 
-/** A new grid at the corner of an equal old grid is the old grid, resized. */
-const newInstallations = (
-  { model, taken, input, replacedGrids }: FillRequest,
-  grids: readonly PlanGrid[],
-): readonly GridInstallation[] => {
-  const added = grids.slice(model.space.layout.gridInstallations.length);
-  const ids = newIds(`${input.settings.idSeed}-g`, added.length, taken);
-  return added.map(({ gridId, extent }, index): GridInstallation => {
-    const old = replacedGrids.find(
-      (grid) =>
-        grid.gridId === gridId &&
-        grid.extent.x === extent.x0 &&
-        grid.extent.y === extent.y0,
-    );
-    return {
-      id: gridInstallationId(ids[index]),
-      origin: "auto",
-      gridId,
-      ...defaultTile(input.catalog, gridId),
-      splitStrategy: { kind: "none" },
-      ...old,
-      extent: toFillRect(extent),
-    };
-  });
-};
+/** The grids and the kept parts of a space before fill adds something. */
+const startScene = (
+  { project, model, input: { catalog } }: LayoutRequest,
+  parts: readonly ResolvedPart[],
+  old: readonly LayoutGrid[],
+): GridScene => ({
+  barriers: model.barriers,
+  grids: model.space.layout.grids.flatMap(
+    (grid) => planGridOf(grid, model, parts, catalog) ?? [],
+  ),
+  loose: parts
+    .filter(({ placedPart }) => placedPart.mount.kind === "loose")
+    .map((part) => part.occupied),
+  old,
+  catalog,
+  hasBase: baseLimit(project, catalog.systems),
+});
 
-const planGrids = (
-  installations: readonly GridInstallation[],
-): readonly PlanGrid[] =>
-  installations.map(({ gridId, extent }) => ({
-    gridId,
-    extent: toFillBox(extent),
-  }));
+/** The parts and the grids of a layout as they are, without a refill. */
+export const savedScene = (
+  request: LayoutRequest,
+  placedParts: readonly PlacedPart[],
+  grids: readonly LayoutGrid[],
+): {
+  readonly parts: readonly ResolvedPart[];
+  readonly scene: GridScene;
+} => {
+  const { model, input } = request;
+  const { parts } = resolveParts(placedParts, input.catalog, grids);
+  // The saved cells are final, so no grid is built again around its parts.
+  const final = grids.map((grid) => ({ ...grid, origin: "user" as const }));
+  const space = {
+    ...model.space,
+    layout: { ...model.space.layout, grids: final },
+  };
+  return {
+    parts,
+    scene: startScene({ ...request, model: { ...model, space } }, parts, []),
+  };
+};
 
 /** The gaps of a space with the given placed parts and grids. */
 export const layoutGaps = (
-  request: Pick<FillRequest, "project" | "model" | "input">,
+  request: LayoutRequest,
   placedParts: readonly PlacedPart[],
-  installations: readonly GridInstallation[],
-): readonly Gap[] =>
-  gapsOf({
+  grids: readonly LayoutGrid[],
+): readonly Gap[] => {
+  const { parts, scene } = savedScene(request, placedParts, grids);
+  return gapsOf({
     ...request,
-    parts: resolveParts(placedParts, request.input.catalog, installations)
-      .parts,
-    grids: planGrids(installations),
+    parts,
+    scene: { ...scene, hasBase: () => true },
   });
-
-const pack = (
-  request: FillRequest,
-  kept: readonly ResolvedPart[],
-  grids: readonly PlanGrid[],
-): Filled =>
-  request.model.regions.reduce<Filled>(
-    (state, region) => fillRegion(request, kept, state, region),
-    { grids, spots: [], stock: request.stock },
-  );
-
-/**
- * A new grid can give a kept custom part a clearance, and then a larger
- * footprint. In that case, pack again with the new grids installed.
- */
-const packAround = (request: FillRequest, kept: readonly PlacedPart[]) => {
-  const { gridInstallations } = request.model.space.layout;
-  const { catalog } = request.input;
-  const before = resolveParts(kept, catalog, gridInstallations);
-  const first = pack(request, before.parts, planGrids(gridInstallations));
-  const after = resolveParts(kept, catalog, [
-    ...gridInstallations,
-    ...newInstallations(request, first.grids),
-  ]);
-  return isSameData(before, after)
-    ? { resolved: before, filled: first }
-    : { resolved: after, filled: pack(request, after.parts, first.grids) };
 };
 
 /**
@@ -273,24 +262,38 @@ const packAround = (request: FillRequest, kept: readonly PlacedPart[]) => {
 export const fillLayout = (
   request: FillRequest,
 ): { readonly fill: SpaceFill; readonly stock: Stock } => {
-  const { project, model, input } = request;
-  const { gridInstallations, placedParts } = model.space.layout;
+  const { project, model, input, replacedGrids, taken } = request;
+  const { grids, placedParts } = model.space.layout;
+  const { catalog } = input;
   const kept = placedParts.filter(isKeptOnRefill);
-  const { resolved, filled } = packAround(request, kept);
-  const all = [...kept, ...newPlacedParts(request, filled.spots, kept)];
-  const installations = [
-    ...gridInstallations,
-    ...newInstallations(request, filled.grids),
-  ];
+  const resolved = resolveParts(kept, catalog, grids);
+  const filled = model.regions.reduce<Filled>(
+    (state, region) => fillRegion(request, resolved.parts, state, region),
+    {
+      scene: startScene(request, resolved.parts, replacedGrids),
+      spots: [],
+      stock: request.stock,
+    },
+  );
+  const { idSeed } = input.settings;
+  const byKey = layoutGridsOf(
+    grids,
+    filled.scene.grids,
+    { idSeed, taken },
+    catalog,
+  );
+  const layoutGrids = [...byKey.values()];
+  const added = filled.spots.map((spot) => toPlacedPart(spot, byKey));
+  const all = [...kept, ...withIds(request, added, kept, layoutGrids)];
   const fill: SpaceFill = {
     spaceId: model.space.id,
-    gridInstallations: installations,
+    grids: layoutGrids,
     placedParts: all,
-    gaps: layoutGaps(request, all, installations),
+    gaps: layoutGaps(request, all, layoutGrids),
     effects: [
       ...partConflicts(
-        { project, model, catalog: input.catalog },
-        resolved.parts,
+        { project, model, catalog, grids: layoutGrids },
+        resolveParts(kept, catalog, layoutGrids).parts,
       ),
       ...zoneConflicts(model),
     ],

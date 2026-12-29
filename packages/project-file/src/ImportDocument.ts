@@ -52,6 +52,7 @@ const toSystem = (system: DocumentSystem): ImportedSystem => {
     parts: parts.map((part): ImportedPart => ({
       ...shared,
       kind: "container",
+      mounts: [{ kind: "loose" }],
       id: importedPartId(id, part.key),
       systemId: id,
       name: part.name,

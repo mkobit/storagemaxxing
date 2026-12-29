@@ -1,9 +1,15 @@
-import { isGridKeptOnRefill } from "@storagemaxxing/domain/GridInstallation";
+import type { LayoutGrid } from "@storagemaxxing/domain/LayoutGrid";
 import type { SpaceId, ZoneId } from "@storagemaxxing/domain/Ids";
-import { isKeptOnRefill } from "@storagemaxxing/domain/PlacedPart";
-import type { Space } from "@storagemaxxing/domain/Planning";
+import {
+  isKeptOnRefill,
+  type PlacedPart,
+} from "@storagemaxxing/domain/PlacedPart";
+import type { Layout, Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
-import { listMaxHeights } from "@storagemaxxing/domain/Rules";
+import {
+  listMaxHeights,
+  resolveHardChoice,
+} from "@storagemaxxing/domain/Rules";
 import {
   scopeMatchesContext,
   type Scope,
@@ -11,7 +17,12 @@ import {
 } from "@storagemaxxing/domain/Scope";
 import { outlineRegion, type Region } from "@storagemaxxing/geometry/Region";
 import { toFillBox, type FillBox } from "./Boxes";
-import { fillRegions, type FillRegion } from "./Regions";
+import {
+  fillRegions,
+  supportAreas,
+  type FillArea,
+  type FillRegion,
+} from "./Regions";
 
 /** A height limit. A part with a height above `limit` cannot touch the box. */
 export type Barrier = {
@@ -26,6 +37,8 @@ export type SpaceModel = {
   readonly usableHeight: number;
   /** They cover the space exactly once. */
   readonly regions: readonly FillRegion[];
+  /** The area of each region that one base can cover. */
+  readonly support: ReadonlyMap<FillRegion, FillArea>;
   /** In the order of their limit, lowest first. */
   readonly barriers: readonly Barrier[];
 };
@@ -68,11 +81,15 @@ export const modelSpace = (
   );
   if (space === undefined || spaceType === undefined) return null;
   const region = outlineRegion(spaceType.outline);
+  const regions = fillRegions(space, region, project.rules);
   return {
     space,
     boxes: region.map(toFillBox),
     usableHeight: spaceType.usableHeight,
-    regions: fillRegions(space, region, project.rules),
+    regions,
+    support: supportAreas(regions, ({ zoneIds }) =>
+      resolveHardChoice(project.rules, zoneContext(project, space, zoneIds)),
+    ),
     barriers: barriersOf(project, space, region),
   };
 };
@@ -95,6 +112,25 @@ export const zoneContext = (
   zoneIds,
 });
 
+/** True when a refill must keep the grid: the user moved it, or a part holds it. */
+export const isGridKept = (
+  grid: LayoutGrid,
+  placedParts: readonly PlacedPart[],
+): boolean =>
+  grid.origin === "user" ||
+  placedParts.some(
+    (item) =>
+      isKeptOnRefill(item) &&
+      item.mount.kind !== "loose" &&
+      item.mount.layoutGridId === grid.id,
+  );
+
+const withoutAuto = (layout: Layout): Layout => ({
+  ...layout,
+  placedParts: layout.placedParts.filter(isKeptOnRefill),
+  grids: layout.grids.filter((grid) => isGridKept(grid, layout.placedParts)),
+});
+
 /** `project` without the parts and grids that a refill of these spaces replaces. */
 export const withoutReplaced = (
   project: Project,
@@ -103,15 +139,7 @@ export const withoutReplaced = (
   ...project,
   spaces: project.spaces.map((space) =>
     spaceIds.includes(space.id)
-      ? {
-          ...space,
-          layout: {
-            ...space.layout,
-            placedParts: space.layout.placedParts.filter(isKeptOnRefill),
-            gridInstallations:
-              space.layout.gridInstallations.filter(isGridKeptOnRefill),
-          },
-        }
+      ? { ...space, layout: withoutAuto(space.layout) }
       : space,
   ),
 });

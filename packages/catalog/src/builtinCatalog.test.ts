@@ -5,13 +5,12 @@ import { AKROMILS_CATALOG } from "./akromils";
 import type { BinSpec } from "./bin";
 import {
   BUILTIN_GRIDS,
-  BUILTIN_GRID_TILES,
   BUILTIN_PARTS,
   BUILTIN_SYSTEMS,
 } from "./builtinCatalog";
 import {
+  findBaseById,
   findGridById,
-  findGridTileById,
   findPartById,
   findSystemById,
   partsForSystems,
@@ -23,7 +22,6 @@ import type {
 } from "@storagemaxxing/domain/Evidence";
 import { GRIDFINITY_CATALOG } from "./gridfinity";
 import { GridSchema } from "./Grid";
-import { GridTileSchema } from "./GridTile";
 import { OPENGRID_CATALOG } from "./opengrid";
 import { PartSchema, type ContainerPart } from "@storagemaxxing/domain/Part";
 import { SCHALLER_CATALOG } from "./schaller";
@@ -37,7 +35,10 @@ const containers = BUILTIN_PARTS.filter(
 const containersOf = (system: string): readonly ContainerPart[] =>
   containers.filter((part) => part.systemId === systemId(system));
 
-const allItems = [...BUILTIN_PARTS, ...BUILTIN_GRID_TILES];
+const cellsOf = (part: ContainerPart) =>
+  part.mounts.find((mount) => mount.kind === "grid")?.cells;
+
+const bases = BUILTIN_PARTS.filter((part) => part.kind === "base");
 
 const unique = (values: readonly string[]): boolean =>
   new Set(values).size === values.length;
@@ -48,9 +49,6 @@ describe("built-in data integrity", () => {
       BUILTIN_PARTS.filter((p) => !PartSchema.safeParse(p).success),
     ).toEqual([]);
     expect(
-      BUILTIN_GRID_TILES.filter((t) => !GridTileSchema.safeParse(t).success),
-    ).toEqual([]);
-    expect(
       BUILTIN_GRIDS.filter((g) => !GridSchema.safeParse(g).success),
     ).toEqual([]);
     expect(
@@ -59,11 +57,11 @@ describe("built-in data integrity", () => {
   });
 
   test("ids are unique and references resolve", () => {
-    expect(unique(allItems.map((item) => item.id))).toBe(true);
+    expect(unique(BUILTIN_PARTS.map((item) => item.id))).toBe(true);
     expect(unique(BUILTIN_SYSTEMS.map((s) => s.id))).toBe(true);
     expect(unique(BUILTIN_GRIDS.map((g) => g.id))).toBe(true);
     expect(
-      allItems.filter((i) => !findSystemById(BUILTIN_SYSTEMS, i.systemId)),
+      BUILTIN_PARTS.filter((i) => !findSystemById(BUILTIN_SYSTEMS, i.systemId)),
     ).toEqual([]);
     expect(
       BUILTIN_SYSTEMS.flatMap((s) => s.gridIds).filter(
@@ -72,9 +70,32 @@ describe("built-in data integrity", () => {
     ).toEqual([]);
   });
 
+  test("each mount names a grid or a base that the catalog has", () => {
+    containers
+      .flatMap((part) => part.mounts)
+      .forEach((mount) => {
+        const target =
+          mount.kind === "base"
+            ? findBaseById(BUILTIN_PARTS, mount.basePartId)
+            : mount.kind === "grid"
+              ? findGridById(BUILTIN_GRIDS, mount.gridId)
+              : mount;
+        expect(target).toBeDefined();
+      });
+  });
+
+  test("Gridfinity adds a base by default, and openGrid only aligns", () => {
+    const firstMounts = (system: string) => [
+      ...new Set(containersOf(system).map((part) => part.mounts[0].kind)),
+    ];
+    expect(firstMounts("gridfinity")).toEqual(["base"]);
+    expect(firstMounts("opengrid")).toEqual(["grid"]);
+    expect(firstMounts("schaller")).toEqual(["loose"]);
+  });
+
   test("defaults of every entry are valid parameters", () => {
     expect(
-      allItems.filter((i) => !validateParams(i.params, undefined).ok),
+      BUILTIN_PARTS.filter((i) => !validateParams(i.params, undefined).ok),
     ).toEqual([]);
   });
 
@@ -91,7 +112,7 @@ describe("built-in data integrity", () => {
   });
 
   test("has no channel, holder, or divider data", () => {
-    expect(BUILTIN_PARTS.every((p) => p.kind === "container")).toBe(true);
+    expect([...containers, ...bases]).toHaveLength(BUILTIN_PARTS.length);
   });
 });
 
@@ -154,10 +175,10 @@ describe("legacy bins convert to containers", () => {
     expect(bin?.clearancePerSide).toBe(mmToUm(0.25));
     containersOf("gridfinity").forEach((part) => {
       expect(occupiedLength(part.size.width, part.clearancePerSide)).toBe(
-        mmToUm(42 * (part.gridFootprint?.cellsX ?? 0)),
+        mmToUm(42 * (cellsOf(part)?.x ?? 0)),
       );
       expect(occupiedLength(part.size.depth, part.clearancePerSide)).toBe(
-        mmToUm(42 * (part.gridFootprint?.cellsY ?? 0)),
+        mmToUm(42 * (cellsOf(part)?.y ?? 0)),
       );
     });
   });
@@ -202,29 +223,31 @@ describe("evidence and attribution", () => {
   });
 
   test("openGrid boards carry the CC BY 4.0 attribution", () => {
-    BUILTIN_GRID_TILES.filter(
-      (tile) => tile.systemId === systemId("opengrid"),
-    ).forEach((tile) => {
-      expect(tile.attribution).toMatchObject({
-        author: "David D",
-        license: "CC-BY-4.0",
+    bases
+      .filter((base) => base.systemId === systemId("opengrid"))
+      .forEach((base) => {
+        expect(base.attribution).toMatchObject({
+          author: "David D",
+          license: "CC-BY-4.0",
+        });
       });
-    });
   });
 
   test("uses no non-commercial or AGPL license", () => {
-    const licenses = [...allItems, ...BUILTIN_SYSTEMS, ...BUILTIN_GRIDS].map(
-      (entry) => entry.attribution.license,
-    );
+    const licenses = [
+      ...BUILTIN_PARTS,
+      ...BUILTIN_SYSTEMS,
+      ...BUILTIN_GRIDS,
+    ].map((entry) => entry.attribution.license);
     expect(licenses.filter((l) => /AGPL|-NC/.test(l))).toEqual([]);
   });
 });
 
 test("Gridfinity has one baseplate of 5 mm, with the MIT license", () => {
-  const tiles = BUILTIN_GRID_TILES.filter(
-    (tile) => tile.gridId === gridId("gridfinity"),
+  const baseParts = bases.filter(
+    (base) => base.gridId === gridId("gridfinity"),
   );
-  expect(tiles).toMatchObject([
+  expect(baseParts).toMatchObject([
     {
       id: "gridfinity-baseplate-thin",
       thickness: mmToUm(5),
@@ -238,10 +261,10 @@ describe("openGrid boards", () => {
     ["opengrid-board-full", 6.8],
     ["opengrid-board-lite", 4],
   ])("%s has its documented thickness and seam rule", (id, thicknessMm) => {
-    const tile = findGridTileById(BUILTIN_GRID_TILES, partId(id));
-    expect(tile?.thickness).toBe(mmToUm(thicknessMm));
-    expect(tile?.gridId).toBe(gridId("opengrid"));
-    expect(tile?.hardware).toMatchObject([
+    const base = findBaseById(BUILTIN_PARTS, partId(id));
+    expect(base?.thickness).toBe(mmToUm(thicknessMm));
+    expect(base?.gridId).toBe(gridId("opengrid"));
+    expect(base?.hardware).toMatchObject([
       { kind: "seamConnector", perSeamCell: 1, offset: -1 },
     ]);
   });

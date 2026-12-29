@@ -1,6 +1,5 @@
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { Gap } from "@storagemaxxing/domain/Gap";
-import { isGridKeptOnRefill } from "@storagemaxxing/domain/GridInstallation";
 import type { PartId, SpaceId } from "@storagemaxxing/domain/Ids";
 import { isKeptOnRefill } from "@storagemaxxing/domain/PlacedPart";
 import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
@@ -17,7 +16,7 @@ import {
 import { inventoryEffects } from "./InventoryEffects";
 import { countEffects } from "./KeepCounts";
 import { resolveParts } from "./KeptParts";
-import { modelSpace, withoutReplaced } from "./SpaceModel";
+import { isGridKept, modelSpace, withoutReplaced } from "./SpaceModel";
 import { stockOf, type Stock } from "./Stock";
 import { zoneConflicts } from "./ZoneConflicts";
 
@@ -37,7 +36,9 @@ export type ScopeFill = {
 const idsOf = (project: Project): readonly string[] =>
   project.spaces.flatMap(({ layout }) => [
     ...layout.placedParts.map((placedPart) => placedPart.id),
-    ...layout.gridInstallations.map((grid) => grid.id),
+    ...layout.grids.flatMap(({ id, base }) =>
+      base === undefined ? [id] : [id, base.id],
+    ),
   ]);
 
 const withFill = (project: Project, fill: SpaceFill): Project => ({
@@ -49,7 +50,7 @@ const withFill = (project: Project, fill: SpaceFill): Project => ({
           layout: {
             ...space.layout,
             placedParts: fill.placedParts,
-            gridInstallations: fill.gridInstallations,
+            grids: fill.grids,
           },
         }
       : space,
@@ -85,8 +86,8 @@ const fillEach = (
         replaced: original.layout.placedParts.filter(
           (placedPart) => !isKeptOnRefill(placedPart),
         ),
-        replacedGrids: original.layout.gridInstallations.filter(
-          (grid) => !isGridKeptOnRefill(grid),
+        replacedGrids: original.layout.grids.filter(
+          (grid) => !isGridKept(grid, original.layout.placedParts),
         ),
         taken: new Set([...idsOf(project), ...idsOf(progress.project)]),
         stock: progress.stock,
@@ -223,10 +224,10 @@ export const layoutEffects = (
   ...spaceIds.flatMap((spaceId) => {
     const model = modelSpace(project, spaceId);
     if (model === null) return [];
-    const { placedParts, gridInstallations } = model.space.layout;
-    const { parts } = resolveParts(placedParts, catalog, gridInstallations);
+    const { placedParts, grids } = model.space.layout;
+    const { parts } = resolveParts(placedParts, catalog, grids);
     return [
-      ...partConflicts({ project, model, catalog }, parts),
+      ...partConflicts({ project, model, catalog, grids }, parts),
       ...zoneConflicts(model),
     ];
   }),
@@ -242,7 +243,7 @@ export const spaceGaps = (
 ): readonly Gap[] | null => {
   const model = modelSpace(project, spaceId);
   if (model === null) return null;
-  const { placedParts, gridInstallations } = model.space.layout;
+  const { placedParts, grids } = model.space.layout;
   return layoutGaps(
     {
       project,
@@ -250,6 +251,6 @@ export const spaceGaps = (
       input: { catalog, settings: { idSeed: "", ...settings } },
     },
     placedParts,
-    gridInstallations,
+    grids,
   );
 };

@@ -9,26 +9,19 @@ import {
   type HexColor,
 } from "../src/Colors";
 import {
-  createUmPoint,
-  GridInstallationSchema,
-  PrintBedSplitStrategySchema,
-  type GridInstallation,
-  type PrintBedSplitStrategy,
-} from "../src/GridInstallation";
-import {
   cableRouteId,
   connectionId,
   dividerId,
   gridId,
-  gridInstallationId,
   keepTogetherGroupId,
+  layoutGridId,
   partId,
   placedPartId,
   portId,
 } from "../src/Ids";
+import { LayoutGridSchema, type LayoutGrid } from "../src/LayoutGrid";
 import {
   CatalogPlacedPartSchema,
-  customPlacedPartFootprint,
   CustomPlacedPartSchema,
   DEFAULT_PLACED_PART_SETTINGS,
   DividerSegmentSchema,
@@ -40,10 +33,8 @@ import {
   ParamValueSchema,
   PlacedPartSettingsSchema,
   PlacedPartSchema,
-  RotationQuarterTurnsSchema,
   type KeepTogetherSetting,
   type ParamValue,
-  type RotationQuarterTurns,
 } from "../src/PlacedPart";
 import {
   CableHopSchema,
@@ -55,6 +46,11 @@ import {
   type Connection,
   type PortRef,
 } from "../src/Routing";
+import {
+  RotationQuarterTurnsSchema,
+  type RotationQuarterTurns,
+} from "../src/Rotation";
+import { createUmPoint } from "../src/UmPoint";
 
 describe("Colors", () => {
   test("sizeColor and partColor are distinct tagged types", () => {
@@ -94,7 +90,10 @@ describe("Placed part discriminated union and settings", () => {
           wallThickness: mmToUm(2),
           labelStyle: "lip",
         },
-        position: createUmPoint(mmToUm(42), mmToUm(84)),
+        mount: {
+          kind: "loose",
+          position: createUmPoint(mmToUm(42), mmToUm(84)),
+        },
         rotation,
         label: "Screws",
         partColor: createPartColor("#111111", "Black"),
@@ -113,7 +112,7 @@ describe("Placed part discriminated union and settings", () => {
     }
   });
 
-  test("custom placed part validates positive dimensions and swaps footprint on 90/270 rotation", () => {
+  test("custom placed part has no holder clearance", () => {
     const base = PlacedPartSchema.parse(
       CustomPlacedPartSchema.parse({
         kind: "custom",
@@ -122,7 +121,10 @@ describe("Placed part discriminated union and settings", () => {
         width: mmToUm(100),
         depth: mmToUm(50),
         height: mmToUm(40),
-        position: createUmPoint(mmToUm(10), mmToUm(20)),
+        mount: {
+          kind: "loose",
+          position: createUmPoint(mmToUm(10), mmToUm(20)),
+        },
         rotation: 90,
         settings: DEFAULT_PLACED_PART_SETTINGS,
       }),
@@ -131,11 +133,6 @@ describe("Placed part discriminated union and settings", () => {
     expect(isCustomPlacedPart(base)).toBe(true);
     expect(isCatalogPlacedPart(base)).toBe(false);
     expect(getHolderClearanceZone(base)).toBeNull();
-    if (isCustomPlacedPart(base)) {
-      expect(customPlacedPartFootprint(base)).toEqual(
-        createRect(mmToUm(10), mmToUm(20), mmToUm(50), mmToUm(100)),
-      );
-    }
   });
 
   test("holder plugClearance is returned separately from the body of the placed part", () => {
@@ -150,7 +147,7 @@ describe("Placed part discriminated union and settings", () => {
       id: placedPartId("pl-psu"),
       origin: "user",
       partId: partId("psu-holder"),
-      position: createUmPoint(mmToUm(20), mmToUm(20)),
+      mount: { kind: "loose", position: createUmPoint(mmToUm(20), mmToUm(20)) },
       rotation: 0,
       settings: DEFAULT_PLACED_PART_SETTINGS,
       plugClearance: clearance,
@@ -164,7 +161,7 @@ describe("Placed part discriminated union and settings", () => {
         kind: "catalog",
         id: placedPartId("pl-1"),
         partId: partId("bin"),
-        position: createUmPoint(mmToUm(0), mmToUm(0)),
+        mount: { kind: "loose", position: createUmPoint(mmToUm(0), mmToUm(0)) },
         rotation: 0,
         settings: DEFAULT_PLACED_PART_SETTINGS,
       }).success,
@@ -177,7 +174,7 @@ describe("Placed part discriminated union and settings", () => {
         kind: "catalog",
         id: placedPartId("bad-1"),
         origin: "auto",
-        position: createUmPoint(mmToUm(0), mmToUm(0)),
+        mount: { kind: "loose", position: createUmPoint(mmToUm(0), mmToUm(0)) },
         rotation: 0,
         settings: DEFAULT_PLACED_PART_SETTINGS,
       }),
@@ -190,7 +187,7 @@ describe("Placed part discriminated union and settings", () => {
         width: mmToUm(0),
         depth: mmToUm(50),
         height: mmToUm(40),
-        position: createUmPoint(mmToUm(0), mmToUm(0)),
+        mount: { kind: "loose", position: createUmPoint(mmToUm(0), mmToUm(0)) },
         rotation: 0,
         settings: DEFAULT_PLACED_PART_SETTINGS,
       }),
@@ -220,39 +217,35 @@ describe("Divider segment geometry", () => {
   });
 });
 
-describe("GridInstallation", () => {
-  test("retains gridId, extent, optional tilePartId, and split strategy", () => {
-    const extent = createRect(mmToUm(0), mmToUm(0), mmToUm(336), mmToUm(224));
-    const strategy: PrintBedSplitStrategy = PrintBedSplitStrategySchema.parse({
-      kind: "uniformGrid",
-      maxTileCellsX: 6,
-      maxTileCellsY: 6,
-    });
-    const install: GridInstallation = GridInstallationSchema.parse({
-      id: gridInstallationId("gi-1"),
-      origin: "user",
-      gridId: gridId("opengrid-28"),
-      extent,
-      tilePartId: partId("opengrid-tile-6x6"),
-      splitStrategy: strategy,
-    });
-    expect(install.gridId).toBe(gridId("opengrid-28"));
-    expect(install.extent).toEqual(extent);
-    expect(install.splitStrategy.kind).toBe("uniformGrid");
+describe("Layout grid", () => {
+  const grid: LayoutGrid = LayoutGridSchema.parse({
+    id: layoutGridId("grid-1"),
+    origin: "user",
+    gridId: gridId("opengrid"),
+    position: createUmPoint(mmToUm(10), mmToUm(0)),
+    rotation: 90,
+    cells: [
+      { x: 0, y: 0, columns: 6, rows: 2 },
+      { x: 0, y: 2, columns: 3, rows: 2 },
+    ],
+  });
 
-    const customSplit = GridInstallationSchema.parse({
-      id: gridInstallationId("gi-2"),
-      origin: "auto",
-      gridId: gridId("gridfinity-42"),
-      extent,
-      splitStrategy: {
-        kind: "custom",
-        tileExtents: [
-          createRect(mmToUm(0), mmToUm(0), mmToUm(168), mmToUm(224)),
-        ],
-      },
-    });
-    expect(customSplit.splitStrategy.kind).toBe("custom");
+  test("can have no base, or a base with a largest plate", () => {
+    expect(grid.base).toBeUndefined();
+    const base = {
+      id: placedPartId("base-1"),
+      partId: partId("board"),
+      largestPlate: { x: 6, y: 6 },
+    };
+    expect(LayoutGridSchema.parse({ ...grid, base }).base).toEqual(base);
+  });
+
+  test("rejects a grid without cells and a cell in two rectangles", () => {
+    const cells = [...grid.cells, { x: 2, y: 3, columns: 1, rows: 1 }];
+    expect(LayoutGridSchema.safeParse({ ...grid, cells }).success).toBe(false);
+    expect(LayoutGridSchema.safeParse({ ...grid, cells: [] }).success).toBe(
+      false,
+    );
   });
 });
 

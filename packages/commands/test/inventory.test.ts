@@ -593,7 +593,8 @@ describe("the size of an imported part", () => {
         (item) =>
           item.kind === "catalog" &&
           item.partId === SMALL &&
-          item.position.y === 0,
+          item.mount.kind === "loose" &&
+          item.mount.position.y === 0,
       ).length;
     expect(widthInFill(start)).toBeGreaterThan(0);
     const plan = expectOneEvent(start, correct);

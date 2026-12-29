@@ -47,6 +47,10 @@ export const ConflictReasonSchema = z.enum([
   "left-open",
   /** More of a part is placed than the inventory has. */
   "above-inventory-count",
+  /** The part cannot sit there, for example because it needs a base. */
+  "mount-not-permitted",
+  /** The part uses a cell that its grid does not have. */
+  "outside-grid",
 ]);
 
 export type ConflictReason = z.infer<typeof ConflictReasonSchema>;

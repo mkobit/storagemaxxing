@@ -34,6 +34,8 @@ const partDimensions = (part: Part): BomDimensions => {
       };
     case "channel":
       return { width: part.width, depth: null, height: part.height };
+    case "base":
+      return { width: null, depth: null, height: part.thickness };
   }
 };
 

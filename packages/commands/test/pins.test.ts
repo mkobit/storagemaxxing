@@ -17,6 +17,7 @@ import {
   part,
   partOf,
   placed,
+  placeOf,
   run,
   size,
 } from "./fixtures";
@@ -57,7 +58,7 @@ describe("a move by hand", () => {
     expect(strengthOf(start)).toBe("none");
     expect(strengthOf(moved)).toBe("prefer");
     const again = run(moved, move(0, 42)).plan;
-    expect(partOf(again, ONE).position).toEqual(at(0, 42));
+    expect(placeOf(again, ONE)).toMatchObject({ x: 0, y: 42 });
     expect(strengthOf(again)).toBe("prefer");
   });
 
@@ -122,9 +123,10 @@ describe("a pin", () => {
   test("permits a move after the release, and the position stays prefer", () => {
     const released = run(pinned, pin(false)).plan;
     expect(partOf(released, ONE)).toEqual(partOf(moved, ONE));
-    expect(partOf(run(released, move(0, 42)).plan, ONE).position).toEqual(
-      at(0, 42),
-    );
+    expect(placeOf(run(released, move(0, 42)).plan, ONE)).toMatchObject({
+      x: 0,
+      y: 42,
+    });
   });
 
   test("on a part from fill leaves no trace after the release", () => {

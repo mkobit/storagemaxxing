@@ -1,5 +1,6 @@
 import type { ParamError } from "@storagemaxxing/catalog/validateParams";
 import type {
+  LayoutGridId,
   PackId,
   PartId,
   PlacedPartId,
@@ -17,7 +18,7 @@ export type TargetEntity =
   | "zone"
   | "spaceType"
   | "group"
-  | "gridInstallation"
+  | "layoutGrid"
   | "placedPart"
   | "rule"
   | "inventoryItem"
@@ -48,7 +49,23 @@ type FailureDetail =
   | { readonly reason: "unknown-part"; readonly partId: PartId }
   | { readonly reason: "unknown-system"; readonly systemId: SystemId }
   | { readonly reason: "not-a-container"; readonly partId: PartId }
-  | { readonly reason: "tile-of-other-grid"; readonly partId: PartId }
+  | { readonly reason: "not-a-base"; readonly partId: PartId }
+  | { readonly reason: "base-of-other-grid"; readonly partId: PartId }
+  /** The part cannot be loose, and the catalog has none of its grids. */
+  | { readonly reason: "no-mount" }
+  | {
+      readonly reason: "grid-outside-space";
+      readonly layoutGridId: LayoutGridId;
+    }
+  /** The base, or a grid without a base, cannot be in these zones. */
+  | {
+      readonly reason: "grid-in-blocked-zone";
+      readonly zoneIds: readonly ZoneId[];
+    }
+  | {
+      readonly reason: "grids-overlap";
+      readonly layoutGridIds: readonly LayoutGridId[];
+    }
   | {
       readonly reason: "invalid-params";
       readonly errors: readonly ParamError[];

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { GridIdSchema, PortIdSchema } from "./Ids";
-import { UmPointSchema } from "./GridInstallation";
-import { RotationQuarterTurnsSchema } from "./PlacedPart";
+import { MountSchema } from "./Mount";
+import { RotationQuarterTurnsSchema } from "./Rotation";
+import { UmPointSchema } from "./UmPoint";
 import { OutlineSchema } from "@storagemaxxing/geometry/Outline";
 import { catalogEntryShape } from "./catalogEntry";
 import { PositiveLengthSchema } from "./CatalogLength";
@@ -15,22 +16,17 @@ const BodySizeSchema = z
   })
   .readonly();
 
-/** Grid cells that a part covers when it mounts on a grid. */
-const GridFootprintSchema = z
-  .object({
-    gridId: GridIdSchema,
-    cellsX: z.number().int().positive(),
-    cellsY: z.number().int().positive(),
-  })
-  .readonly();
-
 /** Occupies a rectangle and holds things. */
 export const ContainerPartSchema = z
   .object({
     kind: z.literal("container"),
     ...catalogEntryShape,
     size: BodySizeSchema,
-    gridFootprint: GridFootprintSchema.optional(),
+    /**
+     * Each way that the part can sit. The body can be smaller than its cells.
+     * Fill uses the first one that is possible.
+     */
+    mounts: z.array(MountSchema).min(1).readonly(),
   })
   .readonly();
 
@@ -85,12 +81,28 @@ export const HolderPartSchema = z
 
 export type HolderPart = z.infer<typeof HolderPartSchema>;
 
+/**
+ * Other parts sit on it or attach to it. The size of a placed base comes from
+ * the cells of its layout grid, so the part has no size of its own.
+ */
+export const BasePartSchema = z
+  .object({
+    kind: z.literal("base"),
+    ...catalogEntryShape,
+    gridId: GridIdSchema,
+    thickness: PositiveLengthSchema,
+  })
+  .readonly();
+
+export type BasePart = z.infer<typeof BasePartSchema>;
+
 /** One item that the user places on a space. */
 export const PartSchema = z.discriminatedUnion("kind", [
   ContainerPartSchema,
   DividerPartSchema,
   ChannelPartSchema,
   HolderPartSchema,
+  BasePartSchema,
 ]);
 
 export type Part = z.infer<typeof PartSchema>;

@@ -1,7 +1,10 @@
+import { placedPartFootprint } from "@storagemaxxing/catalog/placedPartFootprint";
 import {
   placedPartId as toPlacedPartId,
   type PlacedPartId,
+  type SpaceId,
 } from "@storagemaxxing/domain/Ids";
+import { listPartCounts } from "@storagemaxxing/domain/PartCounts";
 import {
   DEFAULT_PLACED_PART_SETTINGS,
   type FixedPosition,
@@ -9,6 +12,7 @@ import {
 } from "@storagemaxxing/domain/PlacedPart";
 import type { Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
+import type { FillCatalog } from "@storagemaxxing/fill/FillInput";
 import { hasSameSize, refusePartChoice, sharedFields } from "./partContent";
 import { draftOf, type CommandHandlers, type Draft } from "./CommandHandler";
 import {
@@ -18,6 +22,14 @@ import {
   updateSpace,
   withPlacedParts,
 } from "./editProject";
+import type { PartChoice } from "./PlanCommand";
+import {
+  chooseMount,
+  settleMount,
+  withoutOwnGrid,
+  type MountRequest,
+  type Placement,
+} from "./partMount";
 import { failure, unknownTarget, type PlanFailure } from "./PlanFailure";
 
 type FoundPart = { readonly space: Space; readonly placedPart: PlacedPart };
@@ -74,6 +86,81 @@ const refusePinned = ({ id, settings }: PlacedPart): PlanFailure | null =>
     ? failure({ reason: "fixed-position", placedPartId: id })
     : null;
 
+/** Put a part on a space, on the grid or at the position nearest to a place. */
+const putPart = (
+  project: Project,
+  spaceId: SpaceId,
+  {
+    part,
+    placement,
+  }: { readonly part: PlacedPart; readonly placement: Placement },
+  { catalog, ids }: Pick<MountRequest, "catalog" | "ids">,
+): Draft => {
+  const space = findSpace(project, spaceId);
+  if (space === undefined) return unknownTarget("space", spaceId);
+  const counts = listPartCounts(project, catalog.systems);
+  const chosen = chooseMount({
+    space,
+    content: part,
+    placement,
+    catalog,
+    ids,
+    hasBase: (partId) =>
+      counts.find((item) => item.partId === partId)?.left !== 0,
+  });
+  if (chosen === null) return failure({ reason: "no-mount" });
+  const { mount, rotation, newGrid } = chosen;
+  const { layout } = space;
+  const put: PlacedPart = { ...part, mount, rotation };
+  const isHere = layout.placedParts.some((item) => item.id === part.id);
+  return draftOf(
+    updateSpace(project, spaceId, () => ({
+      ...space,
+      layout: {
+        ...layout,
+        grids: [...layout.grids, ...(newGrid ? [newGrid] : [])],
+        placedParts: isHere
+          ? layout.placedParts.map((item) => (item.id === part.id ? put : item))
+          : [...layout.placedParts, put],
+      },
+    })),
+  );
+};
+
+/** The corner and the rotation of a part on its space. */
+const placementOf = (
+  { space, placedPart }: FoundPart,
+  catalog: FillCatalog,
+): Placement | null => {
+  const footprint = placedPartFootprint(
+    placedPart,
+    catalog,
+    space.layout.grids,
+  );
+  if (!footprint.ok) return null;
+  const { occupied, rotation } = footprint;
+  return { position: { x: occupied.x, y: occupied.y }, rotation };
+};
+
+const refuseMove = (
+  { space, placedPart }: FoundPart,
+  toSpaceId: SpaceId,
+): PlanFailure | null =>
+  toSpaceId !== space.id && placedPart.settings.fixedSpace
+    ? failure({ reason: "fixed-space", placedPartId: placedPart.id })
+    : refusePinned(placedPart);
+
+const refuseSwap = (
+  placedPart: PlacedPart,
+  part: PartChoice,
+  catalog: FillCatalog,
+): PlanFailure | null =>
+  refusePartChoice(part, catalog) ??
+  refusePinned(placedPart) ??
+  (placedPart.settings.fixedSize && !hasSameSize(placedPart, part, catalog)
+    ? failure({ reason: "fixed-size", placedPartId: placedPart.id })
+    : null);
+
 export const partHandlers: Pick<
   CommandHandlers,
   | "addPart"
@@ -87,58 +174,62 @@ export const partHandlers: Pick<
   | "removePart"
 > = {
   addPart: (project, command, { catalog, newIds }) => {
-    const { spaceId, part, position, rotation } = command;
+    const { spaceId, part, position, rotation = 0 } = command;
+    const [id, gridId, baseId] = newIds(3);
+    const added: PlacedPart = {
+      ...part,
+      id: toPlacedPartId(id),
+      origin: "user",
+      mount: { kind: "loose", position },
+      rotation,
+      settings: DEFAULT_PLACED_PART_SETTINGS,
+    };
     if (findSpace(project, spaceId) === undefined) {
       return unknownTarget("space", spaceId);
     }
-    const added: PlacedPart = {
-      ...part,
-      id: toPlacedPartId(newIds(1)[0]),
-      origin: "user",
-      position,
-      rotation: rotation ?? 0,
-      settings: DEFAULT_PLACED_PART_SETTINGS,
-    };
     return (
       refusePartChoice(part, catalog) ??
-      draftOf(
-        updateSpace(project, spaceId, (space) =>
-          withPlacedParts(space, [...space.layout.placedParts, added]),
-        ),
+      putPart(
+        project,
+        spaceId,
+        { part: added, placement: { position, rotation } },
+        { catalog, ids: [gridId, baseId] },
       )
     );
   },
 
-  movePart: (project, { placedPartId, position, spaceId }) => {
+  movePart: (project, command, { catalog, newIds }) => {
+    const { placedPartId, position } = command;
     const found = findPart(project, placedPartId);
     if (found === undefined) return unknownTarget("placedPart", placedPartId);
-    const { placedPart, space } = found;
-    const moved: PlacedPart = {
-      ...withFixedPosition(placedPart, "prefer"),
-      origin: "user",
-      position,
-    };
-    if (spaceId === undefined || spaceId === space.id) {
-      return editPart(project, placedPartId, () => moved, refusePinned);
-    }
+    const { space, placedPart } = found;
+    const spaceId = command.spaceId ?? space.id;
     if (findSpace(project, spaceId) === undefined) {
       return unknownTarget("space", spaceId);
     }
-    if (placedPart.settings.fixedSpace) {
-      return failure({ reason: "fixed-space", placedPartId });
-    }
-    const removed = updateSpace(project, space.id, (from) =>
-      withPlacedParts(
-        from,
-        from.layout.placedParts.filter((item) => item.id !== placedPartId),
-      ),
+    const [gridId, baseId] = newIds(2);
+    const from = withoutOwnGrid(space, placedPart, catalog);
+    const removed = updateSpace(project, space.id, () =>
+      spaceId === space.id
+        ? from
+        : withPlacedParts(
+            from,
+            from.layout.placedParts.filter((item) => item.id !== placedPartId),
+          ),
     );
     return (
-      refusePinned(placedPart) ??
-      draftOf(
-        updateSpace(removed, spaceId, (to) =>
-          withPlacedParts(to, [...to.layout.placedParts, moved]),
-        ),
+      refuseMove(found, spaceId) ??
+      putPart(
+        removed,
+        spaceId,
+        {
+          part: { ...withFixedPosition(placedPart, "prefer"), origin: "user" },
+          placement: {
+            position,
+            rotation: placementOf(found, catalog)?.rotation ?? 0,
+          },
+        },
+        { catalog, ids: [gridId, baseId] },
       )
     );
   },
@@ -151,23 +242,35 @@ export const partHandlers: Pick<
       refusePinned,
     ),
 
-  swapPart: (project, { placedPartId, part }, { catalog }) =>
-    editPart(
-      project,
-      placedPartId,
-      (placedPart) => ({
-        ...part,
-        ...sharedFields(placedPart),
-        origin: "user",
-      }),
-      (placedPart) =>
-        refusePartChoice(part, catalog) ??
-        refusePinned(placedPart) ??
-        (placedPart.settings.fixedSize &&
-        !hasSameSize(placedPart, part, catalog)
-          ? failure({ reason: "fixed-size", placedPartId })
-          : null),
-    ),
+  swapPart: (project, { placedPartId, part }, { catalog, newIds }) => {
+    const found = findPart(project, placedPartId);
+    if (found === undefined) return unknownTarget("placedPart", placedPartId);
+    const { space, placedPart } = found;
+    const refusal = refuseSwap(placedPart, part, catalog);
+    if (refusal !== null) return refusal;
+    const swapped: PlacedPart = {
+      ...part,
+      ...sharedFields(placedPart),
+      origin: "user",
+    };
+    const mount = settleMount(placedPart, part, space.layout.grids, catalog);
+    const placement = placementOf(found, catalog);
+    if (mount !== null || placement === null) {
+      return editPart(project, placedPartId, () => ({
+        ...swapped,
+        mount: mount ?? placedPart.mount,
+      }));
+    }
+    const [gridId, baseId] = newIds(2);
+    return putPart(
+      updateSpace(project, space.id, (item) =>
+        withoutOwnGrid(item, placedPart, catalog),
+      ),
+      space.id,
+      { part: swapped, placement },
+      { catalog, ids: [gridId, baseId] },
+    );
+  },
 
   setPartLabel: (project, { placedPartId, label }) =>
     withoutRefill(

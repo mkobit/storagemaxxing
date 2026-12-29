@@ -8,10 +8,12 @@ This package contains Euclidean spatial primitives and pure mathematics. It hand
 
 - A `Region` is a list of rectangles that do not overlap. It can be an L, a ring, or several pieces. Use the functions in `Region.ts`, because the same region can have different lists.
 - Only `Outline.ts`, `OutlineEdit.ts`, and `outlineRegion` know the kinds of outlines. A new kind must fail to compile there, or give a failure, and not a wrong result.
+- A rotation is in steps of 90 degrees. Use `turnRect` for a rectangle in a box that turns, so that four turns give the same integers again.
 
 ## Type Ownership
 
 ```ts-exports
+addTurns
 Axis
 AxisSpan
 CABINET_PROJECTION
@@ -26,16 +28,20 @@ Micrometres
 MicrometresSchema
 Millimeters
 ObliqueProjection
+oppositeTurn
 Outline
 OutlineSchema
 Point2D
 Point2DSchema
 Point3D
+QuarterTurn
 Rect
 Rect2D
 Rect2DSchema
 Region
 SpacePartition
+turnRect
+turnSize
 UM_PER_INCH
 UM_PER_MM
 addUm

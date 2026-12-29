@@ -28,7 +28,7 @@ const SeamConnectorRuleSchema = z
   })
   .readonly();
 
-/** One item for each `spacingCells` of perimeter, with a minimum per installation. */
+/** One item for each `spacingCells` of perimeter, with a minimum for each base. */
 const PerimeterMountRuleSchema = z
   .object({
     kind: z.literal("perimeterMount"),

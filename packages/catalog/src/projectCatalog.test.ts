@@ -8,7 +8,6 @@ import {
 import { createEmptyProject } from "@storagemaxxing/domain/Project";
 import { drawerBins } from "@storagemaxxing/domain/testing";
 import {
-  BUILTIN_GRID_TILES,
   BUILTIN_GRIDS,
   BUILTIN_PARTS,
   BUILTIN_SYSTEMS,
@@ -20,7 +19,6 @@ const BUILTIN = {
   systems: BUILTIN_SYSTEMS,
   grids: BUILTIN_GRIDS,
   parts: BUILTIN_PARTS,
-  gridTiles: BUILTIN_GRID_TILES,
 };
 
 const empty = createEmptyProject(projectId("home"), "Home");
@@ -55,7 +53,6 @@ describe("the catalog of a project", () => {
       ]),
       ...BUILTIN_GRIDS.map(({ id }) => id),
       ...BUILTIN_PARTS.map(({ id }) => id),
-      ...BUILTIN_GRID_TILES.map(({ id }) => id),
     ].map(String);
     expect(ids.filter(isImportedId)).toEqual([]);
     expect(isImportedId(partId("import:x/y"))).toBe(true);

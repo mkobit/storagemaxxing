@@ -1,4 +1,6 @@
 import { placedPartFootprint } from "@storagemaxxing/catalog/placedPartFootprint";
+import { findGridById } from "@storagemaxxing/catalog/catalogLookup";
+import { gridRects } from "@storagemaxxing/domain/gridFrame";
 import type { Gap } from "@storagemaxxing/domain/Gap";
 import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import {
@@ -11,15 +13,25 @@ import { rectContains, rectsOverlap } from "@storagemaxxing/geometry/Partition";
 import type { SpaceFill } from "../src/FillLayout";
 import { CATALOG } from "./fixtures";
 
-export const footprint = (placedPart: PlacedPart, fill: SpaceFill) => {
-  const result = placedPartFootprint(
-    placedPart,
-    CATALOG,
-    fill.gridInstallations,
-  );
+export const footprint = (
+  placedPart: PlacedPart,
+  fill: SpaceFill,
+  catalog = CATALOG,
+) => {
+  const result = placedPartFootprint(placedPart, catalog, fill.grids);
   if (!result.ok) throw new Error(result.reason);
   return result;
 };
+
+/** The cells of each grid, as rectangles on the space. */
+export const gridCells = ({
+  grids,
+}: Pick<SpaceFill, "grids">): readonly (readonly Rect[])[] =>
+  grids.map((grid) => {
+    const pitch = findGridById(CATALOG.grids, grid.gridId)?.pitch;
+    if (pitch === undefined) throw new Error("unknown grid");
+    return gridRects(grid, pitch);
+  });
 
 /**
  * Cut the space at each edge and count what covers each piece. Each piece

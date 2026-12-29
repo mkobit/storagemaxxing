@@ -17,6 +17,7 @@ import {
 import { fillScope, layoutEffects } from "../src/Fill";
 import type { FillCatalog } from "../src/FillInput";
 import { quantityResults } from "../src/KeepCounts";
+import { resolveParts } from "../src/KeptParts";
 import {
   CATALOG,
   chest,
@@ -61,7 +62,7 @@ const refill = (project: Project, catalog: FillCatalog = CATALOG): Project => {
       layout: {
         ...space.layout,
         placedParts: spaces[index].placedParts,
-        gridInstallations: spaces[index].gridInstallations,
+        grids: spaces[index].grids,
       },
     })),
   };
@@ -201,10 +202,11 @@ describe("zones", () => {
     expect(summary(project)).toEqual([["one", true, [1]]]);
     expect(violations(project)).toEqual([]);
     const [{ spaces }] = quantityResults(project, [DRAWER], CATALOG);
-    const counted = project.spaces[0].layout.placedParts.filter((part) =>
-      spaces[0].placedPartIds.includes(part.id),
+    const { placedParts, grids } = project.spaces[0].layout;
+    const counted = resolveParts(placedParts, CATALOG, grids).parts.filter(
+      ({ placedPart }) => spaces[0].placedPartIds.includes(placedPart.id),
     );
-    expect(counted.map((part) => part.position.x / 1_000)).toEqual([x]);
+    expect(counted.map((part) => part.occupied.x0 / 1_000)).toEqual([x]);
   });
 
   test("a bin across the edge counts for the drawer and for no zone", () => {

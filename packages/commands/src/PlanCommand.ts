@@ -6,9 +6,9 @@ import {
 } from "@storagemaxxing/domain/Rules";
 import {
   RuleIdSchema,
-  GridInstallationIdSchema,
   GroupIdSchema,
   InventoryItemIdSchema,
+  LayoutGridIdSchema,
   PartIdSchema,
   PlacedPartIdSchema,
   SpaceIdSchema,
@@ -26,10 +26,9 @@ import {
   InventoryTypeSchema,
 } from "@storagemaxxing/domain/Inventory";
 import { PartLinkSchema } from "@storagemaxxing/domain/PartLinks";
-import {
-  ParamValueSchema,
-  RotationQuarterTurnsSchema,
-} from "@storagemaxxing/domain/PlacedPart";
+import { CellSizeSchema } from "@storagemaxxing/domain/LayoutGrid";
+import { ParamValueSchema } from "@storagemaxxing/domain/PlacedPart";
+import { RotationQuarterTurnsSchema } from "@storagemaxxing/domain/Rotation";
 import {
   DisplayUnitSchema,
   SpaceKindSchema,
@@ -97,6 +96,12 @@ const PartChoiceSchema = z.discriminatedUnion("kind", [
       width: LengthSchema,
       depth: LengthSchema,
       height: LengthSchema,
+      /** Room on each side. Absent: none. */
+      clearancePerSide: MicrometresSchema.refine(
+        (v) => v >= 0 && v <= MAX_LENGTH,
+      ).optional(),
+      /** Its size on a grid or a base. Absent: it can only be loose. */
+      cells: CellSizeSchema.optional(),
     })
     .readonly(),
 ]);
@@ -278,35 +283,46 @@ const groupCommands = [
 
 const gridTarget = {
   spaceId: SpaceIdSchema,
-  installationId: GridInstallationIdSchema,
+  layoutGridId: LayoutGridIdSchema,
 };
 
-const TileCellsSchema = z.number().int().positive().max(1000);
+const PlateCellsSchema = z.number().int().positive().max(1000);
 
 const gridCommands = [
+  /** Add a base to a grid, or change it. */
   z
     .object({
-      kind: z.literal("setGridTile"),
+      kind: z.literal("setBase"),
       ...gridTarget,
-      tilePartId: PartIdSchema,
+      partId: PartIdSchema,
+      /** Absent: no change. `null`: no limit. */
+      largestPlate: z
+        .object({ x: PlateCellsSchema, y: PlateCellsSchema })
+        .readonly()
+        .nullable()
+        .optional(),
+    })
+    .readonly(),
+  /** The grid stays, and only aligns the parts. */
+  z.object({ kind: z.literal("removeBase"), ...gridTarget }).readonly(),
+  z
+    .object({
+      kind: z.literal("slideGrid"),
+      ...gridTarget,
+      /** A distance on the space. */
+      by: PositionSchema,
     })
     .readonly(),
   z
     .object({
-      kind: z.literal("setGridSplit"),
+      kind: z.literal("rotateGrid"),
       ...gridTarget,
-      split: z.discriminatedUnion("kind", [
-        z.object({ kind: z.literal("none") }).readonly(),
-        z
-          .object({
-            kind: z.literal("uniformGrid"),
-            maxTileCellsX: TileCellsSchema,
-            maxTileCellsY: TileCellsSchema,
-          })
-          .readonly(),
-      ]),
+      /** Relative to the space. The corner with the lowest position stays. */
+      rotation: RotationQuarterTurnsSchema,
     })
     .readonly(),
+  /** After a slide or a rotation: fill can put the grid at its corner again. */
+  z.object({ kind: z.literal("releaseGrid"), ...gridTarget }).readonly(),
 ] as const;
 
 const partCommands = [
@@ -315,8 +331,12 @@ const partCommands = [
       kind: z.literal("addPart"),
       spaceId: SpaceIdSchema,
       part: PartChoiceSchema,
+      /**
+       * The corner of the room that the part uses, relative to the space. A
+       * part on a grid goes to the nearest cell.
+       */
       position: PositionSchema,
-      /** Absent: 0. */
+      /** Relative to the space. Absent: 0. */
       rotation: RotationQuarterTurnsSchema.optional(),
     })
     .readonly(),
@@ -333,6 +353,7 @@ const partCommands = [
     .object({
       kind: z.literal("rotatePart"),
       placedPartId: PlacedPartIdSchema,
+      /** Relative to the grid of the part. If it is loose, to the space. */
       rotation: RotationQuarterTurnsSchema,
     })
     .readonly(),

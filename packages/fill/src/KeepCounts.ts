@@ -38,8 +38,11 @@ const isInScope = (
 ): boolean => {
   if (scope.kind !== "zone") return true;
   const zone = space.zones.find((item) => item.id === scope.zoneId);
-  // Only a custom container needs the grids, and it does not count.
-  const footprint = placedPartFootprint(placedPart, catalog, []);
+  const footprint = placedPartFootprint(
+    placedPart,
+    catalog,
+    space.layout.grids,
+  );
   return (
     zone !== undefined &&
     footprint.ok &&

@@ -20,7 +20,14 @@ import {
   userPart,
   type DrawerOptions,
 } from "./fixtures";
-import { badPieces, footprint, gapArea, isInside, overlapsAny } from "./oracle";
+import {
+  badPieces,
+  footprint,
+  gapArea,
+  gridCells,
+  isInside,
+  overlapsAny,
+} from "./oracle";
 
 /** A fixed pseudo-random value from 0 up to 1 for a seed and a position. */
 const random = (seed: number, at: number): number => {
@@ -107,11 +114,15 @@ const gridlessFit = (
   result: SpaceFill,
 ): boolean => {
   const height = project.spaceTypes[0].usableHeight;
-  const footprints = result.placedParts.map(
-    (p) => footprint(p, result).nominal,
-  );
+  const footprints = [
+    ...result.placedParts.map((p) => footprint(p, result).nominal),
+    ...gridCells(result).flat(),
+  ];
   return allowedParts(project).some((part) => {
-    if (part.kind !== "container" || part.gridFootprint !== undefined) {
+    if (
+      part.kind !== "container" ||
+      part.mounts.every(({ kind }) => kind !== "loose")
+    ) {
       return false;
     }
     if (part.size.height > height) return false;
@@ -200,7 +211,7 @@ describe.each(Array.from({ length: 60 }, (_, i) => i + 1))(
             layout: {
               ...project.spaces[0].layout,
               placedParts: result.placedParts,
-              gridInstallations: result.gridInstallations,
+              grids: result.grids,
             },
           },
         ],

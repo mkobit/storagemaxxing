@@ -1,22 +1,28 @@
 import { placedPartFootprint } from "@storagemaxxing/catalog/placedPartFootprint";
-import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
+import type { LayoutGrid } from "@storagemaxxing/domain/LayoutGrid";
 import type { PartId, PlacedPartId } from "@storagemaxxing/domain/Ids";
 import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
+import type { RotationQuarterTurns } from "@storagemaxxing/domain/Rotation";
 import { toFillBox, type FillBox } from "./Boxes";
 import type { FillCatalog } from "./FillInput";
 
 export type ResolvedPart = {
   readonly placedPart: PlacedPart;
+  /** The full cells of a part on a grid. If not, equal to `nominal`. */
+  readonly occupied: FillBox;
   readonly nominal: FillBox;
   readonly body: FillBox;
   readonly height: number;
+  /** Relative to the space. */
+  readonly rotation: RotationQuarterTurns;
 };
 
 /** A placed part that has no known footprint. Fill cannot avoid its space. */
 export type UnresolvedPlacedPart = {
   readonly placedPartId: PlacedPartId;
-  readonly partId: PartId;
-  readonly reason: "unknown-part" | "not-a-container";
+  /** Absent for a custom container. */
+  readonly partId?: PartId;
+  readonly reason: "unknown-part" | "not-a-container" | "unknown-grid";
 };
 
 export type ResolvedLayout = {
@@ -27,11 +33,11 @@ export type ResolvedLayout = {
 export const resolveParts = (
   placedParts: readonly PlacedPart[],
   catalog: FillCatalog,
-  installations: readonly GridInstallation[],
+  grids: readonly LayoutGrid[],
 ): ResolvedLayout => {
   const results = placedParts.map((placedPart) => ({
     placedPart,
-    footprint: placedPartFootprint(placedPart, catalog, installations),
+    footprint: placedPartFootprint(placedPart, catalog, grids),
   }));
   return {
     parts: results.flatMap(({ placedPart, footprint }) =>
@@ -39,9 +45,11 @@ export const resolveParts = (
         ? [
             {
               placedPart,
+              occupied: toFillBox(footprint.occupied),
               nominal: toFillBox(footprint.nominal),
               body: toFillBox(footprint.body),
               height: footprint.height,
+              rotation: footprint.rotation,
             },
           ]
         : [],
@@ -52,7 +60,9 @@ export const resolveParts = (
         : [
             {
               placedPartId: placedPart.id,
-              partId: footprint.partId,
+              ...(footprint.partId === undefined
+                ? {}
+                : { partId: footprint.partId }),
               reason: footprint.reason,
             },
           ],

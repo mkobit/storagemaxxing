@@ -1,11 +1,11 @@
 import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
 import { placedPartLook } from "@storagemaxxing/domain/PartLook";
-import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import type { DisplayUnit, Space } from "@storagemaxxing/domain/Planning";
 import type { BomCatalog } from "./BomCatalog";
 import type { BomNotice } from "./BomNotice";
 import type { BomItem } from "./BomItem";
 import type { BomScope } from "./BomScope";
+import type { IsListed } from "./contribution";
 import { mergeItems } from "./mergeItems";
 import { packContribution } from "./packContribution";
 import { listPurchases, type Purchases } from "./purchases";
@@ -40,8 +40,8 @@ const withTypeLooks = (space: Space, { partLooks }: Project): Space => ({
 
 /** The user buys or prints it as one piece, and not in a pack. */
 const isListed =
-  ({ sources }: Purchases) =>
-  ({ id }: PlacedPart): boolean =>
+  ({ sources }: Purchases): IsListed =>
+  ({ id }) =>
     (sources.get(id)?.kind ?? "single") === "single";
 
 /** `catalog` includes the imported systems (see `projectCatalog`). */

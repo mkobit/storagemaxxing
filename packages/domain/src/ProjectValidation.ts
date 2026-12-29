@@ -2,6 +2,7 @@ import type {
   RuleId,
   GroupId,
   KeepTogetherGroupId,
+  LayoutGridId,
   PlacedPartId,
   SpaceId,
   SpaceTypeId,
@@ -23,7 +24,7 @@ type IdentifiedEntity =
   | "rule"
   | "placedPart"
   | "zone"
-  | "gridInstallation"
+  | "layoutGrid"
   | "divider"
   | "connection"
   | "cableRoute"
@@ -61,6 +62,13 @@ export type ProjectIssue =
       readonly placedPartIds: readonly PlacedPartId[];
     }
   | {
+      /** A placed part is on a grid that its space does not have. */
+      readonly kind: "missing-layout-grid";
+      readonly spaceId: SpaceId;
+      readonly placedPartId: PlacedPartId;
+      readonly layoutGridId: LayoutGridId;
+    }
+  | {
       /** Two zones with a choice rule partly overlap. */
       readonly kind: "zones-conflict";
       readonly spaceId: SpaceId;
@@ -88,7 +96,7 @@ const spaceDuplicates = ({
   layout,
 }: Space): readonly ProjectIssue[] => [
   ...duplicates("zone", zones, id),
-  ...duplicates("gridInstallation", layout.gridInstallations, id),
+  ...duplicates("layoutGrid", layout.grids, id),
   ...duplicates("divider", layout.dividers, id),
   ...duplicates("connection", layout.connections, id),
   ...duplicates("cableRoute", layout.cableRoutes, id),
@@ -97,16 +105,39 @@ const spaceDuplicates = ({
 const allPlacedParts = (project: Project) =>
   project.spaces.flatMap((space) => space.layout.placedParts);
 
+const allBases = (project: Project) =>
+  project.spaces.flatMap((space) =>
+    space.layout.grids.flatMap(({ base }) => base ?? []),
+  );
+
 const duplicateIssues = (project: Project): readonly ProjectIssue[] => [
   ...duplicates("group", project.groups),
   ...duplicates("spaceType", project.spaceTypes),
   ...duplicates("space", project.spaces),
   ...duplicates("rule", project.rules),
-  ...duplicates("placedPart", allPlacedParts(project)),
+  ...duplicates("placedPart", [
+    ...allPlacedParts(project),
+    ...allBases(project),
+  ]),
   ...duplicates("importedSystem", project.importedSystems),
   ...duplicates("inventoryItem", project.inventory),
   ...project.spaces.flatMap(spaceDuplicates),
 ];
+
+const mountIssues = ({ id, layout }: Space): readonly ProjectIssue[] =>
+  layout.placedParts.flatMap(({ id: placedPartId, mount }) =>
+    mount.kind === "loose" ||
+    layout.grids.some((grid) => grid.id === mount.layoutGridId)
+      ? []
+      : [
+          {
+            kind: "missing-layout-grid",
+            spaceId: id,
+            placedPartId,
+            layoutGridId: mount.layoutGridId,
+          },
+        ],
+  );
 
 const spaceIssues = (
   project: Project,
@@ -121,6 +152,7 @@ const spaceIssues = (
     ...(project.spaceTypes.some((spaceType) => spaceType.id === spaceTypeId)
       ? []
       : [{ kind: "missing-space-type" as const, spaceId, spaceTypeId }]),
+    ...mountIssues(space),
     ...listZoneConflicts(project.rules, space).map((zoneIds) => ({
       kind: "zones-conflict" as const,
       spaceId,

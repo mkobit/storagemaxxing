@@ -34,7 +34,7 @@ import {
   rule,
   userPart,
 } from "./fixtures";
-import { badPieces, footprint, gapArea, isInside } from "./oracle";
+import { badPieces, footprint, gapArea, gridCells, isInside } from "./oracle";
 
 const fill = (
   project: Project,
@@ -134,7 +134,7 @@ describe("a rail over two zones", () => {
       withParts("gridfinity-1x1x1", "gridfinity-1x1x2", "gridfinity-1x1x3"),
     );
     const heights = result.placedParts.map((part) => [
-      part.position.x / 1_000,
+      footprint(part, result).nominal.x / 1_000,
       footprint(part, result).height / 1_000,
     ]);
     expect(heights.toSorted()).toEqual([
@@ -226,13 +226,14 @@ describe("a zone inside a zone", () => {
       CATALOG,
       true,
     );
-    const grids = result.gridInstallations;
-    expect(new Set(grids.map((grid) => String(grid.gridId))).size).toBe(2);
-    expect(
-      grids.flatMap((a, i) =>
-        grids.slice(i + 1).filter((b) => rectsOverlap(a.extent, b.extent)),
-      ),
-    ).toEqual([]);
+    expect(result.grids.map((grid) => String(grid.gridId)).toSorted()).toEqual([
+      "gridfinity",
+      "opengrid",
+    ]);
+    const [first, second] = gridCells(result);
+    expect(first.some((a) => second.some((b) => rectsOverlap(a, b)))).toBe(
+      false,
+    );
     expect(
       partsAt(result, inner).every((id) => id.startsWith("opengrid")),
     ).toBe(true);
@@ -294,7 +295,7 @@ describe("an L-shaped region", () => {
               layout: {
                 ...project.spaces[0].layout,
                 placedParts: result.placedParts,
-                gridInstallations: result.gridInstallations,
+                grids: result.grids,
               },
             },
           ],
@@ -331,9 +332,9 @@ describe("an L-shaped region", () => {
         rules: [only("gridfinity"), rule("open", leaveOpen, inZone(0))],
       }),
     );
-    expect(result.gridInstallations.map((grid) => grid.extent)).toEqual([
-      rectMm(0, 0, 84, 84),
-      rectMm(104, 0, 84, 84),
+    expect(gridCells(result)).toEqual([
+      [rectMm(0, 0, 84, 84)],
+      [rectMm(104, 0, 84, 84)],
     ]);
   });
 });

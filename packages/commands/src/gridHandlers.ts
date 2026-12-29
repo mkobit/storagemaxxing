@@ -1,64 +1,173 @@
-import { findGridTileById } from "@storagemaxxing/catalog/catalogLookup";
-import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
-import type { GridInstallationId, SpaceId } from "@storagemaxxing/domain/Ids";
+import {
+  findBaseById,
+  findPartById,
+} from "@storagemaxxing/catalog/catalogLookup";
+import {
+  placedPartId,
+  type LayoutGridId,
+  type PartId,
+  type SpaceId,
+} from "@storagemaxxing/domain/Ids";
+import type { LayoutGrid } from "@storagemaxxing/domain/LayoutGrid";
+import type { Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
-import type { CommandHandlers, Draft } from "./CommandHandler";
+import { createUmPoint } from "@storagemaxxing/domain/UmPoint";
+import type { FillCatalog } from "@storagemaxxing/fill/FillInput";
+import { addUm } from "@storagemaxxing/geometry/Micrometres";
+import {
+  draftOf,
+  type CommandHandlers,
+  type CommandTools,
+  type Draft,
+} from "./CommandHandler";
 import { findSpace, updateSpace } from "./editProject";
+import { settleMount } from "./partMount";
 import { failure, unknownTarget, type PlanFailure } from "./PlanFailure";
+import { refuseGridPlace } from "./refuseGridPlace";
 
 type Target = {
   readonly spaceId: SpaceId;
-  readonly installationId: GridInstallationId;
+  readonly layoutGridId: LayoutGridId;
 };
 
-/** Change one grid. No part moves, so no refill is necessary. */
+type Edit = {
+  readonly change: (grid: LayoutGrid) => LayoutGrid;
+  readonly refuse?: (grid: LayoutGrid) => PlanFailure | null;
+};
+
+/** The mount of each part on a grid follows its base, if the part permits it. */
+const withGrid = (
+  space: Space,
+  grid: LayoutGrid,
+  catalog: FillCatalog,
+): Space => {
+  const { layout } = space;
+  const grids = layout.grids.map((item) => (item.id === grid.id ? grid : item));
+  return {
+    ...space,
+    layout: {
+      ...layout,
+      grids,
+      placedParts: layout.placedParts.map((part) => ({
+        ...part,
+        mount: settleMount(part, part, grids, catalog) ?? part.mount,
+      })),
+    },
+  };
+};
+
 const editGrid = (
   project: Project,
-  { spaceId, installationId }: Target,
-  change: Partial<Pick<GridInstallation, "tilePartId" | "splitStrategy">>,
-  refuse: (grid: GridInstallation) => PlanFailure | null = () => null,
+  { spaceId, layoutGridId }: Target,
+  { catalog }: CommandTools,
+  { change, refuse = () => null }: Edit,
 ): Draft => {
   const space = findSpace(project, spaceId);
   if (space === undefined) return unknownTarget("space", spaceId);
-  const { gridInstallations } = space.layout;
-  const grid = gridInstallations.find((item) => item.id === installationId);
-  if (grid === undefined) {
-    return unknownTarget("gridInstallation", installationId);
-  }
+  const grid = space.layout.grids.find((item) => item.id === layoutGridId);
+  if (grid === undefined) return unknownTarget("layoutGrid", layoutGridId);
   return (
-    refuse(grid) ?? {
-      ok: true,
-      refill: "none",
-      project: updateSpace(project, spaceId, (current) => ({
-        ...current,
-        layout: {
-          ...current.layout,
-          gridInstallations: gridInstallations.map((item) =>
-            item === grid ? { ...grid, ...change } : item,
-          ),
-        },
-      })),
-    }
+    refuse(grid) ??
+    draftOf(
+      updateSpace(project, spaceId, (current) =>
+        withGrid(current, change(grid), catalog),
+      ),
+    )
   );
+};
+
+/** The parts on the grid stay in their cells, also the parts from fill. */
+const holding = (draft: Draft, { spaceId, layoutGridId }: Target): Draft =>
+  draft.ok ? { ...draft, hold: { spaceId, layoutGridId } } : draft;
+
+const moveGrid = (
+  project: Project,
+  target: Target,
+  tools: CommandTools,
+  change: (grid: LayoutGrid) => LayoutGrid,
+): Draft => {
+  const moved = (grid: LayoutGrid): LayoutGrid => ({
+    ...change(grid),
+    origin: "user",
+  });
+  return holding(
+    editGrid(project, target, tools, {
+      change: moved,
+      refuse: (grid) =>
+        refuseGridPlace(project, target.spaceId, moved(grid), tools.catalog),
+    }),
+    target,
+  );
+};
+
+const refuseBase = (
+  partId: PartId,
+  { parts }: FillCatalog,
+  { gridId }: LayoutGrid,
+): PlanFailure | null => {
+  const base = findBaseById(parts, partId);
+  if (base === undefined) {
+    return failure({
+      reason:
+        findPartById(parts, partId) === undefined
+          ? "unknown-part"
+          : "not-a-base",
+      partId,
+    });
+  }
+  return base.gridId === gridId
+    ? null
+    : failure({ reason: "base-of-other-grid", partId });
 };
 
 export const gridHandlers: Pick<
   CommandHandlers,
-  "setGridTile" | "setGridSplit"
+  "setBase" | "removeBase" | "slideGrid" | "rotateGrid" | "releaseGrid"
 > = {
-  setGridTile: (project, command, { catalog }) => {
-    const { tilePartId } = command;
-    const tile = findGridTileById(catalog.gridTiles, tilePartId);
-    if (tile === undefined) {
-      return failure({ reason: "unknown-part", partId: tilePartId });
-    }
-    return editGrid(project, command, { tilePartId }, ({ gridId }) =>
-      tile.gridId === gridId
-        ? null
-        : failure({ reason: "tile-of-other-grid", partId: tilePartId }),
-    );
+  setBase: (project, command, tools) => {
+    const { partId, largestPlate } = command;
+    const [id] = tools.newIds(1);
+    const draft = editGrid(project, command, tools, {
+      refuse: (grid) => refuseBase(partId, tools.catalog, grid),
+      change: (grid) => {
+        const { largestPlate: old, ...base } = grid.base ?? {
+          id: placedPartId(id),
+        };
+        const next = largestPlate === undefined ? old : largestPlate;
+        return {
+          ...grid,
+          base: { ...base, partId, ...(next && { largestPlate: next }) },
+        };
+      },
+    });
+    return holding(draft, command);
   },
 
-  setGridSplit: (project, command) =>
-    editGrid(project, command, { splitStrategy: command.split }),
+  removeBase: (project, command, tools) =>
+    holding(
+      editGrid(project, command, tools, {
+        change: ({ base: _, ...grid }) => grid,
+      }),
+      command,
+    ),
+
+  slideGrid: (project, command, tools) =>
+    moveGrid(project, command, tools, (grid) => ({
+      ...grid,
+      position: createUmPoint(
+        addUm(grid.position.x, command.by.x),
+        addUm(grid.position.y, command.by.y),
+      ),
+    })),
+
+  rotateGrid: (project, command, tools) =>
+    moveGrid(project, command, tools, (grid) => ({
+      ...grid,
+      rotation: command.rotation,
+    })),
+
+  releaseGrid: (project, command, tools) =>
+    editGrid(project, command, tools, {
+      change: (grid) => ({ ...grid, origin: "auto" }),
+    }),
 };

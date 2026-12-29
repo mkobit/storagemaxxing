@@ -56,6 +56,8 @@ export const sharedFields = (placedPart: PlacedPart) => {
       width: _w,
       depth: _d,
       height: _h,
+      clearancePerSide: _clearance,
+      cells: _cells,
       ...shared
     } = placedPart;
     return shared;

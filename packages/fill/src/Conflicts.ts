@@ -6,6 +6,7 @@ import type {
   ConstraintTarget,
 } from "@storagemaxxing/domain/Effects";
 import type { KeepTogetherGroupId } from "@storagemaxxing/domain/Ids";
+import type { LayoutGrid } from "@storagemaxxing/domain/LayoutGrid";
 import type { FixedPosition } from "@storagemaxxing/domain/PlacedPart";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { nearestZonesFirst } from "@storagemaxxing/domain/Zone";
@@ -21,6 +22,7 @@ import {
 } from "./Boxes";
 import type { FillCatalog } from "./FillInput";
 import type { ResolvedPart } from "./KeptParts";
+import { basesBelow, isInGrid, isMountPermitted } from "./MountConflicts";
 import { overlapsRegion } from "./Regions";
 import { zoneContext, type SpaceModel } from "./SpaceModel";
 
@@ -28,6 +30,7 @@ type Check = {
   readonly project: Project;
   readonly model: SpaceModel;
   readonly catalog: FillCatalog;
+  readonly grids: readonly LayoutGrid[];
 };
 
 const partTarget = ({ placedPart }: ResolvedPart): ConstraintTarget =>
@@ -72,11 +75,11 @@ const overlaps = (
   parts.flatMap((part, index) =>
     parts
       .slice(index + 1)
-      .filter((other) => boxesOverlap(part.nominal, other.nominal))
+      .filter((other) => boxesOverlap(part.occupied, other.occupied))
       .map((other) =>
         conflict(check, "overlap", [part, other], {
           target: partTarget(fixedRank(other) > fixedRank(part) ? other : part),
-          region: clipBox(part.nominal, other.nominal),
+          region: clipBox(part.occupied, other.occupied),
         }),
       ),
   );
@@ -124,6 +127,27 @@ const edgeConflicts = (
     ...(regions.length > 1
       ? [conflict(check, "crosses-zone-edge", [part], { target })]
       : []),
+  ];
+};
+
+const mountConflicts = (
+  check: Check,
+  part: ResolvedPart,
+): readonly ConstraintEffect[] => {
+  const { grids, catalog, model } = check;
+  const target = partTarget(part);
+  return [
+    ...(isMountPermitted(part, grids, catalog)
+      ? []
+      : [conflict(check, "mount-not-permitted", [part], { target })]),
+    ...basesBelow(part, grids, catalog).map(({ base, region }) => ({
+      ...conflict(check, "overlap", [part], { target, region }),
+      placedPartIds: [part.placedPart.id, base.id],
+    })),
+    // Outside the space, the grid cannot have the cells.
+    ...(isInGrid(part, grids, catalog) || !coverBox(model.boxes, part.nominal)
+      ? []
+      : [conflict(check, "outside-grid", [part], { target })]),
   ];
 };
 
@@ -230,6 +254,7 @@ export const partConflicts = (
   ...parts.flatMap((part) => [
     ...heightConflicts(check, part),
     ...edgeConflicts(check, part),
+    ...mountConflicts(check, part),
     ...choiceConflicts(check, part),
   ]),
   ...togetherConflicts(check, parts),

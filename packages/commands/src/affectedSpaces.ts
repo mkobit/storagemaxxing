@@ -34,11 +34,11 @@ const layoutInputs = (project: Project, id: SpaceId) => {
     layout: space.layout,
     // A new part or a corrected size can change the layout of each space.
     importedParts: project.importedSystems.flatMap(({ parts }) =>
-      parts.map(({ id, size, clearancePerSide, gridFootprint }) => [
+      parts.map(({ id, size, clearancePerSide, mounts }) => [
         id,
         size,
         clearancePerSide,
-        gridFootprint,
+        mounts,
       ]),
     ),
     rules: project.rules

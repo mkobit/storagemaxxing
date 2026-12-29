@@ -4,7 +4,7 @@ const KIND_ORDER: readonly BomItem["kind"][] = [
   "pack",
   "part",
   "custom",
-  "gridTile",
+  "plate",
   "hardware",
   "unresolved",
 ];

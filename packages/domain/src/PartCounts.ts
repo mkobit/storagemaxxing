@@ -1,6 +1,7 @@
-import type { PartId, SpaceId } from "./Ids";
+import type { PartId, PlacedPartId, SpaceId } from "./Ids";
 import type { InventoryType } from "./Inventory";
 import type { Pack } from "./Pack";
+import type { Space } from "./Planning";
 import type { Project } from "./Project";
 import type { System } from "./System";
 
@@ -9,7 +10,10 @@ export type PartCount = {
   readonly partId: PartId;
   /** The hard limit: the sum over the items and packs with this part. */
   readonly count: number;
-  /** The placed parts of all spaces, from the user and from fill. */
+  /**
+   * The placed parts of all spaces, from the user and from fill. A base is one
+   * part, with each number of plates.
+   */
   readonly used: number;
   /** Never less than 0. These parts have no ID, position, or look. */
   readonly left: number;
@@ -22,13 +26,23 @@ export type PartCount = {
   }[];
 };
 
-const usedIn = (
-  { layout }: Project["spaces"][number],
-  partId: PartId,
-): number =>
-  layout.placedParts.filter(
-    (item) => item.kind === "catalog" && item.partId === partId,
-  ).length;
+/** The placed catalog parts of a space and its bases, which all are parts. */
+export const listSpaceParts = ({
+  layout,
+}: Space): readonly {
+  readonly id: PlacedPartId;
+  readonly partId: PartId;
+}[] => [
+  ...layout.placedParts.flatMap((item) =>
+    item.kind === "catalog" ? [{ id: item.id, partId: item.partId }] : [],
+  ),
+  ...layout.grids.flatMap(({ base }) =>
+    base === undefined ? [] : [{ id: base.id, partId: base.partId }],
+  ),
+];
+
+const usedIn = (space: Space, partId: PartId): number =>
+  listSpaceParts(space).filter((item) => item.partId === partId).length;
 
 /** The number of one part in one item of this type. */
 const contentsOf = (

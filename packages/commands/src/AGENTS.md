@@ -19,8 +19,10 @@ It does not calculate a BOM, save data, or read the clock.
 - A resize of a space that leaves nothing of a zone fails with `zone-would-disappear`. It does not remove the zone and its rules silently.
 - Each command that would make two zones with a choice rule partly overlap fails with `zones-conflict`, which names the two zones. `applyCommand` checks this for all commands, so a handler does not.
 - To move, resize, or remove a zone does not change the zones inside it.
-- `copyLayout` replaces the parts and grids of the target. All copied parts get the origin `user`, so a refill keeps them. A grid keeps its origin, but all grids become grids of the user when one does not start at the corner of a region of the target. Connections and cable routes are not copied yet; the desk milestone must add them.
-- `applyCommand` refuses each command that places more of a part than the inventory has (`inventoryLimit.ts`). A handler does not check it. Only the parts that a refill keeps count, because an automatic part gives way. A lower count is accepted, and the placed parts stay.
+- `copyLayout` replaces the parts and grids of the target. All copied parts get the origin `user`, so a refill keeps them. The grids and the bases get new IDs. Connections and cable routes are not copied yet; the desk milestone must add them.
+- `setBase` adds or changes a base, and `removeBase` keeps the grid, the zones, and the parts. `slideGrid` and `rotateGrid` move the grid with its base and its parts, also the pinned ones, and are refused outside the space, in a blocked zone, or on a different grid. `releaseGrid` gives the grid back to fill.
+- `partMount.ts` selects the mount of a part that the user adds, moves, rotates, or swaps. A handler does not write a mount itself.
+- `applyCommand` refuses each command that places more of a part than the inventory has (`inventoryLimit.ts`). A handler does not check it. Only the parts and the bases that a refill keeps count, because an automatic one gives way. A lower count is accepted, and the placed parts stay.
 - `removeInventoryItem` keeps the placed parts. `removeImportedSystem` fails with `system-in-use` while a rule or a kept part names the system. In other cases, its inventory items, looks, links, and automatic parts go away with it.
 - `importDocument` adds the systems, looks, inventory items, and spaces of one import document as one event. It fills only the new spaces, and adds a "prefer" rule for the imported systems to each new group and each new space without a group. Without a new space, it changes no layout. It fails with `system-exists` when the project has one of the systems, and then adds nothing.
 - A command gets the built-in catalog in its context. Use `projectCatalog` with the project before or after the change to find the imported parts.
@@ -30,6 +32,9 @@ It does not calculate a BOM, save data, or read the clock.
 ## Type Ownership
 
 ```ts-exports
+chooseMount
+ChosenMount
+MountRequest
 PartChoice
 CommandByKind
 CommandContext
@@ -39,11 +44,14 @@ CommandTools
 Draft
 LayoutView
 NavigationResult
+Placement
 Plan
 PlanCommand
 PlanCommandSchema
 PlanEffects
 PlanFailure
+refuseGridPlace
+settleMount
 SpaceSize
 TargetEntity
 allSpaceIds
@@ -87,6 +95,8 @@ undo
 unknownTarget
 updateSpace
 withCountPartners
+withHeld
+withoutOwnGrid
 withPlacedParts
 withRefillPartners
 withZones

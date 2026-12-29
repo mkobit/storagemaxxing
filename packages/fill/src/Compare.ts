@@ -2,10 +2,7 @@ import { findPartById } from "@storagemaxxing/catalog/catalogLookup";
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { GapReason } from "@storagemaxxing/domain/Gap";
 import { ruleId, type SystemId } from "@storagemaxxing/domain/Ids";
-import {
-  isKeptOnRefill,
-  type PlacedPart,
-} from "@storagemaxxing/domain/PlacedPart";
+import { type PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import type { Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import type { Rule } from "@storagemaxxing/domain/Rules";
@@ -17,7 +14,7 @@ import { fillScope, type FillScope, type ScopeFill } from "./Fill";
 import type { FillCatalog, FillSettings } from "./FillInput";
 import type { SpaceFill } from "./FillLayout";
 import { resolveParts, type ResolvedPart } from "./KeptParts";
-import { modelSpace } from "./SpaceModel";
+import { isGridKept, modelSpace } from "./SpaceModel";
 
 /** What one system gives for a scope. Areas are in square micrometres. */
 export type SystemComparison = {
@@ -51,10 +48,7 @@ const systemOf = (
     ? findPartById(catalog.parts, placedPart.partId)?.systemId
     : undefined;
 
-/**
- * A grid of another system goes away, unless a kept part is mounted on a grid
- * of that kind.
- */
+/** A grid of another system goes away, unless a kept part is on it. */
 const gridsFor = (
   space: Space,
   systemId: SystemId,
@@ -62,23 +56,15 @@ const gridsFor = (
 ): Space => {
   const own =
     catalog.systems.find((item) => item.id === systemId)?.gridIds ?? [];
-  const mounted = space.layout.placedParts
-    .filter(isKeptOnRefill)
-    .flatMap((placedPart) => {
-      const part =
-        placedPart.kind === "catalog"
-          ? findPartById(catalog.parts, placedPart.partId)
-          : undefined;
-      return part?.kind === "container"
-        ? (part.gridFootprint?.gridId ?? [])
-        : [];
-    });
+  const { grids, placedParts } = space.layout;
   return {
     ...space,
     layout: {
       ...space.layout,
-      gridInstallations: space.layout.gridInstallations.filter(
-        (grid) => own.includes(grid.gridId) || mounted.includes(grid.gridId),
+      grids: grids.filter(
+        (grid) =>
+          own.includes(grid.gridId) ||
+          isGridKept({ ...grid, origin: "auto" }, placedParts),
       ),
     },
   };
@@ -142,11 +128,7 @@ const spaceTotals = (
 ): readonly SpaceTotals[] => {
   const model = modelSpace(project, fill.spaceId);
   if (model === null) return [];
-  const { parts } = resolveParts(
-    fill.placedParts,
-    catalog,
-    fill.gridInstallations,
-  );
+  const { parts } = resolveParts(fill.placedParts, catalog, fill.grids);
   const isOwn = (part: ResolvedPart) =>
     systemOf(catalog, part.placedPart) === systemId;
   const own = parts.filter(isOwn);

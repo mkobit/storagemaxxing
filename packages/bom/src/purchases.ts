@@ -4,6 +4,7 @@ import type { InventoryItem } from "@storagemaxxing/domain/Inventory";
 import type { Pack } from "@storagemaxxing/domain/Pack";
 import {
   listPartCounts,
+  listSpaceParts,
   type PartCount,
 } from "@storagemaxxing/domain/PartCounts";
 import type { Project } from "@storagemaxxing/domain/Project";
@@ -106,9 +107,9 @@ const leaveOutExtra = (
   }, supplies);
 
 const placedIds = ({ spaces }: Project, partId: PartId) =>
-  spaces.flatMap(({ layout }) =>
-    layout.placedParts
-      .filter((item) => item.kind === "catalog" && item.partId === partId)
+  spaces.flatMap((space) =>
+    listSpaceParts(space)
+      .filter((item) => item.partId === partId)
       .map((item) => item.id),
   );
 

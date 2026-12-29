@@ -1,5 +1,6 @@
 import { projectCatalog } from "@storagemaxxing/catalog/projectCatalog";
 import type { PartId, SpaceId } from "@storagemaxxing/domain/Ids";
+import type { ContainerPart } from "@storagemaxxing/domain/Part";
 import { listPartCounts } from "@storagemaxxing/domain/PartCounts";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { isSameData } from "@storagemaxxing/domain/SameData";
@@ -46,6 +47,14 @@ type Share = {
   readonly spaceIds: readonly SpaceId[];
 };
 
+/** The part, and each base that fill can put below it. */
+const withBases = ({ id, mounts }: ContainerPart): readonly PartId[] => [
+  id,
+  ...mounts.flatMap((mount) =>
+    mount.kind === "base" ? [mount.basePartId] : [],
+  ),
+];
+
 /** For each part with a count: the spaces that have it, or can get it. */
 const listShares = (
   project: Project,
@@ -62,7 +71,7 @@ const listShares = (
         ? []
         : allowedContainers(project, model, region, { catalog, settings }),
     );
-    return { spaceId: space.id, partIds: new Set(parts.map(({ id }) => id)) };
+    return { spaceId: space.id, partIds: new Set(parts.flatMap(withBases)) };
   });
   return counts.map(({ partId, spaces }) => ({
     partId,

@@ -2,7 +2,7 @@ import { z } from "zod";
 import { MicrometresSchema } from "@storagemaxxing/geometry/Micrometres";
 import { OutlineSchema } from "@storagemaxxing/geometry/Outline";
 import { GroupIdSchema, SpaceIdSchema, SpaceTypeIdSchema } from "./Ids";
-import { GridInstallationSchema } from "./GridInstallation";
+import { LayoutGridSchema } from "./LayoutGrid";
 import { DividerSegmentSchema, PlacedPartSchema } from "./PlacedPart";
 import { CableRouteSchema, ConnectionSchema } from "./Routing";
 import { ZoneSchema } from "./Zone";
@@ -29,10 +29,10 @@ export const SpaceTypeSchema = z
 
 export type SpaceType = z.infer<typeof SpaceTypeSchema>;
 
-/** All grids, placed parts, dividers, connections, and cable routes on one space. */
+/** All grids with their bases, placed parts, dividers, connections, and cable routes on one space. */
 export const LayoutSchema = z
   .object({
-    gridInstallations: z.array(GridInstallationSchema).readonly(),
+    grids: z.array(LayoutGridSchema).readonly(),
     placedParts: z.array(PlacedPartSchema).readonly(),
     dividers: z.array(DividerSegmentSchema).readonly(),
     connections: z.array(ConnectionSchema).readonly(),
@@ -78,7 +78,7 @@ export type Group = z.infer<typeof GroupSchema>;
 
 /** Create an empty immutable {@link Layout}. */
 export const createEmptyLayout = (): Layout => ({
-  gridInstallations: [],
+  grids: [],
   placedParts: [],
   dividers: [],
   connections: [],
