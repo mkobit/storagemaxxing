@@ -12,8 +12,7 @@ Configures the `@storagemaxxing/web` React and Vite frontend package, including 
 - `[vite.config.ts:resolve.alias]` Maps `@storagemaxxing/catalog/lookup` (to `e2e/fixtures/catalogWithDrillFixture.ts` when `E2E_DRILL_FIXTURE === "true"`, else `../../packages/catalog/src/lookup.ts`) and `@storagemaxxing/{geometry,catalog,packer,store,assembly}` to `../../packages/*/src`.
 - `[vite.config.ts:server]` Listens on `localhost` at `Number(process.env.PORT ?? 5173)` and builds to `outDir: "dist"`.
 - `[bunfig.e2e.toml:test]` Configures `bun test` for `./e2e` with `preload = []` and `timeout = 30000` (`e2e/webview-test.ts` builds and serves default and `E2E_DRILL_FIXTURE=true` bundles via `scripts/web-server.ts`).
-- `[wrangler.jsonc:name]` `storagemaxxing-web` with `assets.directory` `"./dist"` and `compatibility_date` `"2026-08-11"`.
-- `[wrangler.toml:name]` `storagemaxxing` with `pages_build_output_dir` `"dist"` and `compatibility_date` `"2024-05-15"`.
+- `[wrangler.jsonc:name]` `storagemaxxing` with `assets.directory` `"./dist"` and `compatibility_date` `"2026-08-11"`.
 - Subdirectories:
   - [Storybook config](./.storybook/README.md) — Storybook React/Vite config, accessibility addon, and deterministic light/dark theme decorator.
   - [End-to-end tests](./e2e/README.md) — `Bun.WebView` specs covering user journeys, canvas rendering, persistence, and installation-constraint fixtures.

@@ -12,14 +12,14 @@ const NOW_MS = Date.parse(NOW_ISO);
 describe("sweep-pr-previews", () => {
   describe("parsePreviewWorkerName", () => {
     it("extracts the PR number from a preview worker name", () => {
-      expect(parsePreviewWorkerName("storagemaxxing-web-pr-42")).toBe(42);
+      expect(parsePreviewWorkerName("storagemaxxing-pr-42")).toBe(42);
     });
 
     it("returns null for non-preview or malformed worker names", () => {
-      expect(parsePreviewWorkerName("storagemaxxing-web")).toBeNull();
-      expect(parsePreviewWorkerName("storagemaxxing-web-pr-")).toBeNull();
-      expect(parsePreviewWorkerName("storagemaxxing-web-pr-abc")).toBeNull();
-      expect(parsePreviewWorkerName("storagemaxxing-web-pr-0")).toBeNull();
+      expect(parsePreviewWorkerName("storagemaxxing")).toBeNull();
+      expect(parsePreviewWorkerName("storagemaxxing-pr-")).toBeNull();
+      expect(parsePreviewWorkerName("storagemaxxing-pr-abc")).toBeNull();
+      expect(parsePreviewWorkerName("storagemaxxing-pr-0")).toBeNull();
       expect(parsePreviewWorkerName("other-app-pr-12")).toBeNull();
     });
   });
@@ -27,7 +27,7 @@ describe("sweep-pr-previews", () => {
   describe("evaluateWorkerPrune", () => {
     it("prunes when the PR is not found (404)", () => {
       const decision = evaluateWorkerPrune(
-        { workerName: "storagemaxxing-web-pr-99", prNumber: 99 },
+        { workerName: "storagemaxxing-pr-99", prNumber: 99 },
         null,
         7,
         NOW_MS,
@@ -38,7 +38,7 @@ describe("sweep-pr-previews", () => {
 
     it("prunes when the PR is closed", () => {
       const decision = evaluateWorkerPrune(
-        { workerName: "storagemaxxing-web-pr-42", prNumber: 42 },
+        { workerName: "storagemaxxing-pr-42", prNumber: 42 },
         { number: 42, state: "closed", updated_at: NOW_ISO },
         7,
         NOW_MS,
@@ -52,7 +52,7 @@ describe("sweep-pr-previews", () => {
         NOW_MS - 8 * 24 * 60 * 60 * 1000,
       ).toISOString();
       const decision = evaluateWorkerPrune(
-        { workerName: "storagemaxxing-web-pr-15", prNumber: 15 },
+        { workerName: "storagemaxxing-pr-15", prNumber: 15 },
         { number: 15, state: "open", updated_at: eightDaysAgo },
         7,
         NOW_MS,
@@ -66,7 +66,7 @@ describe("sweep-pr-previews", () => {
         NOW_MS - 3 * 24 * 60 * 60 * 1000,
       ).toISOString();
       const decision = evaluateWorkerPrune(
-        { workerName: "storagemaxxing-web-pr-50", prNumber: 50 },
+        { workerName: "storagemaxxing-pr-50", prNumber: 50 },
         { number: 50, state: "open", updated_at: threeDaysAgo },
         7,
         NOW_MS,
@@ -79,7 +79,7 @@ describe("sweep-pr-previews", () => {
         NOW_MS - 7 * 24 * 60 * 60 * 1000,
       ).toISOString();
       const decision = evaluateWorkerPrune(
-        { workerName: "storagemaxxing-web-pr-51", prNumber: 51 },
+        { workerName: "storagemaxxing-pr-51", prNumber: 51 },
         { number: 51, state: "open", updated_at: exactlySevenDaysAgo },
         7,
         NOW_MS,
@@ -113,11 +113,11 @@ describe("sweep-pr-previews", () => {
                 JSON.stringify({
                   success: true,
                   result: [
-                    { id: "storagemaxxing-web", modified_on: tenDaysAgo },
-                    { id: "storagemaxxing-web-pr-10", modified_on: twoDaysAgo },
-                    { id: "storagemaxxing-web-pr-20", modified_on: tenDaysAgo },
-                    { id: "storagemaxxing-web-pr-30", modified_on: twoDaysAgo },
-                    { id: "storagemaxxing-web-pr-40", modified_on: tenDaysAgo },
+                    { id: "storagemaxxing", modified_on: tenDaysAgo },
+                    { id: "storagemaxxing-pr-10", modified_on: twoDaysAgo },
+                    { id: "storagemaxxing-pr-20", modified_on: tenDaysAgo },
+                    { id: "storagemaxxing-pr-30", modified_on: twoDaysAgo },
+                    { id: "storagemaxxing-pr-40", modified_on: tenDaysAgo },
                   ],
                 }),
                 { status: 200 },
@@ -199,28 +199,28 @@ describe("sweep-pr-previews", () => {
         totalWorkers: 5,
         previewWorkers: 4,
         pruned: [
-          "storagemaxxing-web-pr-10",
-          "storagemaxxing-web-pr-20",
-          "storagemaxxing-web-pr-40",
+          "storagemaxxing-pr-10",
+          "storagemaxxing-pr-20",
+          "storagemaxxing-pr-40",
         ],
-        kept: ["storagemaxxing-web-pr-30"],
+        kept: ["storagemaxxing-pr-30"],
         failed: [],
       });
 
       expect(deletedUrls).toEqual([
-        "https://api.cloudflare.com/client/v4/accounts/acc-123/workers/scripts/storagemaxxing-web-pr-10?force=true",
-        "https://api.cloudflare.com/client/v4/accounts/acc-123/workers/scripts/storagemaxxing-web-pr-20?force=true",
-        "https://api.cloudflare.com/client/v4/accounts/acc-123/workers/scripts/storagemaxxing-web-pr-40?force=true",
+        "https://api.cloudflare.com/client/v4/accounts/acc-123/workers/scripts/storagemaxxing-pr-10?force=true",
+        "https://api.cloudflare.com/client/v4/accounts/acc-123/workers/scripts/storagemaxxing-pr-20?force=true",
+        "https://api.cloudflare.com/client/v4/accounts/acc-123/workers/scripts/storagemaxxing-pr-40?force=true",
       ]);
 
       expect(
-        logs.some((line) => line.includes("Pruned storagemaxxing-web-pr-10")),
+        logs.some((line) => line.includes("Pruned storagemaxxing-pr-10")),
       ).toBe(true);
       expect(
-        logs.some((line) => line.includes("Pruned storagemaxxing-web-pr-20")),
+        logs.some((line) => line.includes("Pruned storagemaxxing-pr-20")),
       ).toBe(true);
       expect(
-        logs.some((line) => line.includes("Pruned storagemaxxing-web-pr-40")),
+        logs.some((line) => line.includes("Pruned storagemaxxing-pr-40")),
       ).toBe(true);
     });
 
@@ -239,7 +239,7 @@ describe("sweep-pr-previews", () => {
               new Response(
                 JSON.stringify({
                   success: true,
-                  result: [{ id: "storagemaxxing-web-pr-10" }],
+                  result: [{ id: "storagemaxxing-pr-10" }],
                 }),
                 { status: 200 },
               ),
@@ -281,7 +281,7 @@ describe("sweep-pr-previews", () => {
       });
 
       expect(deletedUrls).toEqual([]);
-      expect(result.pruned).toEqual(["storagemaxxing-web-pr-10"]);
+      expect(result.pruned).toEqual(["storagemaxxing-pr-10"]);
     });
 
     it("records failures and continues without deleting when GitHub API errors", async () => {
@@ -300,8 +300,8 @@ describe("sweep-pr-previews", () => {
                 JSON.stringify({
                   success: true,
                   result: [
-                    { id: "storagemaxxing-web-pr-10" },
-                    { id: "storagemaxxing-web-pr-11" },
+                    { id: "storagemaxxing-pr-10" },
+                    { id: "storagemaxxing-pr-11" },
                   ],
                 }),
                 { status: 200 },
@@ -348,8 +348,8 @@ describe("sweep-pr-previews", () => {
         errorLog: () => {},
       });
 
-      expect(result.failed).toEqual(["storagemaxxing-web-pr-10"]);
-      expect(result.pruned).toEqual(["storagemaxxing-web-pr-11"]);
+      expect(result.failed).toEqual(["storagemaxxing-pr-10"]);
+      expect(result.pruned).toEqual(["storagemaxxing-pr-11"]);
       expect(deletedUrls).toHaveLength(1);
     });
 
@@ -376,7 +376,7 @@ describe("sweep-pr-previews", () => {
         await expect(
           deleteCloudflareWorker(
             "acc-123",
-            "storagemaxxing-web-pr-42",
+            "storagemaxxing-pr-42",
             "cf-token",
             mockFetch,
           ),
@@ -393,12 +393,12 @@ describe("sweep-pr-previews", () => {
         await expect(
           deleteCloudflareWorker(
             "acc-123",
-            "storagemaxxing-web-pr-42",
+            "storagemaxxing-pr-42",
             "cf-token",
             mockFetch,
           ),
         ).rejects.toThrow(
-          `Failed to delete Cloudflare Worker "storagemaxxing-web-pr-42" (${status})`,
+          `Failed to delete Cloudflare Worker "storagemaxxing-pr-42" (${status})`,
         );
       }
     });

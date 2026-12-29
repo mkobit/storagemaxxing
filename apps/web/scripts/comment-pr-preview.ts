@@ -78,7 +78,7 @@ export function formatTeardownCommentBody(
     COMMENT_MARKER,
     "### 🛑 Cloudflare Workers Preview (Closed)",
     "",
-    `Preview deployment \`storagemaxxing-web-pr-${prNumber}\` has been torn down at ${timestamp}.`,
+    `Preview deployment \`storagemaxxing-pr-${prNumber}\` has been torn down at ${timestamp}.`,
   ].join("\n");
 }
 
