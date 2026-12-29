@@ -10,6 +10,7 @@
         --ink: #1d2733;
         --muted: #51606f;
         --cta: #9fe0c0;
+        --menu: #e3f5ec;
         --object: #6cc4f5;
         --nest: #b5e1fa;
         --core: #ffe066;
@@ -21,88 +22,118 @@
       body {
         margin: 0;
         padding: 40px;
-        width: 2290px;
         background: #f6f7f9;
         color: var(--ink);
         font:
-          15px/1.4 Inter,
+          16px/1.4 Inter,
           system-ui,
           sans-serif;
+      }
+      main {
+        width: 2040px;
       }
       h1 {
         margin: 0;
         font-size: 34px;
       }
       h2 {
-        margin: 44px 0 6px;
+        margin: 40px 0 6px;
         font-size: 24px;
+      }
+      h3 {
+        margin: 0 0 12px;
+        font-size: 18px;
       }
       p {
         margin: 0;
       }
       .intro {
-        max-width: 90ch;
+        max-width: 100ch;
         color: var(--muted);
         font-size: 17px;
       }
       .scene {
         display: grid;
-        grid-template-columns: 1000px 1fr;
+        grid-template-columns: 1000px 1000px;
         gap: 40px;
         margin-top: 18px;
+        align-items: start;
+      }
+      .stack {
+        display: grid;
+        gap: 24px;
       }
       .panel {
         background: #fff;
         border: 1px solid #d5dbe1;
         border-radius: 8px;
-        padding: 16px;
-      }
-      svg .t {
-        font-size: 15px;
-      }
-      .panel h3 {
-        margin: 0 0 8px;
-        font-size: 17px;
-      }
-      .side {
-        display: grid;
-        gap: 20px;
-        align-content: start;
+        padding: 18px;
       }
       svg {
         display: block;
         width: 100%;
         height: auto;
       }
-      .parts {
-        display: grid;
-        grid-template-columns: 1fr 1fr;
-        gap: 12px 24px;
+      .totals {
+        display: flex;
+        gap: 22px;
+        margin: 12px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .tree,
+      .tree ul {
         margin: 0;
         padding: 0;
         list-style: none;
       }
-      .parts li {
+      .tree ul {
+        margin-left: 11px;
+        padding-left: 22px;
+        border-left: 2px solid #d5dbe1;
+      }
+      .tree p {
         display: flex;
-        gap: 10px;
+        gap: 9px;
+        align-items: center;
+        padding: 4px 0;
+      }
+      .more {
+        color: var(--muted);
+      }
+      .n,
+      .dotn {
+        flex: none;
+        width: 22px;
+        height: 22px;
+        border-radius: 50%;
       }
       .n {
-        flex: none;
-        width: 24px;
-        height: 24px;
-        border-radius: 50%;
         background: var(--ink);
         color: #fff;
         text-align: center;
         font-size: 13px;
-        line-height: 24px;
+        line-height: 22px;
       }
-      .totals {
-        display: flex;
-        gap: 24px;
-        margin: 0;
-        padding: 0;
-        list-style: none;
+      .k {
+        flex: none;
+        width: 54px;
+        border-radius: 4px;
+        text-align: center;
+        font-size: 13px;
+        background: #e8ebef;
+      }
+      .k-zone {
+        background: #f7d3e0;
+      }
+      .k-rule {
+        background: var(--core);
+      }
+      .k-base {
+        background: #cfd6de;
+      }
+      .k-bin {
+        background: #cfe5f5;
       }
       .key {
         display: flex;
@@ -114,49 +145,49 @@
       }
       .map {
         display: grid;
-        grid-template-columns: repeat(12, 1fr);
-        gap: 12px;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 20px;
         align-items: start;
+        margin-bottom: 32px;
       }
       .col {
         display: grid;
         gap: 6px;
       }
-      .ctas {
-        display: flex;
-        flex-direction: column;
-        justify-content: end;
-        gap: 6px;
-        height: 372px;
-      }
       .col p,
       .key p {
-        border-radius: 3px;
+        border-radius: 4px;
       }
-      .col > p,
-      .ctas p {
-        padding: 7px 9px;
-        font-size: 14px;
+      .col > p {
+        padding: 7px 10px;
         line-height: 1.25;
       }
+      .col hr {
+        width: 100%;
+        margin: 4px 0;
+        border: 0;
+        border-top: 2px solid #c3cbd3;
+      }
       .col header {
-        min-height: 98px;
-        padding: 9px;
+        padding: 10px;
         background: var(--object);
         border: 3px solid var(--ink);
-        border-radius: 3px;
+        border-radius: 4px;
       }
-      .col h3 {
+      .col h4 {
         margin: 0;
-        font-size: 18px;
+        font-size: 20px;
         line-height: 1.2;
       }
       .col header p {
-        font-size: 13px;
-        line-height: 1.25;
+        font-size: 15px;
       }
       .cta {
         background: var(--cta);
+      }
+      .menu {
+        background: var(--menu);
+        border: 1px solid #b9dccb;
       }
       .object {
         background: var(--object);
@@ -174,27 +205,31 @@
       .drawer {
         fill: #fff;
         stroke: #1d2733;
-        stroke-width: 3;
+        stroke-width: 4;
       }
       .drawer-side {
         fill: none;
         stroke: #1d2733;
         stroke-width: 3;
       }
-      .base {
-        fill: #dfe4ea;
-        stroke: #7b8794;
+      .plate {
+        fill: #d3dae1;
+        stroke: #6b7783;
+        stroke-width: 1.5;
+      }
+      .baseline {
+        fill: none;
+        stroke: #45525f;
+        stroke-width: 3;
       }
       .cell {
-        stroke: #c3cbd3;
-        stroke-width: 1;
-      }
-      .seam {
-        stroke: #1d2733;
-        stroke-width: 2.5;
+        stroke: #45525f;
+        stroke-opacity: 0.55;
+        stroke-width: 1.3;
       }
       .bin {
-        stroke-width: 5;
+        stroke-width: 4;
+        fill-opacity: 0.82;
       }
       .bin.a {
         fill: #dcecf7;
@@ -204,11 +239,23 @@
         fill: #fbe8d2;
         stroke: #c26a00;
       }
+      .bin.c {
+        fill: #ece4f7;
+        stroke: #6b4bb0;
+      }
+      .bin.d {
+        fill: #dff0ee;
+        stroke: #1c7a72;
+      }
       .free {
         fill: #eefaf2;
+        fill-opacity: 0.75;
         stroke: #23804b;
         stroke-width: 2;
         stroke-dasharray: 7 5;
+      }
+      .small {
+        fill: url(#hatch);
       }
       .offgrid {
         fill: #d9d4e8;
@@ -222,23 +269,42 @@
         stroke-width: 3;
         stroke-dasharray: 12 6;
       }
-      .zone.inner {
+      .zb {
+        fill: none;
+        stroke: #b4235a;
         stroke-width: 2.5;
-        stroke-dasharray: 5 4;
+        stroke-dasharray: 8 4;
+      }
+      .chip {
+        fill: #fff;
+        stroke: #b4235a;
+        stroke-width: 2;
+      }
+      .ct {
+        fill: #8d1541;
+        font:
+          700 14px Inter,
+          system-ui,
+          sans-serif;
       }
       .t {
         fill: #1d2733;
         font:
-          14px Inter,
+          15px Inter,
           system-ui,
           sans-serif;
       }
+      .strong {
+        font-weight: 700;
+      }
+      .halo {
+        paint-order: stroke;
+        stroke: #fff;
+        stroke-opacity: 0.85;
+        stroke-width: 4px;
+      }
       .mid {
         text-anchor: middle;
-      }
-      .big {
-        font-size: 18px;
-        font-weight: 700;
       }
       .m {
         fill: #1d2733;
@@ -248,489 +314,883 @@
       .mt {
         fill: #fff;
         font:
-          700 13px Inter,
+          700 12px Inter,
           system-ui,
           sans-serif;
         text-anchor: middle;
       }
-      .dim,
-      .lead {
-        stroke: #51606f;
-        stroke-width: 1.5;
+      .rb {
+        fill: #b5e1fa;
+        stroke: #1d2733;
+        stroke-width: 2;
+      }
+      .rt {
+        font:
+          700 19px Inter,
+          system-ui,
+          sans-serif;
+        text-anchor: middle;
+      }
+      .rd {
+        font:
+          14px Inter,
+          system-ui,
+          sans-serif;
+        text-anchor: middle;
+      }
+      .ar {
         fill: none;
+        stroke: #1d2733;
+        stroke-width: 2;
+      }
+      .al {
+        fill: #51606f;
+        font:
+          15px Inter,
+          system-ui,
+          sans-serif;
       }
     </style>
   </head>
   <body>
-    <h1>Object map</h1>
-    <p class="intro">
-      The objects of the drawer planner, for milestones 1 and 2a. This is a
-      reference for each design. It is not a screen of the app.
-    </p>
-    <h2>The objects in one drawer</h2>
-    <div class="scene">
-      <div class="panel">
-        <h3>Top view of "Drawer 1", 24 × 15 3/4 × 6 in</h3>
-        <svg
-          viewBox="0 0 1034 696"
-          role="img"
-          aria-label="Top view of a drawer with zones, a base, bins, and unused area"
-        >
-          <rect class="drawer" x="60.0" y="56.0" width="914.4" height="600.1" />
-          <rect class="base" x="60.0" y="89.1" width="567.0" height="567.0" />
-          <line class="cell" x1="123.0" x2="123.0" y1="656.1" y2="89.1" />
-          <line class="cell" x1="186.0" x2="186.0" y1="656.1" y2="89.1" />
-          <line class="cell" x1="249.0" x2="249.0" y1="656.1" y2="89.1" />
-          <line class="cell" x1="312.0" x2="312.0" y1="656.1" y2="89.1" />
-          <line class="cell" x1="375.0" x2="375.0" y1="656.1" y2="89.1" />
-          <line class="cell" x1="438.0" x2="438.0" y1="656.1" y2="89.1" />
-          <line class="cell" x1="501.0" x2="501.0" y1="656.1" y2="89.1" />
-          <line class="cell" x1="564.0" x2="564.0" y1="656.1" y2="89.1" />
-          <line class="cell" y1="593.1" y2="593.1" x1="60.0" x2="627.0" />
-          <line class="cell" y1="530.1" y2="530.1" x1="60.0" x2="627.0" />
-          <line class="cell" y1="467.1" y2="467.1" x1="60.0" x2="627.0" />
-          <line class="cell" y1="404.1" y2="404.1" x1="60.0" x2="627.0" />
-          <line class="cell" y1="341.1" y2="341.1" x1="60.0" x2="627.0" />
-          <line class="cell" y1="278.1" y2="278.1" x1="60.0" x2="627.0" />
-          <line class="cell" y1="215.1" y2="215.1" x1="60.0" x2="627.0" />
-          <line class="cell" y1="152.1" y2="152.1" x1="60.0" x2="627.0" />
-          <rect class="bin a" x="64.5" y="471.6" width="180.0" height="180.0" />
-          <text class="t mid" x="154.5" y="566.1">3 × 3</text>
-          <rect
-            class="bin a"
-            x="253.5"
-            y="471.6"
-            width="180.0"
-            height="180.0"
-          />
-          <text class="t mid" x="343.5" y="566.1">3 × 3</text>
-          <rect
-            class="bin a"
-            x="442.5"
-            y="471.6"
-            width="180.0"
-            height="180.0"
-          />
-          <text class="t mid" x="532.5" y="566.1">3 × 3</text>
-          <rect class="bin b" x="64.5" y="282.6" width="117.0" height="180.0" />
-          <text class="t mid" x="123.0" y="377.1">2 × 3</text>
-          <rect
-            class="bin b"
-            x="190.5"
-            y="282.6"
-            width="117.0"
-            height="180.0"
-          />
-          <text class="t mid" x="249.0" y="377.1">2 × 3</text>
-          <rect
-            class="bin b"
-            x="316.5"
-            y="282.6"
-            width="117.0"
-            height="180.0"
-          />
-          <text class="t mid" x="375.0" y="377.1">2 × 3</text>
-          <rect
-            class="bin a"
-            x="442.5"
-            y="282.6"
-            width="180.0"
-            height="180.0"
-          />
-          <text class="t mid" x="532.5" y="377.1">3 × 3</text>
-          <rect class="bin a" x="64.5" y="93.6" width="180.0" height="180.0" />
-          <text class="t mid" x="154.5" y="188.1">3 × 3</text>
-          <rect class="bin a" x="253.5" y="93.6" width="180.0" height="180.0" />
-          <text class="t mid" x="343.5" y="188.1">3 × 3</text>
-          <rect class="free" x="442.5" y="93.6" width="180.0" height="180.0" />
-          <text class="t mid" x="532.5" y="188.1">Free</text>
-          <line class="seam" x1="438.0" x2="438.0" y1="656.1" y2="89.1" />
-          <line class="seam" y1="278.1" y2="278.1" x1="60.0" x2="627.0" />
-          <rect class="offgrid" x="60.0" y="56.0" width="567.0" height="33.1" />
-          <rect
-            class="blocked"
-            x="951.9"
-            y="56.0"
-            width="22.5"
-            height="600.1"
-          />
-          <rect class="free" x="631.5" y="60.5" width="315.9" height="591.1" />
-          <rect class="zone" x="627.0" y="56.0" width="324.9" height="600.1" />
-          <rect class="zone" x="60.0" y="56.0" width="567.0" height="600.1" />
-          <rect
-            class="zone inner"
-            x="69.0"
-            y="476.1"
-            width="549.0"
-            height="171.0"
-          />
-          <text class="t mid big" x="789.0" y="350.0">Loose tools</text>
-          <text class="t mid" x="789.0" y="377.0">Leave open</text>
-          <text class="t mid" x="789.0" y="407.0">Free</text>
-          <circle class="m" cx="81.0" cy="72.5" r="12" />
-          <text class="mt" x="81.0" y="77.0">1</text>
-          <circle class="m" cx="651.0" cy="83.0" r="12" />
-          <text class="mt" x="651.0" y="87.5">2</text>
-          <circle class="m" cx="963.2" cy="266.0" r="12" />
-          <text class="mt" x="963.2" y="270.5">3</text>
-          <circle class="m" cx="90.0" cy="620.1" r="12" />
-          <text class="mt" x="90.0" y="624.6">4</text>
-          <circle class="m" cx="438.0" cy="278.1" r="12" />
-          <text class="mt" x="438.0" y="282.6">5</text>
-          <circle class="m" cx="154.5" cy="338.1" r="12" />
-          <text class="mt" x="154.5" y="342.6">6</text>
-          <circle class="m" cx="597.0" cy="119.1" r="12" />
-          <text class="mt" x="597.0" y="123.6">7</text>
-          <circle class="m" cx="510.0" cy="72.6" r="12" />
-          <text class="mt" x="510.0" y="77.1">8</text>
-          <text class="t mid" x="517.2" y="42.0">Back</text>
-          <text class="t mid" x="517.2" y="678.1">Front · 24 in</text>
-        </svg>
+    <main>
+      <h1>Object map</h1>
+      <p class="intro">
+        The objects of the drawer planner. This is a reference for each design.
+        It is not a screen of the app.
+      </p>
+      <h2>One drawer, as a drawing and as a list</h2>
+      <div class="scene">
+        <div class="stack">
+          <div class="panel">
+            <h3>Top view of "Drawer 1"</h3>
+            <svg
+              viewBox="0 0 962 674"
+              role="img"
+              aria-label="Top view of a drawer with four zones, a base of four plates, and bins"
+            >
+              <defs>
+                <pattern
+                  id="hatch"
+                  width="10"
+                  height="10"
+                  patternUnits="userSpaceOnUse"
+                  patternTransform="rotate(45)"
+                >
+                  <rect width="10" height="10" fill="#eef0f3" />
+                  <line
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="10"
+                    stroke="#b9c1ca"
+                    stroke-width="2"
+                  />
+                </pattern>
+              </defs>
+              <rect
+                class="drawer"
+                x="24.0"
+                y="40.0"
+                width="914.4"
+                height="600.1"
+                rx="0"
+              />
+              <rect
+                class="offgrid"
+                x="24.0"
+                y="40.0"
+                width="567.0"
+                height="33.1"
+                rx="0"
+              />
+              <rect
+                class="plate"
+                x="27.0"
+                y="265.1"
+                width="372.0"
+                height="372.0"
+                rx="7"
+              />
+              <rect
+                class="plate"
+                x="405.0"
+                y="265.1"
+                width="183.0"
+                height="372.0"
+                rx="7"
+              />
+              <rect
+                class="plate"
+                x="27.0"
+                y="76.1"
+                width="372.0"
+                height="183.0"
+                rx="7"
+              />
+              <rect
+                class="plate"
+                x="405.0"
+                y="76.1"
+                width="183.0"
+                height="183.0"
+                rx="7"
+              />
+              <rect
+                class="free"
+                x="408.0"
+                y="79.1"
+                width="177.0"
+                height="177.0"
+                rx="0"
+              />
+              <rect
+                class="bin a"
+                x="29.2"
+                y="456.3"
+                width="178.5"
+                height="178.5"
+                rx="4"
+              />
+              <rect
+                class="bin a"
+                x="218.2"
+                y="456.3"
+                width="178.5"
+                height="178.5"
+                rx="4"
+              />
+              <rect
+                class="bin a"
+                x="407.2"
+                y="456.3"
+                width="178.5"
+                height="178.5"
+                rx="4"
+              />
+              <rect
+                class="bin b"
+                x="29.2"
+                y="267.3"
+                width="115.5"
+                height="178.5"
+                rx="4"
+              />
+              <rect
+                class="bin b"
+                x="155.2"
+                y="267.3"
+                width="115.5"
+                height="178.5"
+                rx="4"
+              />
+              <rect
+                class="bin b"
+                x="281.2"
+                y="267.3"
+                width="115.5"
+                height="178.5"
+                rx="4"
+              />
+              <rect
+                class="bin a"
+                x="407.2"
+                y="267.3"
+                width="178.5"
+                height="178.5"
+                rx="4"
+              />
+              <rect
+                class="bin a"
+                x="29.2"
+                y="78.3"
+                width="178.5"
+                height="178.5"
+                rx="4"
+              />
+              <rect
+                class="bin a"
+                x="218.2"
+                y="78.3"
+                width="178.5"
+                height="178.5"
+                rx="4"
+              />
+              <line class="cell" x1="87.0" x2="87.0" y1="635.6" y2="266.6" />
+              <line class="cell" x1="150.0" x2="150.0" y1="635.6" y2="266.6" />
+              <line class="cell" x1="213.0" x2="213.0" y1="635.6" y2="266.6" />
+              <line class="cell" x1="276.0" x2="276.0" y1="635.6" y2="266.6" />
+              <line class="cell" x1="339.0" x2="339.0" y1="635.6" y2="266.6" />
+              <line class="cell" y1="577.1" y2="577.1" x1="28.5" x2="397.5" />
+              <line class="cell" y1="514.1" y2="514.1" x1="28.5" x2="397.5" />
+              <line class="cell" y1="451.1" y2="451.1" x1="28.5" x2="397.5" />
+              <line class="cell" y1="388.1" y2="388.1" x1="28.5" x2="397.5" />
+              <line class="cell" y1="325.1" y2="325.1" x1="28.5" x2="397.5" />
+              <line class="cell" x1="465.0" x2="465.0" y1="635.6" y2="266.6" />
+              <line class="cell" x1="528.0" x2="528.0" y1="635.6" y2="266.6" />
+              <line class="cell" y1="577.1" y2="577.1" x1="406.5" x2="586.5" />
+              <line class="cell" y1="514.1" y2="514.1" x1="406.5" x2="586.5" />
+              <line class="cell" y1="451.1" y2="451.1" x1="406.5" x2="586.5" />
+              <line class="cell" y1="388.1" y2="388.1" x1="406.5" x2="586.5" />
+              <line class="cell" y1="325.1" y2="325.1" x1="406.5" x2="586.5" />
+              <line class="cell" x1="87.0" x2="87.0" y1="257.6" y2="77.6" />
+              <line class="cell" x1="150.0" x2="150.0" y1="257.6" y2="77.6" />
+              <line class="cell" x1="213.0" x2="213.0" y1="257.6" y2="77.6" />
+              <line class="cell" x1="276.0" x2="276.0" y1="257.6" y2="77.6" />
+              <line class="cell" x1="339.0" x2="339.0" y1="257.6" y2="77.6" />
+              <line class="cell" y1="199.1" y2="199.1" x1="28.5" x2="397.5" />
+              <line class="cell" y1="136.1" y2="136.1" x1="28.5" x2="397.5" />
+              <line class="cell" x1="465.0" x2="465.0" y1="257.6" y2="77.6" />
+              <line class="cell" x1="528.0" x2="528.0" y1="257.6" y2="77.6" />
+              <line class="cell" y1="199.1" y2="199.1" x1="406.5" x2="586.5" />
+              <line class="cell" y1="136.1" y2="136.1" x1="406.5" x2="586.5" />
+              <text class="t strong halo" x="40.5" y="481.1">M3 screws</text>
+              <text class="t halo" x="40.5" y="500.6">3 × 3</text>
+              <text class="t strong halo" x="229.5" y="481.1">3 × 3</text>
+              <text class="t strong halo" x="418.5" y="481.1">3 × 3</text>
+              <text class="t strong halo" x="40.5" y="292.1">Batteries</text>
+              <text class="t halo" x="40.5" y="311.6">2 × 3</text>
+              <text class="t strong halo" x="166.5" y="292.1">2 × 3</text>
+              <text class="t strong halo" x="292.5" y="292.1">2 × 3</text>
+              <text class="t strong halo" x="418.5" y="292.1">3 × 3</text>
+              <text class="t strong halo" x="40.5" y="103.1">3 × 3</text>
+              <text class="t strong halo" x="229.5" y="103.1">3 × 3</text>
+              <text class="t strong halo" x="418.5" y="103.1">Free</text>
+              <rect
+                class="small"
+                x="591.0"
+                y="182.9"
+                width="324.9"
+                height="457.2"
+                rx="0"
+              />
+              <rect
+                class="bin c"
+                x="594.0"
+                y="300.2"
+                width="222.6"
+                height="336.9"
+                rx="4"
+              />
+              <text class="t strong" x="607.5" y="327.2">9 × 6 in</text>
+              <rect
+                class="bin d"
+                x="594.0"
+                y="185.9"
+                width="222.6"
+                height="108.3"
+                rx="4"
+              />
+              <text class="t strong" x="607.5" y="227.9">6 × 3 in</text>
+              <rect
+                class="free"
+                x="597.0"
+                y="46.0"
+                width="312.9"
+                height="130.9"
+                rx="0"
+              />
+              <text class="t" x="607.5" y="131.9">Free: leave open</text>
+              <rect
+                class="blocked"
+                x="915.9"
+                y="40.0"
+                width="22.5"
+                height="600.1"
+                rx="0"
+              />
+              <rect
+                class="zone"
+                x="24.0"
+                y="40.0"
+                width="567.0"
+                height="600.1"
+                rx="0"
+              />
+              <rect
+                class="zone"
+                x="591.0"
+                y="182.9"
+                width="324.9"
+                height="457.2"
+                rx="0"
+              />
+              <rect
+                class="zone"
+                x="591.0"
+                y="40.0"
+                width="324.9"
+                height="142.9"
+                rx="0"
+              />
+              <rect
+                class="baseline"
+                x="25.8"
+                y="74.9"
+                width="563.4"
+                height="563.4"
+                rx="8"
+              />
+              <rect
+                class="chip"
+                x="32.0"
+                y="28.0"
+                width="130"
+                height="25"
+                rx="5"
+              />
+              <text class="ct" x="62.0" y="45.5">Small parts</text>
+              <circle class="m" cx="46.0" cy="40.5" r="10" />
+              <text class="mt" x="46.0" y="44.8">2</text>
+              <rect
+                class="chip"
+                x="599.0"
+                y="28.0"
+                width="130"
+                height="25"
+                rx="5"
+              />
+              <text class="ct" x="629.0" y="45.5">Loose tools</text>
+              <circle class="m" cx="613.0" cy="40.5" r="10" />
+              <text class="mt" x="613.0" y="44.8">3</text>
+              <rect
+                class="chip"
+                x="599.0"
+                y="170.9"
+                width="114"
+                height="25"
+                rx="5"
+              />
+              <text class="ct" x="629.0" y="188.4">Big stuff</text>
+              <circle class="m" cx="613.0" cy="183.4" r="10" />
+              <text class="mt" x="613.0" y="187.7">4</text>
+              <circle class="m" cx="927.2" cy="340.0" r="10" />
+              <text class="mt" x="927.2" y="344.3">5</text>
+              <circle class="m" cx="936.4" cy="42.0" r="10" />
+              <text class="mt" x="936.4" y="46.3">1</text>
+              <circle class="m" cx="591.0" cy="262.1" r="10" />
+              <text class="mt" x="591.0" y="266.4">6</text>
+              <circle class="m" cx="189.0" cy="475.1" r="10" />
+              <text class="mt" x="189.0" y="479.4">7</text>
+              <circle class="m" cx="548.0" cy="57.0" r="10" />
+              <text class="mt" x="548.0" y="61.3">8</text>
+              <text class="t mid" x="481.2" y="16.0">Back</text>
+              <text class="t mid" x="481.2" y="664.1">Front · 24 in</text>
+            </svg>
+            <ul class="totals">
+              <li><strong>70.7%</strong> bins</li>
+              <li><strong>15.0%</strong> free</li>
+              <li><strong>8.0%</strong> too small</li>
+              <li><strong>3.4%</strong> off grid</li>
+              <li><strong>2.5%</strong> blocked</li>
+              <li><strong>0.4%</strong> clearance</li>
+            </ul>
+          </div>
+          <div class="panel">
+            <h3>Side view, not to scale</h3>
+            <svg
+              viewBox="0 0 960 250"
+              role="img"
+              aria-label="Side view: bins sit on the base, and the base sits on the drawer"
+            >
+              <path class="drawer-side" d="M20 40 V210 H760 V40" />
+              <path
+                class="zb"
+                d="M24 34 V24 H476 V34 M484 34 V24 H724 V34 M732 34 V24 H757 V34"
+              />
+              <text class="t mid" x="250" y="16">Zone "Small parts"</text>
+              <text class="t mid" x="604" y="16">Zone "Big stuff"</text>
+              <text class="t mid" x="745" y="16">Slide</text>
+              <rect
+                class="plate"
+                x="24"
+                y="192"
+                width="299"
+                height="16"
+                rx="3"
+              />
+              <rect
+                class="plate"
+                x="327"
+                y="192"
+                width="149"
+                height="16"
+                rx="3"
+              />
+              <rect
+                class="bin a"
+                x="27"
+                y="112"
+                width="144"
+                height="78"
+                rx="3"
+              />
+              <rect
+                class="bin a"
+                x="178"
+                y="112"
+                width="144"
+                height="78"
+                rx="3"
+              />
+              <rect
+                class="bin a"
+                x="329"
+                y="112"
+                width="144"
+                height="78"
+                rx="3"
+              />
+              <text class="t mid" x="99" y="156">3 × 3</text>
+              <text class="t mid" x="250" y="156">3 × 3</text>
+              <text class="t mid" x="401" y="156">3 × 3</text>
+              <rect
+                class="bin c"
+                x="487"
+                y="104"
+                width="168"
+                height="103"
+                rx="3"
+              />
+              <text class="t mid" x="571" y="160">9 × 6 in</text>
+              <rect class="blocked" x="732" y="41" width="26" height="167" />
+              <text class="t" x="24" y="236">
+                These bins sit on the base. The base is two plates here.
+              </text>
+              <text class="t" x="487" y="236">
+                This bin sits on the drawer.
+              </text>
+              <text class="t" x="780" y="112">A zone is only a</text>
+              <text class="t" x="780" y="132">region, so nothing</text>
+              <text class="t" x="780" y="152">sits on it.</text>
+            </svg>
+          </div>
+        </div>
+        <div class="stack">
+          <div class="panel">
+            <h3>The same drawer as a list</h3>
+            <ul class="tree">
+              <li>
+                <p>
+                  <b class="n">1</b><span class="k k-space">Space</span
+                  ><strong>Drawer 1</strong>
+                  <span class="more">24 × 15 3/4 × 6 in</span>
+                </p>
+                <ul>
+                  <li>
+                    <p>
+                      <b class="dotn"></b><span class="k k-rule">Rule</span
+                      ><strong>Maximum height 5 in</strong>
+                      <span class="more">for the full drawer</span>
+                    </p>
+                  </li>
+                  <li>
+                    <p>
+                      <b class="n">2</b><span class="k k-zone">Zone</span
+                      ><strong>Small parts</strong> <span class="more"></span>
+                    </p>
+                    <ul>
+                      <li>
+                        <p>
+                          <b class="dotn"></b><span class="k k-rule">Rule</span
+                          ><strong>Must use Gridfinity</strong>
+                          <span class="more">met</span>
+                        </p>
+                      </li>
+                      <li>
+                        <p>
+                          <b class="dotn"></b><span class="k k-rule">Rule</span
+                          ><strong>Keep at least 3 bins of 3 × 3</strong>
+                          <span class="more">met</span>
+                        </p>
+                      </li>
+                      <li>
+                        <p>
+                          <b class="n">6</b><span class="k k-base">Base</span
+                          ><strong>Gridfinity, 9 × 9 cells</strong>
+                          <span class="more"
+                            >4 plates: 6 × 6, 6 × 3, 3 × 6, 3 × 3</span
+                          >
+                        </p>
+                        <ul>
+                          <li>
+                            <p>
+                              <b class="n">7</b><span class="k k-bin">Bin</span
+                              ><strong>9 bins</strong>
+                              <span class="more"
+                                >6 of 3 × 3, and 3 of 2 × 3</span
+                              >
+                            </p>
+                          </li>
+                        </ul>
+                      </li>
+                    </ul>
+                  </li>
+                  <li>
+                    <p>
+                      <b class="n">3</b><span class="k k-zone">Zone</span
+                      ><strong>Loose tools</strong>
+                      <span class="more">behind &quot;Big stuff&quot;</span>
+                    </p>
+                    <ul>
+                      <li>
+                        <p>
+                          <b class="dotn"></b><span class="k k-rule">Rule</span
+                          ><strong>Leave open</strong>
+                          <span class="more"></span>
+                        </p>
+                      </li>
+                    </ul>
+                  </li>
+                  <li>
+                    <p>
+                      <b class="n">4</b><span class="k k-zone">Zone</span
+                      ><strong>Big stuff</strong> <span class="more"></span>
+                    </p>
+                    <ul>
+                      <li>
+                        <p>
+                          <b class="dotn"></b><span class="k k-bin">Bin</span
+                          ><strong>2 bins</strong>
+                          <span class="more"
+                            >no base, so they sit on the drawer</span
+                          >
+                        </p>
+                      </li>
+                    </ul>
+                  </li>
+                  <li>
+                    <p>
+                      <b class="n">5</b><span class="k k-zone">Zone</span
+                      ><strong>Slide</strong> <span class="more"></span>
+                    </p>
+                    <ul>
+                      <li>
+                        <p>
+                          <b class="dotn"></b><span class="k k-rule">Rule</span
+                          ><strong>Nothing goes here</strong>
+                          <span class="more">shows as &quot;Blocked&quot;</span>
+                        </p>
+                      </li>
+                    </ul>
+                  </li>
+                </ul>
+              </li>
+            </ul>
+            <p class="more" style="margin-top: 12px">
+              <b class="n" style="display: inline-block">8</b> The strip behind
+              the base is off grid: it is less than one cell. It is a result and
+              not an object.
+            </p>
+          </div>
+          <div class="panel">
+            <h3>How the objects relate</h3>
+            <svg
+              viewBox="0 0 960 330"
+              role="img"
+              aria-label="How space, zone, rule, part, base, and bin relate"
+            >
+              <defs>
+                <marker
+                  id="a"
+                  viewBox="0 0 10 10"
+                  refX="9"
+                  refY="5"
+                  markerWidth="8"
+                  markerHeight="8"
+                  orient="auto"
+                >
+                  <path d="M0 0 L10 5 L0 10 z" fill="#1d2733" />
+                </marker>
+              </defs>
+              <rect class="rb" x="20" y="20" width="190" height="62" rx="6" />
+              <text class="rt" x="115.0" y="47">Rule</text>
+              <text class="rd" x="115.0" y="67">What must stay true</text>
+              <rect class="rb" x="385" y="20" width="190" height="62" rx="6" />
+              <text class="rt" x="480.0" y="47">Zone</text>
+              <text class="rd" x="480.0" y="67">A region</text>
+              <rect class="rb" x="750" y="20" width="190" height="62" rx="6" />
+              <text class="rt" x="845.0" y="47">Space</text>
+              <text class="rd" x="845.0" y="67">A drawer or a shelf</text>
+              <rect class="rb" x="20" y="240" width="190" height="62" rx="6" />
+              <text class="rt" x="115.0" y="267">Part</text>
+              <text class="rd" x="115.0" y="287">The type</text>
+              <rect class="rb" x="385" y="240" width="190" height="62" rx="6" />
+              <text class="rt" x="480.0" y="267">Bin</text>
+              <text class="rd" x="480.0" y="287">One placed part</text>
+              <rect class="rb" x="750" y="240" width="190" height="62" rx="6" />
+              <text class="rt" x="845.0" y="267">Base</text>
+              <text class="rd" x="845.0" y="287">1 or more plates</text>
+              <path class="ar" marker-end="url(#a)" d="M210 42 H383" />
+              <text class="al" x="297" y="34" text-anchor="middle">
+                applies to
+              </text>
+              <path class="ar" marker-end="url(#a)" d="M115 20 V8 H845 V18" />
+              <text class="al" x="480" y="-1000" text-anchor="middle"></text>
+              <path class="ar" marker-end="url(#a)" d="M575 51 H748" />
+              <text class="al" x="662" y="43" text-anchor="middle">is in</text>
+              <path class="ar" marker-end="url(#a)" d="M385 271 H212" />
+              <text class="al" x="298" y="263" text-anchor="middle">
+                is one of
+              </text>
+              <path class="ar" marker-end="url(#a)" d="M575 271 H748" />
+              <text class="al" x="662" y="263" text-anchor="middle">
+                sits on
+              </text>
+              <path class="ar" marker-end="url(#a)" d="M845 240 V84" />
+              <text class="al" x="857" y="168" text-anchor="start">
+                sits on
+              </text>
+              <path
+                class="ar"
+                marker-end="url(#a)"
+                d="M575 252 C 660 215, 720 150, 775 84"
+              />
+              <text class="al" x="640" y="170" text-anchor="middle">
+                or sits on
+              </text>
+              <path class="ar" marker-end="url(#a)" d="M480 240 V84" />
+              <text class="al" x="470" y="168" text-anchor="end">
+                is inside
+              </text>
+              <text class="al" x="20" y="112">
+                A rule can also apply to a group
+              </text>
+              <text class="al" x="20" y="132">or to the full project.</text>
+              <text class="al" x="385" y="322">
+                A base is also one of a part.
+              </text>
+            </svg>
+          </div>
+        </div>
       </div>
-      <div class="side">
-        <div class="panel">
-          <h3>What each number is</h3>
-          <ol class="parts">
-            <li>
-              <b class="n">1</b
-              ><span
-                ><strong>Zone &quot;Small parts&quot;</strong><br />Rule: use
-                Gridfinity. The app adds the base below it.</span
-              >
-            </li>
-            <li>
-              <b class="n">2</b
-              ><span
-                ><strong>Zone &quot;Loose tools&quot;</strong><br />Rule: leave
-                open. Fill adds nothing here.</span
-              >
-            </li>
-            <li>
-              <b class="n">3</b
-              ><span
-                ><strong>Zone &quot;Slide&quot;</strong><br />Rule: nothing goes
-                here. It shows as &quot;Blocked&quot;.</span
-              >
-            </li>
-            <li>
-              <b class="n">4</b
-              ><span
-                ><strong>Zone &quot;Front row&quot;, inside zone 1</strong
-                ><br />Rule: keep at least 3 bins of 3 × 3.</span
-              >
-            </li>
-            <li>
-              <b class="n">5</b
-              ><span
-                ><strong>Base</strong><br />One baseplate of 9 × 9 cells,
-                printed as four tiles. The dark lines are the seams.</span
-              >
-            </li>
-            <li>
-              <b class="n">6</b
-              ><span
-                ><strong>Bin</strong><br />One instance of a part. The tint and
-                the border show its type.</span
-              >
-            </li>
-            <li>
-              <b class="n">7</b
-              ><span
-                ><strong>Free</strong><br />A bin can go here. In zone 2, only
-                the user adds it.</span
-              >
-            </li>
-            <li>
-              <b class="n">8</b
-              ><span
-                ><strong>Off grid</strong><br />The strip at the back is less
-                than one 42 mm cell.</span
-              >
-            </li>
-          </ol>
-        </div>
-        <div class="panel">
-          <h3>Totals of the drawer: 100%</h3>
-          <ul class="totals">
-            <li><strong>51.7%</strong> bins</li>
-            <li><strong>0.4%</strong> clearance</li>
-            <li><strong>42.0%</strong> free</li>
-            <li><strong>3.4%</strong> off grid</li>
-            <li><strong>2.5%</strong> blocked</li>
-          </ul>
-        </div>
-        <div class="panel">
-          <h3>Side view, not to scale</h3>
-          <svg
-            viewBox="0 0 900 330"
-            role="img"
-            aria-label="Side view: drawer, base, and bins as layers"
-          >
-            <path class="drawer-side" d="M20 40 V270 H700 V40" />
-            <rect class="base" x="22" y="250" width="400" height="18" />
-            <rect class="bin a" x="26" y="160" width="124" height="88" />
-            <rect class="bin a" x="156" y="160" width="124" height="88" />
-            <rect class="bin b" x="286" y="160" width="130" height="88" />
-            <rect class="blocked" x="668" y="41" width="30" height="227" />
-            <text class="t" x="26" y="104">
-              Zone "Small parts" is on the drawer and has the base.
-            </text>
-            <text class="t" x="26" y="124">
-              Zone "Front row" is on the base.
-            </text>
-            <path class="lead" d="M88 132 V156" />
-            <text class="t" x="450" y="206">Zone "Loose tools"</text>
-            <text class="t" x="450" y="226">is on the drawer</text>
-            <text class="t" x="22" y="298">
-              Base. The app calculates its height offset.
-            </text>
-            <text class="t" x="720" y="70">Zone "Slide":</text>
-            <text class="t" x="720" y="90">blocked</text>
-            <path class="dim" d="M720 130 V268 M712 130 H728 M712 268 H728" />
-            <text class="t" x="736" y="196">Height is measured</text>
-            <text class="t" x="736" y="216">from the drawer</text>
-          </svg>
-        </div>
+      <h2>What each object has and does</h2>
+      <p class="intro">
+        Below each object are its actions, and then its items with the most
+        important item first. When the user selects an object, show only the
+        dark green actions on it. The light green actions are in its menu or its
+        details.
+      </p>
+      <div class="key">
+        <p class="object">Object</p>
+        <p class="cta">Action on the object</p>
+        <p class="menu">Action in the menu or the details</p>
+        <p class="nest">Other object</p>
+        <p class="core">Content</p>
+        <p class="data">Data</p>
       </div>
-    </div>
-    <h2>What each object has and does</h2>
-    <p class="intro">
-      Read each column from the blue object. The actions are above it. Below it,
-      the most important item is first. The first six columns are the core:
-      space, zone, rule, and part, with a bin and a base as its instances. The
-      order in a column is a first proposal. Unused area is not an object: it is
-      what is left in a zone after the bins are placed.
-    </p>
-    <div class="key">
-      <p class="cta">Action</p>
-      <p class="object">Object</p>
-      <p class="nest">Other object that it has</p>
-      <p class="core">Content</p>
-      <p class="data">Data to sort, filter, or check</p>
-    </div>
-    <div class="map">
-      <section class="col">
-        <div class="ctas">
+      <h3>Core objects</h3>
+      <div class="map">
+        <section class="col">
+          <header>
+            <h4>Space</h4>
+            <p>A drawer, a shelf, or a counter</p>
+          </header>
           <p class="cta">Add a bin</p>
           <p class="cta">Add a zone</p>
-          <p class="cta">Compare systems</p>
-          <p class="cta">Resize: all or only this one</p>
-          <p class="cta">Copy the layout</p>
-          <p class="cta">Move to a group</p>
-          <p class="cta">Rename</p>
-          <p class="cta">Remove</p>
-        </div>
-        <header>
-          <h3>Space</h3>
-          <p>A drawer, a shelf, or a counter</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="data">Shape and height: 24 × 15 3/4 × 6 in</p>
-        <p class="data">Totals of 100%</p>
-        <p class="nest">0–many bins</p>
-        <p class="nest">0–many zones</p>
-        <p class="nest">0–many bases</p>
-        <p class="nest">0–many rules</p>
-        <p class="data">Type: shared with other spaces</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
-          <p class="cta">Add a bin</p>
-          <p class="cta">Use a system</p>
-          <p class="cta">Block</p>
-          <p class="cta">Set a height limit</p>
-          <p class="cta">Leave open</p>
           <p class="cta">Add a rule</p>
-          <p class="cta">Move, resize</p>
-          <p class="cta">Split, merge</p>
-          <p class="cta">Rename</p>
-          <p class="cta">Remove</p>
-        </div>
-        <header>
-          <h3>Zone</h3>
-          <p>A region with its own rules</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="data">&quot;Blocked&quot; or height limit</p>
-        <p class="data">Its use: bins, and unused area with its reason</p>
-        <p class="nest">0–many rules</p>
-        <p class="data">Size</p>
-        <p class="nest">0–many zones inside it</p>
-        <p class="nest">Is on 1 space or 1 base</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
+          <p class="menu">Compare systems</p>
+          <p class="menu">Resize: all or only this one</p>
+          <p class="menu">Copy the layout</p>
+          <p class="menu">Move to a group</p>
+          <p class="menu">Rename, remove</p>
+          <hr />
+          <p class="core">Name</p>
+          <p class="data">Shape and height</p>
+          <p class="data">Totals of 100%</p>
+          <p class="nest">0–many zones</p>
+          <p class="nest">0–many bases</p>
+          <p class="nest">0–many bins</p>
+          <p class="nest">0–many rules</p>
+          <p class="data">Type: shared with other spaces</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>Zone</h4>
+            <p>A region with its own rules</p>
+          </header>
+          <p class="cta">Add a bin</p>
+          <p class="cta">Add a rule</p>
+          <p class="cta">Drag an edge or the zone</p>
+          <p class="menu">Split, merge</p>
+          <p class="menu">Rename, remove</p>
+          <hr />
+          <p class="core">Name, at its top left</p>
+          <p class="nest">0–many rules</p>
+          <p class="data">Its use: bins, and unused area with its reason</p>
+          <p class="data">Size</p>
+          <p class="nest">0–many zones inside it</p>
+          <p class="nest">Is in 1 space or 1 zone</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>Rule</h4>
+            <p>What must stay true</p>
+          </header>
           <p class="cta">Show how it is met</p>
           <p class="cta">Edit</p>
-          <p class="cta">Change where it applies</p>
-          <p class="cta">Remove</p>
-        </div>
-        <header>
-          <h3>Rule</h3>
-          <p>What must stay true</p>
-        </header>
-        <p class="core">Its text</p>
-        <p class="data">Met or not met</p>
-        <p class="data">Must or prefer</p>
-        <p class="nest">Applies to 1 project, group, space, or zone</p>
-        <p class="nest">0–many bins that meet it, for each space</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
+          <p class="menu">Change where it applies</p>
+          <p class="menu">Remove</p>
+          <hr />
+          <p class="core">Its text</p>
+          <p class="data">Met or not met</p>
+          <p class="data">Must or prefer</p>
+          <p class="nest">Applies to 1 project, group, space, or zone</p>
+          <p class="nest">0–many bins that meet it</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>Part</h4>
+            <p>The type of a bin or a base</p>
+          </header>
           <p class="cta">Add</p>
-          <p class="cta">Use as a replacement</p>
-          <p class="cta">Set the look of the type</p>
-        </div>
-        <header>
-          <h3>Part</h3>
-          <p>The type of a bin or a base</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="data">Size</p>
-        <p class="data">How it mounts</p>
-        <p class="data">Look: label, real color</p>
-        <p class="data">Price</p>
-        <p class="nest">1 system</p>
-        <p class="data">Source</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
-          <p class="cta">Move</p>
+          <p class="menu">Use as a replacement</p>
+          <p class="menu">Set the look of the type</p>
+          <hr />
+          <p class="core">Name</p>
+          <p class="data">Size</p>
+          <p class="data">How it mounts</p>
+          <p class="data">Look: label, real color</p>
+          <p class="data">Price</p>
+          <p class="nest">1 system</p>
+          <p class="data">Source</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>Base</h4>
+            <p>A part that bins sit on</p>
+          </header>
+          <p class="cta">Drag, with its bins</p>
+          <p class="cta">Change the type</p>
+          <p class="menu">Set the largest plate</p>
+          <p class="menu">Align only</p>
+          <p class="menu">Remove</p>
+          <hr />
+          <p class="core">System and size in cells</p>
+          <p class="nest">1–many plates, with their sizes</p>
+          <p class="nest">0–many bins on it</p>
+          <p class="nest">Sits on 1 space</p>
+          <p class="nest">1 part: its type</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>Bin</h4>
+            <p>One instance of a part</p>
+          </header>
+          <p class="cta">Drag</p>
           <p class="cta">Rotate</p>
           <p class="cta">Swap</p>
           <p class="cta">Remove</p>
-          <p class="cta">Pin</p>
-          <p class="cta">Label</p>
-          <p class="cta">Set real color</p>
-          <p class="cta">Keep size</p>
-          <p class="cta">Keep in this drawer</p>
-          <p class="cta">Keep together</p>
-        </div>
-        <header>
-          <h3>Bin</h3>
-          <p>One instance of a part</p>
-        </header>
-        <p class="data">Size in cells: 3 × 3</p>
-        <p class="data">Real size: 125.5 × 125.5 mm</p>
-        <p class="core">Label, if it has one</p>
-        <p class="data">System icon</p>
-        <p class="data">Tint and border: its type</p>
-        <p class="data">Dot or chip: its real color</p>
-        <p class="data">Pinned or not</p>
-        <p class="nest">Sits on 1 base, 1 grid, or 1 space</p>
-        <p class="nest">0–1 part: its type</p>
-        <p class="data">Keep size, keep in this drawer</p>
-        <p class="nest">0–many bins kept together</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
-          <p class="cta">Slide, with its bins</p>
-          <p class="cta">Change the type</p>
-          <p class="cta">Set the largest tile</p>
-          <p class="cta">Align only</p>
-          <p class="cta">Remove</p>
-        </div>
-        <header>
-          <h3>Base</h3>
-          <p>A part that bins sit on</p>
-        </header>
-        <p class="data">Type</p>
-        <p class="data">Size in cells</p>
-        <p class="data">Tile sizes and seams</p>
-        <p class="nest">0–many bins on it</p>
-        <p class="nest">0–many zones on it</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
+          <p class="menu">Pin</p>
+          <p class="menu">Label</p>
+          <p class="menu">Set real color</p>
+          <p class="menu">Keep size</p>
+          <p class="menu">Keep in this drawer</p>
+          <p class="menu">Keep together</p>
+          <hr />
+          <p class="core">Label, if it has one</p>
+          <p class="data">Size: 3 × 3, or 9 × 6 in</p>
+          <p class="data">Tint and border: its type</p>
+          <p class="data">Dot or chip: its real color</p>
+          <p class="data">Pin, if it is pinned</p>
+          <p class="nest">Sits on 1 base, or on the space</p>
+          <p class="nest">0–1 part: its type</p>
+          <p class="data">Its settings</p>
+        </section>
+      </div>
+      <h3>Objects that support them</h3>
+      <div class="map">
+        <section class="col">
+          <header>
+            <h4>Project</h4>
+            <p>Everything you plan together</p>
+          </header>
           <p class="cta">Add a group or a space</p>
           <p class="cta">Open the BOM</p>
-          <p class="cta">Share</p>
           <p class="cta">Undo, redo</p>
-          <p class="cta">Rename</p>
-          <p class="cta">Change units</p>
-        </div>
-        <header>
-          <h3>Project</h3>
-          <p>Everything you plan together</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="nest">0–many groups</p>
-        <p class="nest">0–many spaces</p>
-        <p class="nest">0–many inventory items</p>
-        <p class="nest">0–many rules</p>
-        <p class="nest">0–many changes</p>
-        <p class="data">Units: in or mm</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
+          <p class="menu">Share</p>
+          <p class="menu">Rename</p>
+          <p class="menu">Change units</p>
+          <hr />
+          <p class="core">Name</p>
+          <p class="nest">0–many groups</p>
+          <p class="nest">0–many spaces</p>
+          <p class="nest">0–many inventory items</p>
+          <p class="nest">0–many rules</p>
+          <p class="nest">0–many changes</p>
+          <p class="data">Units: in or mm</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>Group</h4>
+            <p>A chest or a room</p>
+          </header>
           <p class="cta">Add a space</p>
-          <p class="cta">Compare systems</p>
-          <p class="cta">Open the BOM</p>
-          <p class="cta">Rename</p>
-          <p class="cta">Remove</p>
-        </div>
-        <header>
-          <h3>Group</h3>
-          <p>A chest or a room</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="nest">0–many spaces</p>
-        <p class="data">Number of spaces</p>
-        <p class="nest">0–many rules</p>
-      </section>
-      <section class="col">
-        <div class="ctas">
-          <p class="cta">Change the count</p>
-          <p class="cta">Correct a size</p>
+          <p class="cta">Add a rule</p>
+          <p class="menu">Compare systems</p>
+          <p class="menu">Open the BOM</p>
+          <p class="menu">Rename, remove</p>
+          <hr />
+          <p class="core">Name</p>
+          <p class="nest">0–many spaces</p>
+          <p class="nest">0–many rules</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>Inventory item</h4>
+            <p>A pack or a part you can use</p>
+          </header>
           <p class="cta">Drag a left-over bin into a drawer</p>
-          <p class="cta">Remove</p>
-        </div>
-        <header>
-          <h3>Inventory item</h3>
-          <p>A pack or a part you can use</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="data">Count</p>
-        <p class="data">Placed and left over, for each size</p>
-        <p class="data">Have or may buy</p>
-        <p class="nest">1 pack or 1 part</p>
-        <p class="data">Size: listed or measured</p>
-      </section>
-      <section class="col">
-        <div class="ctas"><p class="cta">Use here</p></div>
-        <header>
-          <h3>System</h3>
-          <p>A family of parts</p>
-        </header>
-        <p class="core">Name</p>
-        <p class="data">Result for the selected space or group</p>
-        <p class="data">Print or buy</p>
-        <p class="nest">1–many parts</p>
-        <p class="nest">0–many packs</p>
-      </section>
-      <section class="col">
-        <div class="ctas"><p class="cta">Replace the link</p></div>
-        <header>
-          <h3>BOM item</h3>
-          <p>Calculated by the app</p>
-        </header>
-        <p class="nest">1 part or custom bin</p>
-        <p class="data">Count</p>
-        <p class="data">Dimensions</p>
-        <p class="data">Real color</p>
-        <p class="data">Price: known, estimated, unknown</p>
-        <p class="core">Link</p>
-      </section>
-      <section class="col">
-        <div class="ctas"><p class="cta">Go to this state</p></div>
-        <header>
-          <h3>Change</h3>
-          <p>One entry in the history</p>
-        </header>
-        <p class="core">What changed</p>
-        <p class="nest">0–many spaces, with the effect</p>
-        <p class="data">Current or undone</p>
-      </section>
-    </div>
+          <p class="cta">Change the count</p>
+          <p class="menu">Correct a size</p>
+          <p class="menu">Remove</p>
+          <hr />
+          <p class="core">Name</p>
+          <p class="data">Count</p>
+          <p class="data">Placed and left over, for each size</p>
+          <p class="data">Have or may buy</p>
+          <p class="nest">1 pack or 1 part</p>
+          <p class="data">Size: listed or measured</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>System</h4>
+            <p>A family of parts</p>
+          </header>
+          <p class="cta">Use here</p>
+          <hr />
+          <p class="core">Name</p>
+          <p class="data">Result for the selected space or group</p>
+          <p class="data">Print or buy</p>
+          <p class="nest">1–many parts</p>
+          <p class="nest">0–many packs</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>BOM item</h4>
+            <p>Calculated by the app</p>
+          </header>
+          <p class="cta">Replace the link</p>
+          <hr />
+          <p class="nest">1 part or custom bin</p>
+          <p class="data">Count</p>
+          <p class="data">Dimensions</p>
+          <p class="data">Real color</p>
+          <p class="data">Price: known, estimated, unknown</p>
+          <p class="core">Link</p>
+        </section>
+        <section class="col">
+          <header>
+            <h4>Change</h4>
+            <p>One entry in the history</p>
+          </header>
+          <p class="cta">Go to this state</p>
+          <hr />
+          <p class="core">What changed</p>
+          <p class="nest">0–many spaces, with the effect</p>
+          <p class="data">Current or undone</p>
+        </section>
+      </div>
+    </main>
   </body>
 </html>
