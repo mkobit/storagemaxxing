@@ -74,6 +74,7 @@ SystemCapabilities
 SystemComparison
 UnresolvedPlacedPart
 allowedContainers
+allowedVariants
 blockingCount
 boundsOf
 boxArea

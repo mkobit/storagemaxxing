@@ -35,7 +35,7 @@ export const MountSchema = z.discriminatedUnion("kind", [
       kind: z.literal("base"),
       basePartId: PartIdSchema,
       cells: CellSizeSchema,
-      /** Absent: no source gives it. Do not use the thickness of the base. */
+      /** Absent: no source gives it, and the full base counts to be safe. */
       heightOffset: HeightOffsetSchema.optional(),
     })
     .readonly(),

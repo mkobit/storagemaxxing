@@ -8,7 +8,7 @@ This package contains the built-in systems, parts, bases, and grids, the schema 
 
 The new types use integer `Micrometres`, one `clearancePerSide` convention, `attribution`, and an evidence status. Do not present `illustrative` or `unverified` data as vendor facts. It has no layout planning, no BOM totals, no React, and no browser APIs.
 
-A container lists the mounts that it permits, with the first one preferred. A mount names its grid or its base, because an equal pitch does not prove that a part fits. `heightOffset` stays absent until a source gives it. Do not use the thickness of the base.
+A container lists the mounts that it permits, with the first one preferred. A mount names its grid or its base, because an equal pitch does not prove that a part fits. `heightOffset` stays absent until a source gives it, and the full base then counts. Use `installedHeight` for the height of a part on a base.
 
 `placedPartFootprint` is the only function that gives the area of a placed part. It needs the grids of the space.
 
@@ -44,6 +44,7 @@ GridCombination
 gridsBelow
 GridSchema
 InstallationRequirement
+installedHeight
 mountAt
 mountKindOn
 nominalSize

@@ -1,4 +1,8 @@
-import { cellSpan, nominalSize } from "@storagemaxxing/catalog/mounting";
+import {
+  cellSpan,
+  installedHeight,
+  nominalSize,
+} from "@storagemaxxing/catalog/mounting";
 import type { ContainerPart } from "@storagemaxxing/domain/Part";
 import type { Mount } from "@storagemaxxing/domain/Mount";
 import { findBaseById } from "@storagemaxxing/catalog/catalogLookup";
@@ -13,6 +17,7 @@ export type PartVariant = {
   /** The room that no other part can use. On a grid, these are full cells. */
   readonly width: number;
   readonly depth: number;
+  /** From the space to the top of the part, with the base below it. */
   readonly height: number;
   /** `null`: loose. */
   readonly cells: GridNeed | null;
@@ -54,7 +59,13 @@ const variantsOn = (
 ): readonly PartVariant[] => {
   const mount = part.mounts[mountRank];
   const container = { size: part.size, clearance: part.clearancePerSide };
-  const shared = { part, height: part.size.height, mountRank };
+  const height = installedHeight(
+    part,
+    mount.kind === "base"
+      ? findBaseById(catalog.parts, mount.basePartId)
+      : undefined,
+  );
+  const shared = { part, height, mountRank };
   if (mount.kind === "loose") {
     return bothTurns({ ...shared, ...nominalSize(container), cells: null });
   }

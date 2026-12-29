@@ -14,9 +14,14 @@ import {
   turnRect,
   turnSize,
 } from "@storagemaxxing/geometry/QuarterTurn";
-import { findGridById } from "./catalogLookup";
+import { findBaseById, findGridById } from "./catalogLookup";
 import type { Grid } from "./Grid";
-import { cellsOnGrid, findContainer, nominalSize } from "./mounting";
+import {
+  cellsOnGrid,
+  findContainer,
+  installedHeight,
+  nominalSize,
+} from "./mounting";
 
 /** The catalog data that a footprint needs. */
 export type FootprintCatalog = {
@@ -36,6 +41,7 @@ export type PlacedPartFootprint =
       /** The body plus its clearance. */
       readonly nominal: Rect;
       readonly body: Rect;
+      /** From the space to the top of the part, with the base below it. */
       readonly height: Micrometres;
       /** Relative to the space. */
       readonly rotation: RotationQuarterTurns;
@@ -57,6 +63,7 @@ export type PlacedPartFootprint =
 type Place = {
   readonly occupied: Rect;
   readonly rotation: RotationQuarterTurns;
+  readonly height: Micrometres;
 };
 
 type Container = Extract<
@@ -74,7 +81,11 @@ const placeOf = (
     const { width, depth } = nominalSize(container);
     const size = turnSize({ width, height: depth }, rotation);
     const { x, y } = mount.position;
-    return { occupied: createRect(x, y, size.width, size.height), rotation };
+    return {
+      occupied: createRect(x, y, size.width, size.height),
+      rotation,
+      height: container.size.height,
+    };
   }
   const grid = layoutGrids.find((item) => item.id === mount.layoutGridId);
   const pitch =
@@ -88,6 +99,10 @@ const placeOf = (
       ...cellsOnGrid(container, grid, pitch, rotation),
     }),
     rotation: addTurns(rotation, grid.rotation),
+    height: installedHeight(
+      container,
+      grid.base && findBaseById(catalog.parts, grid.base.partId),
+    ),
   };
 };
 
@@ -134,6 +149,5 @@ export const placedPartFootprint = (
       place,
       createRect(clearance, clearance, size.width, size.depth),
     ),
-    height: size.height,
   };
 };

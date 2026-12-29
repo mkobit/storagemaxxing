@@ -1,8 +1,7 @@
-import type { ContainerPart } from "@storagemaxxing/domain/Part";
 import type { Gap, GapReason } from "@storagemaxxing/domain/Gap";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { resolveHardChoice } from "@storagemaxxing/domain/Rules";
-import { allowedContainers } from "./AllowedParts";
+import { allowedVariants } from "./AllowedParts";
 import {
   maximalEmptyBoxes,
   takeBoxes,
@@ -12,7 +11,7 @@ import {
 import type { FillCatalog, FillSettings } from "./FillInput";
 import type { ResolvedPart } from "./KeptParts";
 import { latticesFor, settleGrids, type GridScene } from "./GridOptions";
-import { variantsOf, type PartVariant } from "./PartVariant";
+import type { PartVariant } from "./PartVariant";
 import { reachableBoxes } from "./Positions";
 import { overlapsRegion, type FillArea, type FillRegion } from "./Regions";
 import { blockingCount, zoneContext, type SpaceModel } from "./SpaceModel";
@@ -149,10 +148,10 @@ const take = (
 
 const reservedCuts = (
   { model }: GapScene,
-  parts: readonly ContainerPart[],
+  variants: readonly PartVariant[],
 ): readonly FillBox[] => {
   const lowest =
-    parts.length === 0 ? 1 : Math.min(...parts.map((p) => p.size.height));
+    variants.length === 0 ? 1 : Math.min(...variants.map((v) => v.height));
   return model.barriers
     .filter((barrier) => barrier.limit < lowest)
     .map((barrier) => barrier.box);
@@ -165,12 +164,11 @@ const classifyRegion = (
   empty: readonly FillBox[],
 ): Sorted => {
   const { project, model, input } = scene;
-  const parts = allowedContainers(project, model, region, input);
-  const variants = parts.flatMap((part) => variantsOf(part, input.catalog));
+  const variants = allowedVariants(project, model, region, input);
   const reserved = take(
     { gaps: [], rest: empty },
     "reserved",
-    reservedCuts(scene, parts),
+    reservedCuts(scene, variants),
   );
   const clearance = take(
     reserved,
