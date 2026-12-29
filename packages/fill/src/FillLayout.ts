@@ -36,6 +36,7 @@ import { variantsOf } from "./PartVariant";
 import type { Spot } from "./Positions";
 import { overlapsRegion, type FillRegion } from "./Regions";
 import { zoneContext, type SpaceModel } from "./SpaceModel";
+import type { Stock } from "./Stock";
 import { zoneConflicts } from "./ZoneConflicts";
 
 export type SpaceFill = {
@@ -62,11 +63,16 @@ export type FillRequest = {
   readonly replacedGrids: readonly GridInstallation[];
   /** All IDs that a new part or grid must not have. */
   readonly taken: ReadonlySet<string>;
+  /** What the inventory has for this space and the spaces after it. */
+  readonly stock: Stock;
+  /** `rules`: put only the parts that "keep at least" rules ask for. */
+  readonly parts: "all" | "rules";
 };
 
 type Filled = {
   readonly grids: readonly PlanGrid[];
   readonly spots: readonly Spot[];
+  readonly stock: Stock;
 };
 
 const toPlacedPart = (spot: Spot, id: string): CatalogPlacedPart => ({
@@ -104,7 +110,7 @@ const gridsForKept = (
     }, grids);
 
 const fillRegion = (
-  { project, model, input }: FillRequest,
+  { project, model, input, parts: wanted }: FillRequest,
   kept: readonly ResolvedPart[],
   filled: Filled,
   region: FillRegion,
@@ -118,7 +124,7 @@ const fillRegion = (
   const state = createPackState(
     region,
     model.barriers,
-    { boxes: kept.map((part) => part.nominal), grids },
+    { boxes: kept.map((part) => part.nominal), grids, stock: filled.stock },
     variants,
   );
   const placed = filled.spots.map((spot) => toPlacedPart(spot, "pending"));
@@ -129,14 +135,21 @@ const fillRegion = (
       { region, placed },
       input.catalog,
     ),
-    systemIds: orderSystemsByPreference(project.rules, context, [
-      ...new Set([
-        ...input.catalog.systems.map((system) => system.id),
-        ...input.catalog.parts.map((part) => part.systemId),
-      ]),
-    ]),
+    systemIds:
+      wanted === "rules"
+        ? []
+        : orderSystemsByPreference(project.rules, context, [
+            ...new Set([
+              ...input.catalog.systems.map((system) => system.id),
+              ...input.catalog.parts.map((part) => part.systemId),
+            ]),
+          ]),
   });
-  return { grids: packed.grids, spots: [...filled.spots, ...packed.spots] };
+  return {
+    grids: packed.grids,
+    spots: [...filled.spots, ...packed.spots],
+    stock: packed.stock,
+  };
 };
 
 const samePart = (a: PlacedPart, b: CatalogPlacedPart): boolean =>
@@ -232,7 +245,7 @@ const pack = (
 ): Filled =>
   request.model.regions.reduce<Filled>(
     (state, region) => fillRegion(request, kept, state, region),
-    { grids, spots: [] },
+    { grids, spots: [], stock: request.stock },
   );
 
 /**
@@ -253,8 +266,13 @@ const packAround = (request: FillRequest, kept: readonly PlacedPart[]) => {
     : { resolved: after, filled: pack(request, after.parts, first.grids) };
 };
 
-/** Fill one space. The count rules of a scope are not part of the result. */
-export const fillLayout = (request: FillRequest): SpaceFill => {
+/**
+ * Fill one space, and give the stock that is left for the next one. The count
+ * rules of a scope are not part of the result.
+ */
+export const fillLayout = (
+  request: FillRequest,
+): { readonly fill: SpaceFill; readonly stock: Stock } => {
   const { project, model, input } = request;
   const { gridInstallations, placedParts } = model.space.layout;
   const kept = placedParts.filter(isKeptOnRefill);
@@ -264,7 +282,7 @@ export const fillLayout = (request: FillRequest): SpaceFill => {
     ...gridInstallations,
     ...newInstallations(request, filled.grids),
   ];
-  return {
+  const fill: SpaceFill = {
     spaceId: model.space.id,
     gridInstallations: installations,
     placedParts: all,
@@ -278,4 +296,5 @@ export const fillLayout = (request: FillRequest): SpaceFill => {
     ],
     unresolved: resolved.unresolved,
   };
+  return { fill, stock: filled.stock };
 };

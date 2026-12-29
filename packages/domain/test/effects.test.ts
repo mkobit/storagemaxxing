@@ -7,7 +7,13 @@ import {
   type ConstraintTarget,
   type SpaceChange,
 } from "../src/Effects";
-import { ruleId, keepTogetherGroupId, placedPartId, spaceId } from "../src/Ids";
+import {
+  keepTogetherGroupId,
+  partId,
+  placedPartId,
+  ruleId,
+  spaceId,
+} from "../src/Ids";
 import { PartLinkSchema } from "../src/PartLinks";
 import { rect } from "./fixtures";
 
@@ -31,6 +37,7 @@ describe("constraint effects", () => {
         setting: "fixedPosition",
       },
     ],
+    ["an inventory count", { kind: "inventory", partId: partId("bin") }],
     [
       "a keep-together group",
       { kind: "keepTogether", groupId: keepTogetherGroupId("kt") },
@@ -48,6 +55,7 @@ describe("constraint effects", () => {
     expect<readonly ConflictReason[]>(
       [...ConflictReasonSchema.options].toSorted(),
     ).toEqual([
+      "above-inventory-count",
       "count-not-met",
       "crosses-zone-edge",
       "left-open",

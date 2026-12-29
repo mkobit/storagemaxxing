@@ -1,16 +1,24 @@
 import type { ConstraintEffect } from "@storagemaxxing/domain/Effects";
 import type { Gap } from "@storagemaxxing/domain/Gap";
 import { isGridKeptOnRefill } from "@storagemaxxing/domain/GridInstallation";
-import type { SpaceId } from "@storagemaxxing/domain/Ids";
+import type { PartId, SpaceId } from "@storagemaxxing/domain/Ids";
 import { isKeptOnRefill } from "@storagemaxxing/domain/PlacedPart";
 import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
+import { listKeepAtLeastTotals } from "@storagemaxxing/domain/Rules";
 import type { Scope } from "@storagemaxxing/domain/Scope";
 import { partConflicts } from "./Conflicts";
 import type { FillCatalog, FillSettings } from "./FillInput";
-import { fillLayout, layoutGaps, type SpaceFill } from "./FillLayout";
+import {
+  fillLayout,
+  layoutGaps,
+  type FillRequest,
+  type SpaceFill,
+} from "./FillLayout";
+import { inventoryEffects } from "./InventoryEffects";
 import { countEffects } from "./KeepCounts";
 import { resolveParts } from "./KeptParts";
 import { modelSpace, withoutReplaced } from "./SpaceModel";
+import { stockOf, type Stock } from "./Stock";
 import { zoneConflicts } from "./ZoneConflicts";
 
 /** A space, a group, or the project. */
@@ -19,7 +27,10 @@ export type FillScope = Exclude<Scope, { readonly kind: "zone" }>;
 export type ScopeFill = {
   /** In project order. A space without a known space type is not in the list. */
   readonly spaces: readonly SpaceFill[];
-  /** The "keep at least" rules that are not met after all spaces. */
+  /**
+   * The "keep at least" rules and the inventory counts that are not met after
+   * all spaces.
+   */
   readonly effects: readonly ConstraintEffect[];
 };
 
@@ -48,19 +59,26 @@ const withFill = (project: Project, fill: SpaceFill): Project => ({
 type Progress = {
   readonly project: Project;
   readonly spaces: readonly SpaceFill[];
+  readonly stock: Stock;
 };
 
-const fillSpaces = (
+type Input = {
+  readonly catalog: FillCatalog;
+  readonly settings: FillSettings;
+};
+
+const fillEach = (
   project: Project,
   spaceIds: readonly SpaceId[],
-  input: { readonly catalog: FillCatalog; readonly settings: FillSettings },
+  input: Input,
+  plan: Pick<FillRequest, "stock" | "parts">,
 ): Progress =>
   spaceIds.reduce<Progress>(
     (progress, spaceId) => {
       const model = modelSpace(progress.project, spaceId);
       const original = project.spaces.find((item) => item.id === spaceId);
       if (model === null || original === undefined) return progress;
-      const fill = fillLayout({
+      const { fill, stock } = fillLayout({
         project: progress.project,
         model,
         input,
@@ -71,14 +89,72 @@ const fillSpaces = (
           (grid) => !isGridKeptOnRefill(grid),
         ),
         taken: new Set([...idsOf(project), ...idsOf(progress.project)]),
+        stock: progress.stock,
+        parts: plan.parts,
       });
       return {
         project: withFill(progress.project, fill),
         spaces: [...progress.spaces, fill],
+        stock,
       };
     },
-    { project: withoutReplaced(project, spaceIds), spaces: [] },
+    {
+      project: withoutReplaced(project, spaceIds),
+      spaces: [],
+      stock: plan.stock,
+    },
   );
+
+/**
+ * The parts that "keep at least" rules get when nothing else is placed. If fill
+ * did not hold them, the mix of the first drawer could use the last part that a
+ * rule on the third drawer needs.
+ */
+const heldForRules = (
+  project: Project,
+  spaceIds: readonly SpaceId[],
+  input: Input,
+  stock: Stock,
+): Stock["held"] => {
+  const limited = listKeepAtLeastTotals(project.rules).filter((rule) =>
+    stock.left.has(rule.content.partId),
+  );
+  if (limited.length === 0) return stock.held;
+  const after = fillEach(project, spaceIds, input, { stock, parts: "rules" });
+  return new Map(
+    limited.map(({ content: { partId } }): readonly [PartId, number] => [
+      partId,
+      (stock.left.get(partId) ?? 0) - (after.stock.left.get(partId) ?? 0),
+    ]),
+  );
+};
+
+/** Fill these spaces with no more of a part than the inventory has. */
+const fillSpaces = (
+  project: Project,
+  spaceIds: readonly SpaceId[],
+  input: Input,
+): Progress => {
+  const stock = stockOf(
+    withoutReplaced(project, spaceIds),
+    input.catalog.systems,
+  );
+  const held = heldForRules(project, spaceIds, input, stock);
+  return fillEach(project, spaceIds, input, {
+    stock: { ...stock, held },
+    parts: "all",
+  });
+};
+
+/** The counts, of a rule or of the inventory, that are not met. */
+const unmetCounts = (
+  project: Project,
+  spaceIds: readonly SpaceId[],
+  catalog: FillCatalog,
+): readonly ConstraintEffect[] => [
+  ...countEffects(project, spaceIds, catalog),
+  ...inventoryEffects(project, spaceIds, catalog.systems),
+];
 
 /**
  * Fill one space. A "keep at least" rule counts the parts that the other
@@ -99,7 +175,7 @@ export const fillSpace = (
         ...fill,
         effects: [
           ...fill.effects,
-          ...countEffects(done.project, [spaceId], catalog),
+          ...unmetCounts(done.project, [spaceId], catalog),
         ],
       };
 };
@@ -120,7 +196,7 @@ export const fillSpaceList = (
   const done = fillSpaces(project, ordered, { catalog, settings });
   return {
     spaces: done.spaces,
-    effects: countEffects(done.project, ordered, catalog),
+    effects: unmetCounts(done.project, ordered, catalog),
   };
 };
 
@@ -154,7 +230,7 @@ export const layoutEffects = (
       ...zoneConflicts(model),
     ];
   }),
-  ...countEffects(project, spaceIds, catalog),
+  ...unmetCounts(project, spaceIds, catalog),
 ];
 
 /** The gaps of the saved layout of one space, without a refill. */

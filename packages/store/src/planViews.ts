@@ -22,6 +22,7 @@ import {
   quantityResults,
   type QuantityResult,
 } from "@storagemaxxing/fill/KeepCounts";
+import { partUsage, type PartUsage } from "@storagemaxxing/fill/PartUsage";
 import { cacheByProject } from "./resultCache";
 
 /** A space, a group, or the project. */
@@ -56,6 +57,8 @@ export type PlanViews = {
     project: Project,
     scope: ViewScope,
   ) => readonly QuantityResult[];
+  /** The placed and left-over number of each part in the inventory. */
+  readonly partUsage: (project: Project) => readonly PartUsage[];
   /** Without `systemIds`, compare the built-in and the imported systems. */
   readonly comparison: (
     project: Project,
@@ -96,6 +99,7 @@ export const createPlanViews = ({
   const gapLists = cacheByProject<readonly SpaceGaps[]>();
   const conflictLists = cacheByProject<readonly ConstraintEffect[]>();
   const quantityLists = cacheByProject<readonly QuantityResult[]>();
+  const usages = cacheByProject<readonly PartUsage[]>();
   const comparisons = cacheByProject<readonly SystemComparison[]>();
   const catalogOf = (project: Project) => projectCatalog(project, catalog);
 
@@ -133,6 +137,8 @@ export const createPlanViews = ({
           catalogOf(project),
         ),
       ),
+    partUsage: (project) =>
+      usages(project, "project", () => partUsage(project, catalogOf(project))),
     comparison: (project, scope, systemIds) =>
       comparisons(
         project,

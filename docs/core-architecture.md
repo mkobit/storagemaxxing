@@ -234,8 +234,8 @@ The schemas of a system, a part, and a pack are in `domain`. `catalog` keeps the
 - An imported ID starts with `import:`, for example `import:drawer-bins/9x6`, and the schema requires it. A built-in ID cannot start with it. Thus an import, also from a shared link, cannot replace a built-in part.
 - `projectCatalog` in `catalog` joins the built-in catalog and the imported systems of one project. Its result goes to each lookup and calculation. The packs are a field of their system.
 - `listPartCounts` in `domain` returns the count, used, left, and missing number of each part, and the used number in each space.
-- `applyCommand` compares these numbers before and after each command. It refuses a command that places more of a part when the result is above the count. Thus the user can still move or remove a part when the count is not met.
-- **Provisional:** automatic parts use the count too. When fill placed all 25 bins, the user cannot add bin 26 by hand, but can move or swap one. Until `sm-td24.24`, fill does not know the count, so it can place more than the inventory has, and a command can then be refused.
+- `applyCommand` compares the parts that a refill keeps before and after each command. It refuses a command that adds one of them when the result is above the count. Thus the user can still move or remove a part when the count is not met.
+- Automatic parts do not cause a refusal. When fill placed all 25 bins and the user adds one by hand, the refill places one automatic bin fewer.
 - **Provisional:** a count can be 0, which means that the project can use none of the part. To remove the item means that the item gives no limit.
 - **Provisional:** to remove an imported system is refused while a rule, or a part that a refill keeps, names it. In other cases, its inventory items, looks, links, and automatic parts go away with it, and one undo brings all of them back.
 - **Provisional:** an import has only containers. A footprint and a height are `listing` or `measured` separately, so a corrected width does not change the evidence of the height.
@@ -264,10 +264,23 @@ The complete example is `packages/project-file/test/drawer-organizers.import.jso
 - `domain` has the type `ImportContents` for the result, because `project-file` and `commands` cannot import each other.
 - **Provisional:** an import only adds. A group with the name of a group in the project is a new group. When the project has one of the systems, the command is refused with `system-exists`, and nothing of the document is added. The user can remove the system first, or import only the spaces.
 - The same event fills the new spaces, so the user sees the bins immediately and one undo removes all of it. It does not refill the other spaces, except those that share a "keep at least" total with a new space. An import without spaces changes no layout.
-- **Provisional:** an import with spaces and systems adds a "must use" rule for its systems to each new group, and to each new space without a group. An inventory item does not select a system, so without this rule the fill can add built-in bins, also when the pack has no more bins. The user can see, change, and remove the rule.
+- **Provisional:** an import with spaces and systems adds a "must use" rule for its systems to each new group, and to each new space without a group. An inventory item does not select a system, so without this rule the fill can add built-in bins when the pack has no more bins. The user can see, change, and remove the rule.
 - **Provisional:** an inventory entry names only a system of the same document, and not a built-in system.
 - **Provisional:** the sizes are the outer sizes, so an imported part has no clearance. All sizes of a system have the same `sizesFrom`.
 - **Provisional:** the link of a system is also the store link of its parts and packs, because one page usually sells all of them. A system without a link has an attribution without a source.
+
+### Fill with an inventory
+
+`sm-td24.24` made the count a limit of fill:
+
+- Fill uses no more of a part than the inventory has, in all spaces together, also for "keep at least". The parts that a refill keeps use the count first, so automatic parts go away first when the count goes down.
+- When the parts of the user are above the count, they stay, and the effect `above-inventory-count` names the part and the placed parts.
+- Fill holds the parts that a "keep at least" rule can use on a later zone or space, so the mix of the first drawer does not use them.
+- **Provisional:** parts that have a count go from the largest size to the smallest, each until there are no more or no space fits. Parts without a count keep the mix rule. The number of 35 bins in the domain model needs this order: with the mix rule, 39 smaller bins cover the same area.
+- Spaces that can use the same part of the inventory share its count. `withRefillPartners` in `commands` refills all of them when one of them, or the count, changes. **Provisional:** an import document does not do this. It fills only its own spaces. The spaces fill in project order.
+- `partUsage` in `fill` adds one reason to each left-over number: `not-filled`, `no-space`, `too-high`, or `excluded-by-rule`. **Provisional:** if places have different reasons, the first of this list applies. A blocked strip gives `no-space`, because the part fits in an empty drawer.
+- **Provisional:** the inventory does not change the reason of an unused area. A place is free if an allowed part fits there, also when the project has no more of this part.
+- Comparison uses the same counts. **Provisional:** when it compares only one drawer, the parts in the other drawers stay in use.
 
 ## Corrections after the design review
 

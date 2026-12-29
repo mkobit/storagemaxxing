@@ -1,10 +1,32 @@
 import { listPartCounts } from "@storagemaxxing/domain/PartCounts";
+import { isKeptOnRefill } from "@storagemaxxing/domain/PlacedPart";
 import type { Project } from "@storagemaxxing/domain/Project";
 import type { System } from "@storagemaxxing/domain/System";
 import { failure, type PlanFailure } from "./PlanFailure";
 
+/** The counts of the parts that a refill keeps. */
+const keptCounts = (
+  project: Project,
+  spaces: Project["spaces"],
+  systems: readonly System[],
+) =>
+  listPartCounts(
+    {
+      ...project,
+      spaces: spaces.map((space) => ({
+        ...space,
+        layout: {
+          ...space.layout,
+          placedParts: space.layout.placedParts.filter(isKeptOnRefill),
+        },
+      })),
+    },
+    systems,
+  );
+
 /**
- * Refuse a change that places more of a part than the inventory has. A lower
+ * Refuse a change that places more of a part than the inventory has. Automatic
+ * parts do not count: the refill after the change removes one of them. A lower
  * count is a fact of the user, so it passes: the placed parts stay, and the
  * user cannot add one more.
  */
@@ -14,11 +36,12 @@ export const refuseAboveInventory = (
   systems: readonly System[],
 ): PlanFailure | null => {
   const old = new Map(
-    listPartCounts({ ...after, spaces: before.spaces }, systems).map(
-      ({ partId, used }) => [partId, used],
-    ),
+    keptCounts(after, before.spaces, systems).map(({ partId, used }) => [
+      partId,
+      used,
+    ]),
   );
-  const parts = listPartCounts(after, systems)
+  const parts = keptCounts(after, after.spaces, systems)
     .filter(
       ({ partId, missing, used }) =>
         missing > 0 && used > (old.get(partId) ?? 0),

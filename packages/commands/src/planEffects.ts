@@ -24,6 +24,7 @@ import {
   coversSpace,
   withCountPartners,
 } from "./affectedSpaces";
+import { recountedSpaces } from "./inventoryPartners";
 import type { LayoutView, PlanEffects } from "./Plan";
 
 type SizedSpace = {
@@ -179,7 +180,10 @@ export const planEffects = (
   view: LayoutView,
 ): PlanEffects => {
   const changed = changedSpaces(before, after);
-  const affected = withCountPartners(before, after, changed);
+  const affected = withCountPartners(before, after, [
+    ...changed,
+    ...recountedSpaces(before, after, view.catalog.systems),
+  ]);
   return {
     spaceEffects: spaceEffects(before, after, changed, view),
     constraintEffects:

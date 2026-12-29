@@ -8,9 +8,11 @@ It does not make zones, route channels, apply holder plug clearance, optimize, o
 
 ## Rules
 
-- The entry points are `fillSpace`, `fillScope`, `fillSpaceList`, `spaceGaps`, `layoutEffects` (in `Fill.ts`), and `compareSystems` (in `Compare.ts`).
+- The entry points are `fillSpace`, `fillScope`, `fillSpaceList`, `spaceGaps`, `layoutEffects` (in `Fill.ts`), `compareSystems` (in `Compare.ts`), and `partUsage` (in `PartUsage.ts`).
 - A refill keeps each part for which `isKeptOnRefill` is true, unchanged. Problems of kept parts are effects, not repairs.
 - The mix rule: for each system in the order of preference, put one part of each size from the largest to the smallest, and repeat until no part fits. For one size, the tallest part goes first.
+- Fill never uses more of a part than the inventory has (`Stock.ts`). Parts with a count do not use the mix rule: they go from the largest size to the smallest, and before the parts without a count. `held` keeps the parts that a "keep at least" rule needs on a later space.
+- The count of the inventory does not change the gaps. A place is free if an allowed part fits there.
 - `fillRegions` divides a space at the edge of each zone that has not only a height limit. A region can be an L or a ring. Fill treats it as one region, so do not divide it into rectangles before a search for a position.
 - `fillRegions` finds the rules of a region from all zones that contain it, with the inner zone first. All height limits apply together.
 - A region gets a new grid only when a part uses it, also when that part is a kept part. The grid starts at the corner of the bounds of the region. Use `newGridExtents`: a region that is not a rectangle gets several extents that do not overlap and have the same cells.
@@ -30,8 +32,10 @@ FillRequest
 FillScope
 FillSettings
 Lattice
+LeftOverReason
 PackState
 PartDemand
+PartUsage
 PartVariant
 PlanGrid
 QuantityResult
@@ -41,6 +45,8 @@ ScopeFill
 Spot
 SpaceFill
 SpaceModel
+Stock
+StockUse
 SystemCapabilities
 SystemComparison
 UnresolvedPlacedPart
@@ -51,6 +57,10 @@ boundsOf
 boxArea
 coverBox
 fillRegions
+hasSpot
+hasStock
+inventoryEffects
+isLimited
 maximalBoxesIn
 newGridExtents
 overlapsRegion
@@ -76,6 +86,7 @@ layoutGaps
 maximalEmptyBoxes
 modelSpace
 newIds
+partUsage
 reachableBoxes
 quantityResults
 regionDemands
@@ -83,8 +94,10 @@ resolveParts
 sharesEdge
 splitFree
 spaceGaps
+stockOf
 systemCapabilities
 takeBoxes
+takeFromStock
 toFillBox
 toFillRect
 totalBoxArea

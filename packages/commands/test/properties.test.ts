@@ -13,7 +13,11 @@ import {
   type ZoneId,
 } from "@storagemaxxing/domain/Ids";
 import { importedPartId } from "@storagemaxxing/domain/ImportedSystem";
-import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
+import { listPartCounts } from "@storagemaxxing/domain/PartCounts";
+import {
+  isKeptOnRefill,
+  type PlacedPart,
+} from "@storagemaxxing/domain/PlacedPart";
 import {
   createEmptyLayout,
   type Group,
@@ -579,6 +583,22 @@ const traceOf = (seed: number): Trace =>
     { attempts: [], plans: [base] },
   );
 
+/** Only the parts that a refill keeps can be above the count. */
+const expectWithinInventory = (project: Project) => {
+  const above = listPartCounts(project, VIEW.catalog.systems)
+    .filter(({ missing }) => missing > 0)
+    .map(({ partId }) => partId);
+  const automatic = project.spaces.flatMap(({ layout }) =>
+    layout.placedParts.filter(
+      (item) =>
+        item.kind === "catalog" &&
+        above.includes(item.partId) &&
+        !isKeptOnRefill(item),
+    ),
+  );
+  expect(automatic).toEqual([]);
+};
+
 const expectAttempt = ({ step, before, command, result }: Attempt) => {
   const copy = structuredClone(before);
   expect(applyCommand(copy, command, context(step))).toEqual(result);
@@ -587,6 +607,7 @@ const expectAttempt = ({ step, before, command, result }: Attempt) => {
   const { project, history } = result.plan;
   expect(validateProject(project)).toEqual([]);
   expectUserParts(before.project, project, command);
+  expectWithinInventory(project);
   expect(history.cursor).toBe(history.events.length);
   const undone = moved(undo(result.plan, VIEW));
   // Strict: an absent field, for example a group, stays absent.
