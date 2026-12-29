@@ -74,7 +74,7 @@ ParamValidation
 Part
 PartIdSchema
 PartSchema
-PlacementFootprint
+PlacedPartFootprint
 PositiveLengthSchema
 SCHALLER_CATALOG
 SCHALLER_PARTS
@@ -105,7 +105,7 @@ findPartById
 findSystemById
 occupiedLength
 partsForSystems
-placementFootprint
+placedPartFootprint
 validateParams
 ```
 

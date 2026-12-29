@@ -11,8 +11,8 @@ import { createPartColor } from "@storagemaxxing/domain/Colors";
 import { partId, projectId } from "@storagemaxxing/domain/Ids";
 import type { Project } from "@storagemaxxing/domain/Project";
 import {
-  catalogBox,
-  customBox,
+  catalogPart,
+  customPart,
   drawer,
   home,
   installation,
@@ -26,12 +26,12 @@ const project = (extra: Partial<Project> = {}) =>
     [
       drawer("a", {
         gridInstallations: [installation(10, 5)],
-        placements: [
-          catalogBox("1", "bin"),
-          catalogBox("2", "bin"),
-          catalogBox("3", "box"),
-          customBox("4", [25_400, 50_800, 12_700]),
-          catalogBox("5", "tray"),
+        placedParts: [
+          catalogPart("1", "bin"),
+          catalogPart("2", "bin"),
+          catalogPart("3", "box"),
+          customPart("4", [25_400, 50_800, 12_700]),
+          catalogPart("5", "tray"),
         ],
       }),
     ],
@@ -55,9 +55,9 @@ describe("cost summary", () => {
     expect(summary).toEqual({
       scope,
       totals: [usd],
-      // Custom (1), tray (1), tile (1 row, 2 items).
-      unknownRowCount: 3,
-      unknownItemCount: 4,
+      // Custom (1), tray (1), tile (1 item, 2 pieces).
+      unknownItemCount: 3,
+      unknownPieceCount: 4,
     });
   });
 
@@ -67,8 +67,8 @@ describe("cost summary", () => {
     ).toEqual({
       scope,
       totals: [],
-      unknownRowCount: 0,
       unknownItemCount: 0,
+      unknownPieceCount: 0,
     });
   });
 });
@@ -186,13 +186,13 @@ describe("CSV", () => {
     const csv = formatBomCsv(
       exportOf({
         partLinks: { [partId("bin")]: "https://me.example/a,b" },
-        surfaces: [
+        spaces: [
           drawer("a", {
-            placements: [
-              catalogBox("1", "bin", {
+            placedParts: [
+              catalogPart("1", "bin", {
                 partColor: createPartColor("#000", "=HYPERLINK()"),
               }),
-              catalogBox("2", "=cmd"),
+              catalogPart("2", "=cmd"),
             ],
           }),
         ],

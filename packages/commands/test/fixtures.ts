@@ -4,32 +4,29 @@ import {
   BUILTIN_PARTS,
   BUILTIN_SYSTEMS,
 } from "@storagemaxxing/catalog/builtinCatalog";
-import type {
-  Constraint,
-  ConstraintRule,
-} from "@storagemaxxing/domain/Constraints";
+import type { Rule, RuleContent } from "@storagemaxxing/domain/Rules";
 import { EMPTY_HISTORY } from "@storagemaxxing/domain/History";
 import {
   areaId,
-  constraintId,
+  ruleId,
   eventId,
   groupId,
   partId,
-  placementId,
+  placedPartId,
   projectId,
-  surfaceId,
-  surfaceShapeId,
+  spaceId,
+  spaceTypeId,
   systemId,
 } from "@storagemaxxing/domain/Ids";
 import {
-  DEFAULT_PLACEMENT_CONSTRAINTS,
-  type CatalogPlacement,
-  type Placement,
-} from "@storagemaxxing/domain/Placement";
+  DEFAULT_PLACED_PART_SETTINGS,
+  type CatalogPlacedPart,
+  type PlacedPart,
+} from "@storagemaxxing/domain/PlacedPart";
 import {
   createEmptyLayout,
-  type Surface,
-  type SurfaceShape,
+  type Space,
+  type SpaceType,
 } from "@storagemaxxing/domain/Planning";
 import {
   createEmptyProject,
@@ -91,19 +88,19 @@ export const customPart = (width: number, depth: number, height = 20) => ({
   height: mmToUm(height),
 });
 
-export const box = (
+export const placed = (
   id: string,
   name: string,
   x: number,
   y: number,
-): CatalogPlacement => ({
+): CatalogPlacedPart => ({
   kind: "catalog",
-  id: placementId(id),
+  id: placedPartId(id),
   origin: "user",
   partId: partId(name),
   position: at(x, y),
   rotation: 0,
-  constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+  settings: DEFAULT_PLACED_PART_SETTINGS,
 });
 
 export const HOME = {
@@ -111,14 +108,14 @@ export const HOME = {
   projectId: projectId("home"),
 } as const;
 export const CHEST = groupId("chest");
-export const A = surfaceId("a");
-export const B = surfaceId("b");
-export const C = surfaceId("c");
-export const SHAPE = surfaceShapeId("shape");
+export const A = spaceId("a");
+export const B = spaceId("b");
+export const C = spaceId("c");
+export const SPACE_TYPE = spaceTypeId("spaceType");
 
 /** 3 x 2 cells of Gridfinity. */
-const shape: SurfaceShape = {
-  id: SHAPE,
+const spaceType: SpaceType = {
+  id: SPACE_TYPE,
   name: "Drawer",
   outline: rectMm(0, 0, 126, 84),
   usableHeight: mmToUm(60),
@@ -126,52 +123,52 @@ const shape: SurfaceShape = {
 
 export const drawer = (
   id: string,
-  placements: readonly Placement[] = [],
-  change: Partial<Surface> = {},
-): Surface => ({
-  id: surfaceId(id),
+  placedParts: readonly PlacedPart[] = [],
+  change: Partial<Space> = {},
+): Space => ({
+  id: spaceId(id),
   groupId: CHEST,
   name: `Drawer ${id}`,
   kind: "drawer",
-  shapeId: SHAPE,
-  areas: [{ id: areaId("all"), name: "All", outline: shape.outline }],
+  spaceTypeId: SPACE_TYPE,
+  areas: [{ id: areaId("all"), name: "All", outline: spaceType.outline }],
   obstructions: [],
-  layout: { ...createEmptyLayout(), placements },
+  layout: { ...createEmptyLayout(), placedParts },
   ...change,
 });
 
 export const rule = (
   id: string,
-  value: ConstraintRule,
+  value: RuleContent,
   scope: Scope = HOME,
-): Constraint => ({
-  id: constraintId(id),
+): Rule => ({
+  id: ruleId(id),
   scope,
   strength: "hard",
-  rule: value,
+  content: value,
 });
 
-export const systems = (...ids: readonly string[]): ConstraintRule => ({
+export const systems = (...ids: readonly string[]): RuleContent => ({
   kind: "allowedSystems",
   systemIds: ids.map((id) => systemId(id)),
 });
 
-export const atLeast = (count: number, name: string): ConstraintRule => ({
+export const atLeast = (count: number, name: string): RuleContent => ({
   kind: "keepAtLeast",
   partId: partId(name),
   count,
 });
 
-/** A chest that permits only Gridfinity. Its boxes are not refilled yet. */
+/** A chest that permits only Gridfinity. Its parts are not refilled yet. */
 export const chest = (
-  surfaces: readonly Surface[] = [drawer("a"), drawer("b")],
-  rules: readonly Constraint[] = [rule("systems", systems("gridfinity"))],
+  spaces: readonly Space[] = [drawer("a"), drawer("b")],
+  rules: readonly Rule[] = [rule("systems", systems("gridfinity"))],
 ): Project => ({
   ...createEmptyProject(projectId("home"), "Home"),
   groups: [{ id: CHEST, name: "Chest" }],
-  surfaceShapes: [shape],
-  surfaces,
-  constraints: rules,
+  spaceTypes: [spaceType],
+  spaces,
+  rules: rules,
 });
 
 export const planOf = (project: Project): Plan => ({
@@ -192,28 +189,28 @@ export const run = (plan: Plan, command: PlanCommand, step?: number): Done => {
   return result;
 };
 
-/** A plan after a refill, so that it has automatic boxes and grids. */
+/** A plan after a refill, so that it has automatic parts and grids. */
 export const filled = (project: Project = chest()): Plan =>
   planOf(
     run(planOf(project), { kind: "refill", scope: HOME }, 900).plan.project,
   );
 
-export const surfaceOf = (plan: Plan, id: string): Surface => {
-  const found = plan.project.surfaces.find((surface) => surface.id === id);
-  if (found === undefined) throw new Error(`no surface ${id}`);
+export const spaceOf = (plan: Plan, id: string): Space => {
+  const found = plan.project.spaces.find((space) => space.id === id);
+  if (found === undefined) throw new Error(`no space ${id}`);
   return found;
 };
 
-export const boxesOf = (plan: Plan, id: string): readonly Placement[] =>
-  surfaceOf(plan, id).layout.placements;
+export const partsOf = (plan: Plan, id: string): readonly PlacedPart[] =>
+  spaceOf(plan, id).layout.placedParts;
 
-export const boxOf = (plan: Plan, id: string): Placement => {
-  const found = plan.project.surfaces
-    .flatMap((surface) => surface.layout.placements)
-    .find((placement) => placement.id === id);
-  if (found === undefined) throw new Error(`no box ${id}`);
+export const partOf = (plan: Plan, id: string): PlacedPart => {
+  const found = plan.project.spaces
+    .flatMap((space) => space.layout.placedParts)
+    .find((placedPart) => placedPart.id === id);
+  if (found === undefined) throw new Error(`no part ${id}`);
   return found;
 };
 
-export const autoBoxes = (plan: Plan, id: string): readonly Placement[] =>
-  boxesOf(plan, id).filter((placement) => placement.origin === "auto");
+export const autoParts = (plan: Plan, id: string): readonly PlacedPart[] =>
+  partsOf(plan, id).filter((placedPart) => placedPart.origin === "auto");

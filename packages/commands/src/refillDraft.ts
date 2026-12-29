@@ -1,10 +1,7 @@
-import type { SurfaceId } from "@storagemaxxing/domain/Ids";
-import {
-  listScopeSurfaces,
-  type Project,
-} from "@storagemaxxing/domain/Project";
-import { fillSurfaceList } from "@storagemaxxing/fill/Fill";
-import { changedSurfaces, withCountPartners } from "./affectedSurfaces";
+import type { SpaceId } from "@storagemaxxing/domain/Ids";
+import { listScopeSpaces, type Project } from "@storagemaxxing/domain/Project";
+import { fillSpaceList } from "@storagemaxxing/fill/Fill";
+import { changedSpaces, withCountPartners } from "./affectedSpaces";
 import type { Draft } from "./CommandHandler";
 import type { CommandContext } from "./Plan";
 
@@ -13,25 +10,25 @@ type ReadyDraft = Extract<Draft, { readonly ok: true }>;
 const refillIds = (
   before: Project,
   { project, refill }: ReadyDraft,
-): readonly SurfaceId[] => {
+): readonly SpaceId[] => {
   if (refill === "none") return [];
   return withCountPartners(
     before,
     project,
     refill === "affected"
-      ? changedSurfaces(before, project)
-      : listScopeSurfaces(project, refill).map((surface) => surface.id),
+      ? changedSpaces(before, project)
+      : listScopeSpaces(project, refill).map((space) => space.id),
   );
 };
 
-/** Fill the affected surfaces one time, all in one pass. */
+/** Fill the affected spaces one time, all in one pass. */
 export const refillDraft = (
   before: Project,
   draft: ReadyDraft,
   { catalog, idSeed, includeIllustrative }: CommandContext,
 ): Project => {
   const { project } = draft;
-  const { surfaces: fills } = fillSurfaceList(
+  const { spaces: fills } = fillSpaceList(
     project,
     refillIds(before, draft),
     catalog,
@@ -39,16 +36,16 @@ export const refillDraft = (
   );
   return {
     ...project,
-    surfaces: project.surfaces.map((surface) => {
-      const fill = fills.find((item) => item.surfaceId === surface.id);
+    spaces: project.spaces.map((space) => {
+      const fill = fills.find((item) => item.spaceId === space.id);
       return fill === undefined
-        ? surface
+        ? space
         : {
-            ...surface,
+            ...space,
             layout: {
-              ...surface.layout,
+              ...space.layout,
               gridInstallations: fill.gridInstallations,
-              placements: fill.placements,
+              placedParts: fill.placedParts,
             },
           };
     }),

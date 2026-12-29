@@ -17,7 +17,7 @@ export const GapReasonSchema = z.enum(GAP_REASON_PRECEDENCE);
 
 export type GapReason = z.infer<typeof GapReasonSchema>;
 
-/** Unoccupied surface region paired with its single resolved {@link GapReason}. */
+/** Unoccupied region of a space, paired with its single resolved {@link GapReason}. */
 export const GapSchema = z
   .object({
     reason: GapReasonSchema,

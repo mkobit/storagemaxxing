@@ -1,10 +1,10 @@
 import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
 import type { PartId } from "@storagemaxxing/domain/Ids";
 import type {
-  CatalogPlacement,
-  CustomPlacement,
-  Placement,
-} from "@storagemaxxing/domain/Placement";
+  CatalogPlacedPart,
+  CustomPlacedPart,
+  PlacedPart,
+} from "@storagemaxxing/domain/PlacedPart";
 import {
   micrometres,
   type Micrometres,
@@ -23,7 +23,7 @@ export type FootprintCatalog = {
 };
 
 /** `nominal` is the body plus its clearance, after rotation. */
-export type PlacementFootprint =
+export type PlacedPartFootprint =
   | {
       readonly ok: true;
       readonly nominal: Rect;
@@ -43,14 +43,14 @@ type BodySize = {
 };
 
 const footprintOf = (
-  placement: Placement,
+  placedPart: PlacedPart,
   size: BodySize,
   clearance: Micrometres,
 ) => {
-  const turned = placement.rotation === 90 || placement.rotation === 270;
+  const turned = placedPart.rotation === 90 || placedPart.rotation === 270;
   const width = turned ? size.depth : size.width;
   const depth = turned ? size.width : size.depth;
-  const { x, y } = placement.position;
+  const { x, y } = placedPart.position;
   return {
     ok: true as const,
     nominal: createRect(
@@ -74,7 +74,7 @@ const footprintOf = (
  * inside one installation of that grid. With two different values, it is zero.
  */
 const customClearance = (
-  placement: CustomPlacement,
+  placedPart: CustomPlacedPart,
   grids: readonly Grid[],
   installations: readonly GridInstallation[],
 ): Micrometres => {
@@ -82,8 +82,8 @@ const customClearance = (
     const grid = findGridById(grids, gridId);
     if (grid === undefined) return [];
     const { nominal } = footprintOf(
-      placement,
-      placement,
+      placedPart,
+      placedPart,
       grid.clearancePerSide,
     );
     return rectContains(extent, nominal) ? [grid.clearancePerSide] : [];
@@ -93,30 +93,30 @@ const customClearance = (
 };
 
 const catalogFootprint = (
-  placement: CatalogPlacement,
+  placedPart: CatalogPlacedPart,
   parts: readonly Part[],
-): PlacementFootprint => {
-  const { partId } = placement;
+): PlacedPartFootprint => {
+  const { partId } = placedPart;
   const part = findPartById(parts, partId);
   if (part === undefined) return { ok: false, reason: "unknown-part", partId };
   return part.kind === "container"
-    ? footprintOf(placement, part.size, part.clearancePerSide)
+    ? footprintOf(placedPart, part.size, part.clearancePerSide)
     : { ok: false, reason: "not-a-container", partId };
 };
 
 /**
- * The space that a container placement uses. `installations` are the grids of
- * the same surface; only a custom container needs them.
+ * The region that a placed container uses. `installations` are the grids of
+ * the same space; only a custom container needs them.
  */
-export const placementFootprint = (
-  placement: Placement,
+export const placedPartFootprint = (
+  placedPart: PlacedPart,
   catalog: FootprintCatalog,
   installations: readonly GridInstallation[],
-): PlacementFootprint =>
-  placement.kind === "catalog"
-    ? catalogFootprint(placement, catalog.parts)
+): PlacedPartFootprint =>
+  placedPart.kind === "catalog"
+    ? catalogFootprint(placedPart, catalog.parts)
     : footprintOf(
-        placement,
-        placement,
-        customClearance(placement, catalog.grids, installations),
+        placedPart,
+        placedPart,
+        customClearance(placedPart, catalog.grids, installations),
       );

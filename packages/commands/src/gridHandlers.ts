@@ -1,26 +1,26 @@
 import { findGridTileById } from "@storagemaxxing/catalog/catalogLookup";
 import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
-import type { GridInstallationId, SurfaceId } from "@storagemaxxing/domain/Ids";
+import type { GridInstallationId, SpaceId } from "@storagemaxxing/domain/Ids";
 import type { Project } from "@storagemaxxing/domain/Project";
 import type { CommandHandlers, Draft } from "./CommandHandler";
-import { findSurface, updateSurface } from "./editProject";
+import { findSpace, updateSpace } from "./editProject";
 import { failure, unknownTarget, type PlanFailure } from "./PlanFailure";
 
 type Target = {
-  readonly surfaceId: SurfaceId;
+  readonly spaceId: SpaceId;
   readonly installationId: GridInstallationId;
 };
 
-/** Change one grid. No box moves, so no refill is necessary. */
+/** Change one grid. No part moves, so no refill is necessary. */
 const editGrid = (
   project: Project,
-  { surfaceId, installationId }: Target,
+  { spaceId, installationId }: Target,
   change: Partial<Pick<GridInstallation, "tilePartId" | "splitStrategy">>,
   refuse: (grid: GridInstallation) => PlanFailure | null = () => null,
 ): Draft => {
-  const surface = findSurface(project, surfaceId);
-  if (surface === undefined) return unknownTarget("surface", surfaceId);
-  const { gridInstallations } = surface.layout;
+  const space = findSpace(project, spaceId);
+  if (space === undefined) return unknownTarget("space", spaceId);
+  const { gridInstallations } = space.layout;
   const grid = gridInstallations.find((item) => item.id === installationId);
   if (grid === undefined) {
     return unknownTarget("gridInstallation", installationId);
@@ -29,7 +29,7 @@ const editGrid = (
     refuse(grid) ?? {
       ok: true,
       refill: "none",
-      project: updateSurface(project, surfaceId, (current) => ({
+      project: updateSpace(project, spaceId, (current) => ({
         ...current,
         layout: {
           ...current.layout,

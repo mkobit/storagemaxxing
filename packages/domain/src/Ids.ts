@@ -11,15 +11,14 @@ export const GroupIdSchema = nonEmptyId.brand("GroupId");
 export type GroupId = z.infer<typeof GroupIdSchema>;
 export const groupId = (value: string): GroupId => GroupIdSchema.parse(value);
 
-export const SurfaceIdSchema = nonEmptyId.brand("SurfaceId");
-export type SurfaceId = z.infer<typeof SurfaceIdSchema>;
-export const surfaceId = (value: string): SurfaceId =>
-  SurfaceIdSchema.parse(value);
+export const SpaceIdSchema = nonEmptyId.brand("SpaceId");
+export type SpaceId = z.infer<typeof SpaceIdSchema>;
+export const spaceId = (value: string): SpaceId => SpaceIdSchema.parse(value);
 
-export const SurfaceShapeIdSchema = nonEmptyId.brand("SurfaceShapeId");
-export type SurfaceShapeId = z.infer<typeof SurfaceShapeIdSchema>;
-export const surfaceShapeId = (value: string): SurfaceShapeId =>
-  SurfaceShapeIdSchema.parse(value);
+export const SpaceTypeIdSchema = nonEmptyId.brand("SpaceTypeId");
+export type SpaceTypeId = z.infer<typeof SpaceTypeIdSchema>;
+export const spaceTypeId = (value: string): SpaceTypeId =>
+  SpaceTypeIdSchema.parse(value);
 
 export const AreaIdSchema = nonEmptyId.brand("AreaId");
 export type AreaId = z.infer<typeof AreaIdSchema>;
@@ -30,10 +29,9 @@ export type ObstructionId = z.infer<typeof ObstructionIdSchema>;
 export const obstructionId = (value: string): ObstructionId =>
   ObstructionIdSchema.parse(value);
 
-export const ConstraintIdSchema = nonEmptyId.brand("ConstraintId");
-export type ConstraintId = z.infer<typeof ConstraintIdSchema>;
-export const constraintId = (value: string): ConstraintId =>
-  ConstraintIdSchema.parse(value);
+export const RuleIdSchema = nonEmptyId.brand("RuleId");
+export type RuleId = z.infer<typeof RuleIdSchema>;
+export const ruleId = (value: string): RuleId => RuleIdSchema.parse(value);
 
 export const GridIdSchema = nonEmptyId.brand("GridId");
 export type GridId = z.infer<typeof GridIdSchema>;
@@ -53,10 +51,10 @@ export const PartIdSchema = nonEmptyId.brand("PartId");
 export type PartId = z.infer<typeof PartIdSchema>;
 export const partId = (value: string): PartId => PartIdSchema.parse(value);
 
-export const PlacementIdSchema = nonEmptyId.brand("PlacementId");
-export type PlacementId = z.infer<typeof PlacementIdSchema>;
-export const placementId = (value: string): PlacementId =>
-  PlacementIdSchema.parse(value);
+export const PlacedPartIdSchema = nonEmptyId.brand("PlacedPartId");
+export type PlacedPartId = z.infer<typeof PlacedPartIdSchema>;
+export const placedPartId = (value: string): PlacedPartId =>
+  PlacedPartIdSchema.parse(value);
 
 export const PortIdSchema = nonEmptyId.brand("PortId");
 export type PortId = z.infer<typeof PortIdSchema>;

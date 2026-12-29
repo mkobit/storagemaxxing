@@ -14,20 +14,20 @@ import {
   gridInstallationId,
   groupId,
   partId,
-  placementId,
+  placedPartId,
   projectId,
-  surfaceId,
-  surfaceShapeId,
+  spaceId,
+  spaceTypeId,
 } from "@storagemaxxing/domain/Ids";
 import {
-  DEFAULT_PLACEMENT_CONSTRAINTS,
-  type CatalogPlacement,
-  type CustomPlacement,
-} from "@storagemaxxing/domain/Placement";
+  DEFAULT_PLACED_PART_SETTINGS,
+  type CatalogPlacedPart,
+  type CustomPlacedPart,
+} from "@storagemaxxing/domain/PlacedPart";
 import {
   createEmptyLayout,
   type Layout,
-  type Surface,
+  type Space,
 } from "@storagemaxxing/domain/Planning";
 import {
   createEmptyProject,
@@ -155,29 +155,29 @@ export const um = (x: number, y: number, w: number, h: number): Rect =>
   createRect(micrometres(x), micrometres(y), micrometres(w), micrometres(h));
 
 const shared = (id: string) => ({
-  id: placementId(id),
+  id: placedPartId(id),
   origin: "auto" as const,
   position: { x: micrometres(0), y: micrometres(0) },
   rotation: 0 as const,
-  constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+  settings: DEFAULT_PLACED_PART_SETTINGS,
 });
 
-export const catalogBox = (
+export const catalogPart = (
   id: string,
   part: string,
-  extra: Partial<CatalogPlacement> = {},
-): CatalogPlacement => ({
+  extra: Partial<CatalogPlacedPart> = {},
+): CatalogPlacedPart => ({
   ...shared(id),
   kind: "catalog",
   partId: partId(part),
   ...extra,
 });
 
-export const customBox = (
+export const customPart = (
   id: string,
   [width, depth, height]: readonly [number, number, number],
-  extra: Partial<CustomPlacement> = {},
-): CustomPlacement => ({
+  extra: Partial<CustomPlacedPart> = {},
+): CustomPlacedPart => ({
   ...shared(id),
   kind: "custom",
   width: micrometres(width),
@@ -205,12 +205,12 @@ export const drawer = (
   id: string,
   layout: Partial<Layout> = {},
   group = "chest",
-): Surface => ({
-  id: surfaceId(id),
+): Space => ({
+  id: spaceId(id),
   groupId: groupId(group),
   name: `Drawer ${id}`,
   kind: "drawer",
-  shapeId: surfaceShapeId("shape"),
+  spaceTypeId: spaceTypeId("spaceType"),
   areas: [
     { id: areaId(`${id}-all`), name: "All", outline: um(0, 0, 100, 100) },
   ],
@@ -219,10 +219,10 @@ export const drawer = (
 });
 
 export const home = (
-  surfaces: readonly Surface[],
+  spaces: readonly Space[],
   extra: Partial<Project> = {},
 ): Project => ({
   ...createEmptyProject(projectId("home"), "Home"),
-  surfaces,
+  spaces,
   ...extra,
 });

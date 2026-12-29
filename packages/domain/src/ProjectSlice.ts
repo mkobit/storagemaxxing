@@ -1,18 +1,18 @@
 import { z } from "zod";
-import { ConstraintSchema } from "./Constraints";
+import { RuleSchema } from "./Rules";
 import {
-  ConstraintIdSchema,
+  RuleIdSchema,
   GroupIdSchema,
   PartIdSchema,
-  SurfaceIdSchema,
-  SurfaceShapeIdSchema,
+  SpaceIdSchema,
+  SpaceTypeIdSchema,
 } from "./Ids";
 import { PartLinkSchema, type PartLinks } from "./PartLinks";
 import {
   DisplayUnitSchema,
   GroupSchema,
-  SurfaceSchema,
-  SurfaceShapeSchema,
+  SpaceSchema,
+  SpaceTypeSchema,
 } from "./Planning";
 import type { Project } from "./Project";
 import { isSameData } from "./SameData";
@@ -55,15 +55,12 @@ export const ProjectSliceSchema = z
     name: z.string().min(1).optional(),
     displayUnit: DisplayUnitSchema.optional(),
     groups: entityChangesSchema(GroupSchema, GroupIdSchema).optional(),
-    surfaceShapes: entityChangesSchema(
-      SurfaceShapeSchema,
-      SurfaceShapeIdSchema,
+    spaceTypes: entityChangesSchema(
+      SpaceTypeSchema,
+      SpaceTypeIdSchema,
     ).optional(),
-    surfaces: entityChangesSchema(SurfaceSchema, SurfaceIdSchema).optional(),
-    constraints: entityChangesSchema(
-      ConstraintSchema,
-      ConstraintIdSchema,
-    ).optional(),
+    spaces: entityChangesSchema(SpaceSchema, SpaceIdSchema).optional(),
+    rules: entityChangesSchema(RuleSchema, RuleIdSchema).optional(),
     /** By part ID. `null` means that there is no user link. */
     partLinks: z
       .record(PartIdSchema, PartLinkSchema.nullable())
@@ -124,9 +121,9 @@ export const applyProjectSlice = (
   name: slice.name ?? project.name,
   displayUnit: slice.displayUnit ?? project.displayUnit,
   groups: applyEntities(project.groups, slice.groups),
-  surfaceShapes: applyEntities(project.surfaceShapes, slice.surfaceShapes),
-  surfaces: applyEntities(project.surfaces, slice.surfaces),
-  constraints: applyEntities(project.constraints, slice.constraints),
+  spaceTypes: applyEntities(project.spaceTypes, slice.spaceTypes),
+  spaces: applyEntities(project.spaces, slice.spaces),
+  rules: applyEntities(project.rules, slice.rules),
   partLinks: applyPartLinks(project.partLinks, slice.partLinks),
 });
 
@@ -187,9 +184,9 @@ export const diffProjects = (
   after: Project,
 ): SnapshotDelta<ProjectSlice> => {
   const groups = diffEntities(before.groups, after.groups);
-  const shapes = diffEntities(before.surfaceShapes, after.surfaceShapes);
-  const surfaces = diffEntities(before.surfaces, after.surfaces);
-  const constraints = diffEntities(before.constraints, after.constraints);
+  const spaceTypes = diffEntities(before.spaceTypes, after.spaceTypes);
+  const spaces = diffEntities(before.spaces, after.spaces);
+  const rules = diffEntities(before.rules, after.rules);
   const links = diffPartLinks(before.partLinks, after.partLinks);
   const sideOf = (
     side: keyof SnapshotDelta<unknown>,
@@ -197,9 +194,9 @@ export const diffProjects = (
   ): ProjectSlice => ({
     ...settings,
     ...(groups && { groups: groups[side] }),
-    ...(shapes && { surfaceShapes: shapes[side] }),
-    ...(surfaces && { surfaces: surfaces[side] }),
-    ...(constraints && { constraints: constraints[side] }),
+    ...(spaceTypes && { spaceTypes: spaceTypes[side] }),
+    ...(spaces && { spaces: spaces[side] }),
+    ...(rules && { rules: rules[side] }),
     ...(links && { partLinks: links[side] }),
   });
   return {

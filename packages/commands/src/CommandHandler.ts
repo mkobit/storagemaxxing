@@ -9,7 +9,7 @@ export type Draft =
   | {
       readonly ok: true;
       readonly project: Project;
-      /** `affected`: the surfaces with a change that the layout depends on. */
+      /** `affected`: the spaces with a change that the layout depends on. */
       readonly refill: "affected" | "none" | FillScope;
     }
   | PlanFailure;

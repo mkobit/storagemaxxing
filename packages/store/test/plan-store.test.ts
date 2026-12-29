@@ -2,10 +2,10 @@ import { describe, expect, test } from "bun:test";
 import type { PlanCommand } from "@storagemaxxing/commands/PlanCommand";
 import { serializeSaveFile } from "@storagemaxxing/project-file/SaveFile";
 import { EMPTY_HISTORY } from "@storagemaxxing/domain/History";
-import { eventId, projectId, surfaceId } from "@storagemaxxing/domain/Ids";
+import { eventId, projectId, spaceId } from "@storagemaxxing/domain/Ids";
 import { createEmptyProject } from "@storagemaxxing/domain/Project";
 import { projectScope } from "@storagemaxxing/domain/Scope";
-import { constraintId, partId } from "@storagemaxxing/domain/Ids";
+import { ruleId, partId } from "@storagemaxxing/domain/Ids";
 import { browserPlanEnvironment } from "../src/planEnvironment";
 import {
   addDrawer,
@@ -67,11 +67,11 @@ describe("a command", () => {
     if (result.kind !== "changed") throw new Error(result.kind);
     expect(result.event).toMatchObject({
       id: "tab-e1",
-      command: "addSurface",
+      command: "addSpace",
       timestamp: "2026-12-28T00:02:00.000Z",
     });
-    expect(result.effects.surfaceEffects).toMatchObject([
-      { surfaceId: "tab1.0", change: "added" },
+    expect(result.effects.spaceEffects).toMatchObject([
+      { spaceId: "tab1.0", change: "added" },
     ]);
     expect(openPlan(tab)?.history).toEqual({
       events: [result.event],
@@ -93,15 +93,15 @@ describe("a command", () => {
     const tab = await homeTab();
     const before = tab.state.getState();
     const remove: PlanCommand = {
-      kind: "removeSurface",
-      surfaceId: surfaceId("gone"),
+      kind: "removeSpace",
+      spaceId: spaceId("gone"),
     };
     expect(tab.actions.runCommand(remove)).toEqual({
       kind: "refused",
       failure: {
         ok: false,
         reason: "unknown-target",
-        entity: "surface",
+        entity: "space",
         id: "gone",
       },
     });
@@ -133,12 +133,12 @@ test("a project with problems opens, shows them, and refuses commands", async ()
   const file = serializeSaveFile(
     {
       ...createEmptyProject(id, "Broken"),
-      constraints: [
+      rules: [
         {
-          id: constraintId("rule"),
+          id: ruleId("rule"),
           scope: projectScope(projectId("gone")),
           strength: "hard",
-          rule: { kind: "keepAtLeast", partId: partId("a"), count: 1 },
+          content: { kind: "keepAtLeast", partId: partId("a"), count: 1 },
         },
       ],
     },
@@ -152,7 +152,7 @@ test("a project with problems opens, shows them, and refuses commands", async ()
   const issues = [
     {
       kind: "missing-scope-target",
-      constraintId: constraintId("rule"),
+      ruleId: ruleId("rule"),
       scope: projectScope(projectId("gone")),
     },
   ] as const;

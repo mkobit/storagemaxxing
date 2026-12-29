@@ -3,9 +3,9 @@ import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { createRect } from "@storagemaxxing/geometry/Outline";
 import {
   ConstraintEffectSchema,
-  SurfaceEffectSchema,
+  SpaceEffectSchema,
   type ConstraintEffect,
-  type SurfaceEffect,
+  type SpaceEffect,
 } from "../src/Effects";
 import { EventDeltaSchema, EventSchema, type Event } from "../src/Event";
 import {
@@ -25,21 +25,21 @@ import {
 } from "../src/Gap";
 import {
   areaId,
-  constraintId,
+  ruleId,
   eventId,
   groupId,
   obstructionId,
   projectId,
-  surfaceId,
-  surfaceShapeId,
+  spaceId,
+  spaceTypeId,
 } from "../src/Ids";
 import {
   createEmptyLayout,
   GroupSchema,
   ObstructionSchema,
-  SurfaceKindSchema,
-  SurfaceSchema,
-  SurfaceShapeSchema,
+  SpaceKindSchema,
+  SpaceSchema,
+  SpaceTypeSchema,
   type Group,
   type Obstruction,
 } from "../src/Planning";
@@ -87,9 +87,9 @@ describe("Gap precedence", () => {
 });
 
 describe("Planning hierarchy", () => {
-  test("Surface requires at least one area and omits system property", () => {
-    const shape = SurfaceShapeSchema.parse({
-      id: surfaceShapeId("shape-1"),
+  test("Space requires at least one area and omits system property", () => {
+    const spaceType = SpaceTypeSchema.parse({
+      id: spaceTypeId("spaceType-1"),
       name: "STORKLINTA",
       outline: createRect(mmToUm(0), mmToUm(0), mmToUm(600), mmToUm(400)),
       usableHeight: mmToUm(150),
@@ -104,26 +104,26 @@ describe("Planning hierarchy", () => {
       outline: createRect(mmToUm(0), mmToUm(0), mmToUm(15), mmToUm(400)),
       maxAllowedHeight: mmToUm(30),
     });
-    const surface = SurfaceSchema.parse({
-      id: surfaceId("s-1"),
+    const space = SpaceSchema.parse({
+      id: spaceId("s-1"),
       groupId: group.id,
       name: "Top drawer",
-      kind: SurfaceKindSchema.parse("drawer"),
-      shapeId: shape.id,
+      kind: SpaceKindSchema.parse("drawer"),
+      spaceTypeId: spaceType.id,
       areas: [
         {
           id: areaId("a-1"),
           name: "Main",
-          outline: shape.outline,
+          outline: spaceType.outline,
         },
       ],
       obstructions: [obstruction],
       layout: createEmptyLayout(),
     });
-    expect("system" in surface).toBe(false);
+    expect("system" in space).toBe(false);
     expect(() =>
-      SurfaceSchema.parse({
-        ...surface,
+      SpaceSchema.parse({
+        ...space,
         areas: [],
       }),
     ).toThrow();
@@ -131,25 +131,25 @@ describe("Planning hierarchy", () => {
 });
 
 describe("Event snapshot-delta and effects", () => {
-  test("carries id, parentId, { before, after } delta, and surface/constraint effects", () => {
+  test("carries id, parentId, { before, after } delta, and space/constraint effects", () => {
     const initial = createEmptyProject(projectId("p-1"), "Home", "mm");
     const delta: SnapshotDelta<ProjectSlice> = EventDeltaSchema.parse({
       before: ProjectSliceSchema.parse({ displayUnit: "mm", name: "Home" }),
       after: ProjectSliceSchema.parse({ displayUnit: "in", name: "Workshop" }),
     });
-    const surfaceEffect: SurfaceEffect = SurfaceEffectSchema.parse({
-      surfaceId: surfaceId("s-1"),
+    const spaceEffect: SpaceEffect = SpaceEffectSchema.parse({
+      spaceId: spaceId("s-1"),
       change: "changed",
-      placementsAdded: 1,
-      placementsRemoved: 0,
-      placementsMoved: 2,
+      placedPartsAdded: 1,
+      placedPartsRemoved: 0,
+      placedPartsMoved: 2,
       gapAreaChanged: true,
     });
     const constraintEffect: ConstraintEffect = ConstraintEffectSchema.parse({
-      target: { kind: "rule", constraintId: constraintId("c-1") },
+      target: { kind: "rule", ruleId: ruleId("c-1") },
       status: "conflict",
       reason: "not-adjacent",
-      placementIds: [],
+      placedPartIds: [],
     });
     const ev: Event = EventSchema.parse({
       id: eventId("ev-2"),
@@ -157,7 +157,7 @@ describe("Event snapshot-delta and effects", () => {
       command: "rename-and-switch-unit",
       timestamp: "2026-12-26T18:00:00Z",
       delta,
-      surfaceEffects: [surfaceEffect],
+      spaceEffects: [spaceEffect],
       constraintEffects: [constraintEffect],
     });
 

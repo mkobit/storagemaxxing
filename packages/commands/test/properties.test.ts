@@ -1,29 +1,29 @@
 import { describe, expect, test } from "bun:test";
 import { createPartColor } from "@storagemaxxing/domain/Colors";
-import type { Constraint } from "@storagemaxxing/domain/Constraints";
+import type { Rule } from "@storagemaxxing/domain/Rules";
 import {
   areaId,
   gridId,
   gridInstallationId,
   obstructionId,
   partId,
-  placementId,
+  placedPartId,
   type ObstructionId,
-  type PlacementId,
-  type SurfaceId,
+  type PlacedPartId,
+  type SpaceId,
 } from "@storagemaxxing/domain/Ids";
-import type { Placement } from "@storagemaxxing/domain/Placement";
+import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import {
   createEmptyLayout,
   type Group,
-  type Surface,
+  type Space,
 } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { validateProject } from "@storagemaxxing/domain/ProjectValidation";
 import {
   areaScope,
   groupScope,
-  surfaceScope,
+  spaceScope,
   type Scope,
 } from "@storagemaxxing/domain/Scope";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
@@ -34,7 +34,7 @@ import { PlanCommandSchema, type PlanCommand } from "../src/PlanCommand";
 import {
   at,
   atLeast,
-  box,
+  placed,
   chest,
   context,
   customPart,
@@ -83,11 +83,11 @@ const KINDS = PlanCommandSchema.options.map(
 /** What the generated commands can name. `null`: nothing of that kind. */
 type World = Pick & {
   readonly project: Project;
-  readonly surface: Surface;
-  readonly other: Surface;
-  readonly target: PlacementId;
+  readonly space: Space;
+  readonly other: Space;
+  readonly target: PlacedPartId;
   readonly group: Group | undefined;
-  readonly constraint: Constraint | undefined;
+  readonly rule: Rule | undefined;
   readonly position: ReturnType<typeof at>;
   readonly newSize: ReturnType<typeof size>;
 };
@@ -95,15 +95,15 @@ type World = Pick & {
 const worldOf = ({ project }: Plan, pick: Pick): World => ({
   ...pick,
   project,
-  surface: pick.one(1, project.surfaces),
-  other: pick.one(2, project.surfaces),
+  space: pick.one(1, project.spaces),
+  other: pick.one(2, project.spaces),
   target:
     pick.one(
       3,
-      project.surfaces.flatMap((item) => item.layout.placements),
-    )?.id ?? placementId("gone"),
+      project.spaces.flatMap((item) => item.layout.placedParts),
+    )?.id ?? placedPartId("gone"),
   group: pick.one(4, project.groups),
-  constraint: pick.one(5, project.constraints),
+  rule: pick.one(5, project.rules),
   position: at(pick.number(6, -10, 120), pick.number(7, -10, 90)),
   newSize: size(pick.number(8, 40, 170), pick.number(9, 40, 130), 60),
 });
@@ -115,10 +115,10 @@ const area = ({ number }: World) => ({
   depth: mmToUm(20),
 });
 
-const gridTarget = ({ surface }: { readonly surface: Surface }) => ({
-  surfaceId: surface.id,
+const gridTarget = ({ space }: { readonly space: Space }) => ({
+  spaceId: space.id,
   installationId:
-    surface.layout.gridInstallations[0]?.id ?? gridInstallationId("gone"),
+    space.layout.gridInstallations[0]?.id ?? gridInstallationId("gone"),
 });
 
 const ruleValue = ({ one }: World) =>
@@ -128,11 +128,11 @@ const ruleValue = ({ one }: World) =>
     atLeast(2, "gridfinity-1x1x1"),
   ]);
 
-const ruleScope = ({ one, surface, group }: World) =>
+const ruleScope = ({ one, space, group }: World) =>
   one<Scope>(13, [
     HOME,
-    surfaceScope(surface.id),
-    areaScope(surface.id, surface.areas[0].id),
+    spaceScope(space.id),
+    areaScope(space.id, space.areas[0].id),
     group === undefined ? HOME : groupScope(group.id),
   ]);
 
@@ -141,61 +141,61 @@ const onObstruction =
     change: (
       world: World,
       target: {
-        readonly surfaceId: SurfaceId;
+        readonly spaceId: SpaceId;
         readonly obstructionId: ObstructionId;
       },
     ) => PlanCommand,
   ): Generator =>
   (world) => {
-    const obstruction = world.surface.obstructions[0];
+    const obstruction = world.space.obstructions[0];
     return obstruction === undefined
       ? null
       : change(world, {
-          surfaceId: world.surface.id,
+          spaceId: world.space.id,
           obstructionId: obstruction.id,
         });
   };
 
-/** Some commands have to fail, for example for a box with a fixed position. */
+/** Some commands have to fail, for example for a part with a fixed position. */
 const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
-  addSurface: ({ number, one, group, surface, newSize }) => ({
-    kind: "addSurface",
+  addSpace: ({ number, one, group, space, newSize }) => ({
+    kind: "addSpace",
     name: "New",
-    surfaceKind: "drawer",
+    spaceKind: "drawer",
     groupId: number(10, 0, 1) === 0 ? undefined : group?.id,
-    shape: one(14, [
-      { kind: "existing", shapeId: surface.shapeId } as const,
+    spaceType: one(14, [
+      { kind: "existing", spaceTypeId: space.spaceTypeId } as const,
       { kind: "new", size: newSize } as const,
     ]),
   }),
-  resizeSurface: ({ surface, newSize }) => ({
-    kind: "resizeSurface",
-    surfaceId: surface.id,
+  resizeSpace: ({ space, newSize }) => ({
+    kind: "resizeSpace",
+    spaceId: space.id,
     size: newSize,
   }),
-  renameSurface: ({ surface, one }) => ({
-    kind: "renameSurface",
-    surfaceId: surface.id,
+  renameSpace: ({ space, one }) => ({
+    kind: "renameSpace",
+    spaceId: space.id,
     name: one(15, ["Pens", "Tape"]),
   }),
-  setSurfaceGroup: ({ number, surface, group }) => ({
-    kind: "setSurfaceGroup",
-    surfaceId: surface.id,
+  setSpaceGroup: ({ number, space, group }) => ({
+    kind: "setSpaceGroup",
+    spaceId: space.id,
     groupId: number(10, 0, 1) === 0 ? null : (group?.id ?? null),
   }),
-  removeSurface: ({ project, surface }) =>
-    project.surfaces.length < 2
+  removeSpace: ({ project, space }) =>
+    project.spaces.length < 2
       ? null
-      : { kind: "removeSurface", surfaceId: surface.id },
-  resizeShape: ({ surface, newSize }) => ({
-    kind: "resizeShape",
-    shapeId: surface.shapeId,
+      : { kind: "removeSpace", spaceId: space.id },
+  resizeSpaceType: ({ space, newSize }) => ({
+    kind: "resizeSpaceType",
+    spaceTypeId: space.spaceTypeId,
     size: newSize,
   }),
-  copyLayout: ({ surface, other }) => ({
+  copyLayout: ({ space, other }) => ({
     kind: "copyLayout",
-    fromSurfaceId: surface.id,
-    toSurfaceIds: [other.id],
+    fromSpaceId: space.id,
+    toSpaceIds: [other.id],
   }),
   addGroup: () => ({ kind: "addGroup", name: "Group" }),
   renameGroup: ({ group }) =>
@@ -204,7 +204,7 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     group ? { kind: "removeGroup", groupId: group.id } : null,
   addObstruction: (world) => ({
     kind: "addObstruction",
-    surfaceId: world.surface.id,
+    spaceId: world.space.id,
     name: "Slide",
     position: world.position,
     ...area(world),
@@ -225,79 +225,75 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     kind: "removeObstruction",
     ...target,
   })),
-  addBox: ({ surface, one, position }) => ({
-    kind: "addBox",
-    surfaceId: surface.id,
+  addPart: ({ space, one, position }) => ({
+    kind: "addPart",
+    spaceId: space.id,
     part: one(18, PARTS),
     position,
   }),
-  moveBox: ({ target, position, number, other }) => ({
-    kind: "moveBox",
-    placementId: target,
+  movePart: ({ target, position, number, other }) => ({
+    kind: "movePart",
+    placedPartId: target,
     position,
-    surfaceId: number(19, 0, 2) === 0 ? other.id : undefined,
+    spaceId: number(19, 0, 2) === 0 ? other.id : undefined,
   }),
-  rotateBox: ({ target, one }) => ({
-    kind: "rotateBox",
-    placementId: target,
+  rotatePart: ({ target, one }) => ({
+    kind: "rotatePart",
+    placedPartId: target,
     rotation: one(20, [0, 90, 180, 270] as const),
   }),
-  swapBox: ({ target, one }) => ({
-    kind: "swapBox",
-    placementId: target,
+  swapPart: ({ target, one }) => ({
+    kind: "swapPart",
+    placedPartId: target,
     part: one(21, PARTS),
   }),
-  setBoxLabel: ({ target, one }) => ({
-    kind: "setBoxLabel",
-    placementId: target,
+  setPartLabel: ({ target, one }) => ({
+    kind: "setPartLabel",
+    placedPartId: target,
     label: one(22, [null, "M3", "M4"]),
   }),
-  setBoxColor: ({ target, one }) => ({
-    kind: "setBoxColor",
-    placementId: target,
+  setPartColor: ({ target, one }) => ({
+    kind: "setPartColor",
+    placedPartId: target,
     partColor: one(23, [null, createPartColor("#ff0000")]),
   }),
-  removeBox: ({ target }) => ({ kind: "removeBox", placementId: target }),
-  setBoxConstraint: ({ target, one, number }) => ({
-    kind: "setBoxConstraint",
-    placementId: target,
-    constraint: one(24, [
-      "fixedPosition",
-      "fixedSize",
-      "fixedSurface",
-    ] as const),
+  removePart: ({ target }) => ({ kind: "removePart", placedPartId: target }),
+  setPartSetting: ({ target, one, number }) => ({
+    kind: "setPartSetting",
+    placedPartId: target,
+    setting: one(24, ["fixedPosition", "fixedSize", "fixedSpace"] as const),
     value: number(25, 0, 2) > 0,
   }),
-  keepBoxesTogether: ({ surface }) =>
-    surface.layout.placements.length < 2
+  keepPartsTogether: ({ space }) =>
+    space.layout.placedParts.length < 2
       ? null
       : {
-          kind: "keepBoxesTogether",
-          placementIds: surface.layout.placements
+          kind: "keepPartsTogether",
+          placedPartIds: space.layout.placedParts
             .slice(0, 2)
             .map((item) => item.id),
         },
   stopKeepingTogether: ({ target }) => ({
     kind: "stopKeepingTogether",
-    placementIds: [target],
+    placedPartIds: [target],
   }),
   addRule: (world) => ({
     kind: "addRule",
     scope: ruleScope(world),
     strength: "hard",
-    rule: ruleValue(world),
+    content: ruleValue(world),
   }),
   changeRule: (world) =>
-    world.constraint
+    world.rule
       ? {
           kind: "changeRule",
-          constraintId: world.constraint.id,
+          ruleId: world.rule.id,
           scope: ruleScope(world),
-          rule: ruleValue(world),
+          content: ruleValue(world),
         }
       : null,
-  removeRule: ({ constraint }) =>
-    constraint ? { kind: "removeRule", constraintId: constraint.id } : null,
+  removeRule: ({ rule }) =>
+    rule ? { kind: "removeRule", ruleId: rule.id } : null,
   replacePartLink: ({ one }) => ({
     kind: "replacePartLink",
     partId: partId("gridfinity-1x1x1"),
@@ -312,31 +308,31 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
     displayUnit: one(27, ["mm", "in"] as const),
   }),
   refill: () => ({ kind: "refill", scope: HOME }),
-  divideArea: ({ surface, one, number }) => ({
+  divideArea: ({ space, one, number }) => ({
     kind: "divideArea",
-    surfaceId: surface.id,
-    areaId: one(28, surface.areas).id,
+    spaceId: space.id,
+    areaId: one(28, space.areas).id,
     across: one(29, ["width", "depth"] as const),
     at: mmToUm(number(30, 1, 100)),
     name: "Part",
   }),
-  moveAreaEdge: ({ surface, one, number }) => ({
+  moveAreaEdge: ({ space, one, number }) => ({
     kind: "moveAreaEdge",
-    surfaceId: surface.id,
-    areaId: one(28, surface.areas).id,
+    spaceId: space.id,
+    areaId: one(28, space.areas).id,
     side: one(29, ["left", "right", "front", "back"] as const),
     to: mmToUm(number(30, 1, 100)),
   }),
-  joinAreas: ({ surface, one }) => ({
+  joinAreas: ({ space, one }) => ({
     kind: "joinAreas",
-    surfaceId: surface.id,
-    keepAreaId: one(28, surface.areas).id,
-    removeAreaId: one(29, surface.areas).id,
+    spaceId: space.id,
+    keepAreaId: one(28, space.areas).id,
+    removeAreaId: one(29, space.areas).id,
   }),
-  renameArea: ({ surface, one }) => ({
+  renameArea: ({ space, one }) => ({
     kind: "renameArea",
-    surfaceId: surface.id,
-    areaId: one(28, surface.areas).id,
+    spaceId: space.id,
+    areaId: one(28, space.areas).id,
     name: one(29, ["Front", "Small parts"]),
   }),
   setGridTile: (world) => ({
@@ -355,53 +351,53 @@ const GENERATORS: Readonly<Record<PlanCommand["kind"], Generator>> = {
   }),
 };
 
-const boxMap = (project: Project): ReadonlyMap<string, Placement> =>
+const partMap = (project: Project): ReadonlyMap<string, PlacedPart> =>
   new Map(
-    project.surfaces.flatMap((surface) =>
-      surface.layout.placements.map((item) => [item.id, item] as const),
+    project.spaces.flatMap((space) =>
+      space.layout.placedParts.map((item) => [item.id, item] as const),
     ),
   );
 
-const withoutGroup = ({ constraints, ...rest }: Placement) => ({
+const withoutGroup = ({ settings, ...rest }: PlacedPart) => ({
   ...rest,
-  constraints: { ...constraints, keepTogether: undefined },
+  settings: { ...settings, keepTogether: undefined },
 });
 
-/** The boxes that a command can change: named ones, and whole surfaces. */
-const namedBoxes = (
+/** The parts that a command can change: named ones, and whole spaces. */
+const namedParts = (
   project: Project,
   command: PlanCommand,
 ): readonly string[] => {
   const all = (ids: readonly string[]) =>
-    project.surfaces
-      .filter((surface) => ids.includes(surface.id))
-      .flatMap((surface) => surface.layout.placements.map((item) => item.id));
-  if ("placementId" in command) return [command.placementId];
-  if ("placementIds" in command) return command.placementIds;
-  if (command.kind === "copyLayout") return all(command.toSurfaceIds);
-  return command.kind === "removeSurface" ? all([command.surfaceId]) : [];
+    project.spaces
+      .filter((space) => ids.includes(space.id))
+      .flatMap((space) => space.layout.placedParts.map((item) => item.id));
+  if ("placedPartId" in command) return [command.placedPartId];
+  if ("placedPartIds" in command) return command.placedPartIds;
+  if (command.kind === "copyLayout") return all(command.toSpaceIds);
+  return command.kind === "removeSpace" ? all([command.spaceId]) : [];
 };
 
-/** A box can lose its group only when the group has no other member. */
-const expectUserBoxes = (
+/** A part can lose its group only when the group has no other member. */
+const expectUserParts = (
   before: Project,
   after: Project,
   command: PlanCommand,
 ) => {
-  const next = boxMap(after);
-  const named = namedBoxes(before, command);
-  [...boxMap(before).values()]
+  const next = partMap(after);
+  const named = namedParts(before, command);
+  [...partMap(before).values()]
     .filter((item) => item.origin === "user" && !named.includes(item.id))
     .forEach((item) => {
       const now = next.get(item.id);
       const lostGroup =
-        item.constraints.keepTogether !== undefined &&
-        now?.constraints.keepTogether === undefined;
+        item.settings.keepTogether !== undefined &&
+        now?.settings.keepTogether === undefined;
       const partners = [...next.values()].filter(
         (other) =>
           lostGroup &&
-          other.constraints.keepTogether?.groupId ===
-            item.constraints.keepTogether?.groupId,
+          other.settings.keepTogether?.groupId ===
+            item.settings.keepTogether?.groupId,
       );
       expect(partners).toEqual([]);
       expect<unknown>(now && lostGroup ? withoutGroup(now) : now).toEqual(
@@ -417,7 +413,7 @@ const moved = (result: NavigationResult): Plan => {
 
 const filledDrawers = filled(
   chest([
-    drawer("a", [box("mine", "gridfinity-1x1x1", 84, 42)]),
+    drawer("a", [placed("mine", "gridfinity-1x1x1", 84, 42)]),
     drawer("b", [], {
       areas: [
         { id: areaId("l"), name: "Left", outline: rectMm(0, 0, 42, 84) },
@@ -450,7 +446,7 @@ const base: Plan = {
   ...filledDrawers,
   project: {
     ...filledDrawers.project,
-    surfaces: [...filledDrawers.project.surfaces, emptyDrawer],
+    spaces: [...filledDrawers.project.spaces, emptyDrawer],
   },
 };
 
@@ -494,7 +490,7 @@ const expectAttempt = ({ step, before, command, result }: Attempt) => {
   if (!result.ok) return;
   const { project, history } = result.plan;
   expect(validateProject(project)).toEqual([]);
-  expectUserBoxes(before.project, project, command);
+  expectUserParts(before.project, project, command);
   expect(history.cursor).toBe(history.events.length);
   const undone = moved(undo(result.plan, VIEW));
   // Strict: an absent field, for example a group, stays absent.

@@ -2,8 +2,8 @@ import {
   findPartById,
   findSystemById,
 } from "@storagemaxxing/catalog/catalogLookup";
-import type { Constraint } from "@storagemaxxing/domain/Constraints";
-import { constraintId as toConstraintId } from "@storagemaxxing/domain/Ids";
+import type { Rule } from "@storagemaxxing/domain/Rules";
+import { ruleId as toRuleId } from "@storagemaxxing/domain/Ids";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { hasScopeTarget } from "@storagemaxxing/domain/ProjectValidation";
 import type { FillCatalog } from "@storagemaxxing/fill/FillInput";
@@ -12,19 +12,19 @@ import { failure, unknownTarget, type PlanFailure } from "./PlanFailure";
 
 const refuseRule = (
   project: Project,
-  { scope, rule }: Constraint,
+  { scope, content }: Rule,
   { parts, systems }: FillCatalog,
 ): PlanFailure | null => {
   if (!hasScopeTarget(project, scope)) {
     return failure({ reason: "unknown-scope", scope });
   }
-  if (rule.kind === "keepAtLeast") {
-    const { partId } = rule;
+  if (content.kind === "keepAtLeast") {
+    const { partId } = content;
     return findPartById(parts, partId) === undefined
       ? failure({ reason: "unknown-part", partId })
       : null;
   }
-  const systemId = rule.systemIds.find(
+  const systemId = content.systemIds.find(
     (id) => findSystemById(systems, id) === undefined,
   );
   return systemId === undefined
@@ -34,9 +34,9 @@ const refuseRule = (
 
 /** `undefined` keeps the label, and `null` removes it. */
 const withLabel = (
-  { label: old, ...rest }: Constraint,
+  { label: old, ...rest }: Rule,
   label: string | null | undefined,
-): Constraint => {
+): Rule => {
   const next = label === undefined ? old : label;
   return next === undefined || next === null ? rest : { ...rest, label: next };
 };
@@ -46,27 +46,27 @@ export const ruleHandlers: Pick<
   "addRule" | "changeRule" | "removeRule"
 > = {
   addRule: (project, command, { catalog, newIds }) => {
-    const { scope, strength, rule, label } = command;
+    const { scope, strength, content, label } = command;
     const added = withLabel(
-      { id: toConstraintId(newIds(1)[0]), scope, strength, rule },
+      { id: toRuleId(newIds(1)[0]), scope, strength, content },
       label,
     );
     return (
       refuseRule(project, added, catalog) ??
-      draftOf({ ...project, constraints: [...project.constraints, added] })
+      draftOf({ ...project, rules: [...project.rules, added] })
     );
   },
 
   changeRule: (project, command, { catalog }) => {
-    const { constraintId } = command;
-    const old = project.constraints.find((item) => item.id === constraintId);
-    if (old === undefined) return unknownTarget("rule", constraintId);
+    const { ruleId } = command;
+    const old = project.rules.find((item) => item.id === ruleId);
+    if (old === undefined) return unknownTarget("rule", ruleId);
     const next = withLabel(
       {
         ...old,
         scope: command.scope ?? old.scope,
         strength: command.strength ?? old.strength,
-        rule: command.rule ?? old.rule,
+        content: command.content ?? old.content,
       },
       command.label,
     );
@@ -74,20 +74,16 @@ export const ruleHandlers: Pick<
       refuseRule(project, next, catalog) ??
       draftOf({
         ...project,
-        constraints: project.constraints.map((item) =>
-          item.id === constraintId ? next : item,
-        ),
+        rules: project.rules.map((item) => (item.id === ruleId ? next : item)),
       })
     );
   },
 
-  removeRule: (project, { constraintId }) =>
-    project.constraints.some((item) => item.id === constraintId)
+  removeRule: (project, { ruleId }) =>
+    project.rules.some((item) => item.id === ruleId)
       ? draftOf({
           ...project,
-          constraints: project.constraints.filter(
-            (item) => item.id !== constraintId,
-          ),
+          rules: project.rules.filter((item) => item.id !== ruleId),
         })
-      : unknownTarget("rule", constraintId),
+      : unknownTarget("rule", ruleId),
 };

@@ -1,38 +1,35 @@
 import {
   areaId as toAreaId,
   type AreaId,
-  type SurfaceId,
+  type SpaceId,
 } from "@storagemaxxing/domain/Ids";
-import type { Area, Surface } from "@storagemaxxing/domain/Planning";
+import type { Area, Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { joinRects, moveEdge, spanOf, withSpan } from "./areaEdges";
 import { draftOf, type CommandHandlers, type Draft } from "./CommandHandler";
-import { findSurface, updateSurface } from "./editProject";
+import { findSpace, updateSpace } from "./editProject";
 import { failure, unknownTarget } from "./PlanFailure";
 
-type Target = { readonly surfaceId: SurfaceId; readonly areaId: AreaId };
+type Target = { readonly spaceId: SpaceId; readonly areaId: AreaId };
 
-const findArea = ({ areas }: Surface, id: AreaId): Area | undefined =>
+const findArea = ({ areas }: Space, id: AreaId): Area | undefined =>
   areas.find((area) => area.id === id);
 
 const withAreas = (
   project: Project,
-  { id }: Surface,
+  { id }: Space,
   areas: readonly Area[],
-): Draft =>
-  draftOf(updateSurface(project, id, (surface) => ({ ...surface, areas })));
+): Draft => draftOf(updateSpace(project, id, (space) => ({ ...space, areas })));
 
 const editArea = (
   project: Project,
-  { surfaceId, areaId }: Target,
-  edit: (surface: Surface, area: Area) => Draft,
+  { spaceId, areaId }: Target,
+  edit: (space: Space, area: Area) => Draft,
 ): Draft => {
-  const surface = findSurface(project, surfaceId);
-  if (surface === undefined) return unknownTarget("surface", surfaceId);
-  const area = findArea(surface, areaId);
-  return area === undefined
-    ? unknownTarget("area", areaId)
-    : edit(surface, area);
+  const space = findSpace(project, spaceId);
+  if (space === undefined) return unknownTarget("space", spaceId);
+  const area = findArea(space, areaId);
+  return area === undefined ? unknownTarget("area", areaId) : edit(space, area);
 };
 
 const SIDES = {
@@ -48,21 +45,21 @@ export const areaHandlers: Pick<
 > = {
   /** The first part keeps the ID and the rules. The second part has no rule. */
   divideArea: (project, command, { newIds }) =>
-    editArea(project, command, (surface, area) => {
+    editArea(project, command, (space, area) => {
       const { across, at, name } = command;
       const axis = across === "width" ? "x" : "y";
       const { from, to } = spanOf(area.outline, axis);
       if (at <= from || at >= to) {
         return failure({
           reason: "area-would-disappear",
-          surfaceId: surface.id,
+          spaceId: space.id,
           areaIds: [area.id],
         });
       }
       const first = withSpan(area.outline, axis, { from, to: at });
       const second = withSpan(area.outline, axis, { from: at, to });
-      return withAreas(project, surface, [
-        ...surface.areas.map((item) =>
+      return withAreas(project, space, [
+        ...space.areas.map((item) =>
           item === area ? { ...area, outline: first } : item,
         ),
         { id: toAreaId(newIds(1)[0]), name, outline: second },
@@ -70,17 +67,17 @@ export const areaHandlers: Pick<
     }),
 
   moveAreaEdge: (project, command) =>
-    editArea(project, command, (surface, area) => {
+    editArea(project, command, (space, area) => {
       const { axis, end } = SIDES[command.side];
       const edge = spanOf(area.outline, axis)[end];
-      const isInside = surface.areas.some(
+      const isInside = space.areas.some(
         ({ outline }) =>
           spanOf(outline, axis)[end === "from" ? "to" : "from"] === edge,
       );
       if (!isInside) {
         return failure({ reason: "edge-at-border", areaId: area.id });
       }
-      const { areas, lost } = moveEdge(surface.areas, area, {
+      const { areas, lost } = moveEdge(space.areas, area, {
         axis,
         edge,
         to: command.to,
@@ -88,16 +85,16 @@ export const areaHandlers: Pick<
       return lost.length > 0
         ? failure({
             reason: "area-would-disappear",
-            surfaceId: surface.id,
+            spaceId: space.id,
             areaIds: lost,
           })
-        : withAreas(project, surface, areas);
+        : withAreas(project, space, areas);
     }),
 
   /** The rules of the removed area go away. */
-  joinAreas: (project, { surfaceId, keepAreaId, removeAreaId }) =>
-    editArea(project, { surfaceId, areaId: keepAreaId }, (surface, kept) => {
-      const removed = findArea(surface, removeAreaId);
+  joinAreas: (project, { spaceId, keepAreaId, removeAreaId }) =>
+    editArea(project, { spaceId, areaId: keepAreaId }, (space, kept) => {
+      const removed = findArea(space, removeAreaId);
       if (removed === undefined) return unknownTarget("area", removeAreaId);
       const outline = joinRects(kept.outline, removed.outline);
       if (outline === null) {
@@ -109,15 +106,15 @@ export const areaHandlers: Pick<
       return withAreas(
         {
           ...project,
-          constraints: project.constraints.filter(
+          rules: project.rules.filter(
             ({ scope }) =>
               scope.kind !== "area" ||
-              scope.surfaceId !== surfaceId ||
+              scope.spaceId !== spaceId ||
               scope.areaId !== removeAreaId,
           ),
         },
-        surface,
-        surface.areas.flatMap((area) => {
+        space,
+        space.areas.flatMap((area) => {
           if (area === removed) return [];
           return area === kept ? [{ ...kept, outline }] : [area];
         }),
@@ -125,11 +122,11 @@ export const areaHandlers: Pick<
     }),
 
   renameArea: (project, command) =>
-    editArea(project, command, (surface, area) =>
+    editArea(project, command, (space, area) =>
       withAreas(
         project,
-        surface,
-        surface.areas.map((item) =>
+        space,
+        space.areas.map((item) =>
           item === area ? { ...area, name: command.name } : item,
         ),
       ),

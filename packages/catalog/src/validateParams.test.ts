@@ -22,7 +22,7 @@ const specs = ParamSpecsSchema.parse({
 const defaults = { length: 100_000, units: 1, profile: "plain" };
 
 describe("validateParams", () => {
-  test("applies every default when the placement has no params", () => {
+  test("applies every default when the placed part has no params", () => {
     expect(validateParams(specs, undefined)).toEqual({
       ok: true,
       params: defaults,

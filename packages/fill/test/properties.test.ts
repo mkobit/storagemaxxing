@@ -1,9 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import {
-  isSystemAllowed,
-  type Constraint,
-} from "@storagemaxxing/domain/Constraints";
-import type { Placement } from "@storagemaxxing/domain/Placement";
+import { isSystemAllowed, type Rule } from "@storagemaxxing/domain/Rules";
+import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import type { Project } from "@storagemaxxing/domain/Project";
 import {
   rectRight,
@@ -11,16 +8,16 @@ import {
   type Rect,
 } from "@storagemaxxing/geometry/Outline";
 import { isUsableContainer } from "../src/AllowedParts";
-import { fillSurface } from "../src/Fill";
-import type { SurfaceFill } from "../src/FillLayout";
+import { fillSpace } from "../src/Fill";
+import type { SpaceFill } from "../src/FillLayout";
 import {
   CATALOG,
   chest,
-  customBox,
+  customPart,
   DRAWER,
   only,
   rectMm,
-  userBox,
+  userPart,
   type DrawerOptions,
 } from "./fixtures";
 import { badPieces, footprint, gapArea, isInside, overlapsAny } from "./oracle";
@@ -66,33 +63,33 @@ const scenario = (seed: number): DrawerOptions => {
       box(10 + i * 4),
       random(seed, 7 + i) < 0.5 ? undefined : between(seed, 8 + i, 5, 40),
     ]),
-    placements: [
+    placedParts: [
       ...Array.from({ length: between(seed, 30, 0, 2) }, (_, i) =>
-        customBox(`custom-${i}`, box(40 + i * 4)),
+        customPart(`custom-${i}`, box(40 + i * 4)),
       ),
       ...(random(seed, 50) < 0.5
-        ? [userBox("user", "gridfinity-2x1x1", width - 40, depth - 20)]
+        ? [userPart("user", "gridfinity-2x1x1", width - 40, depth - 20)]
         : []),
     ],
-    constraints: systems.length === 0 ? [] : [only(...systems)],
+    rules: systems.length === 0 ? [] : [only(...systems)],
   };
 };
 
-const newBoxes = (project: Project, result: SurfaceFill) => {
-  const kept = project.surfaces[0].layout.placements.length;
-  return result.placements.slice(kept);
+const newParts = (project: Project, result: SpaceFill) => {
+  const kept = project.spaces[0].layout.placedParts.length;
+  return result.placedParts.slice(kept);
 };
 
 const allowedParts = (project: Project) => {
   const context = {
     projectId: project.id,
-    surfaceId: DRAWER,
+    spaceId: DRAWER,
   };
   return CATALOG.parts
     .filter((part) => isUsableContainer(part, {}))
     .filter((part) =>
       isSystemAllowed(
-        project.constraints satisfies readonly Constraint[],
+        project.rules satisfies readonly Rule[],
         context,
         part.systemId,
       ),
@@ -100,18 +97,20 @@ const allowedParts = (project: Project) => {
 };
 
 /** A part without a grid that fits at a corner that edges make. */
-const gridlessFit = (project: Project, result: SurfaceFill): boolean => {
-  const surface = project.surfaces[0];
-  const height = project.surfaceShapes[0].usableHeight;
-  const boxes = result.placements.map((p) => footprint(p, result).nominal);
+const gridlessFit = (project: Project, result: SpaceFill): boolean => {
+  const space = project.spaces[0];
+  const height = project.spaceTypes[0].usableHeight;
+  const footprints = result.placedParts.map(
+    (p) => footprint(p, result).nominal,
+  );
   return allowedParts(project).some((part) => {
     if (part.kind !== "container" || part.gridFootprint !== undefined) {
       return false;
     }
     if (part.size.height > height) return false;
     const blocked = [
-      ...boxes,
-      ...surface.obstructions
+      ...footprints,
+      ...space.obstructions
         .filter((o) => (o.maxAllowedHeight ?? 0) < part.size.height)
         .map((o) => o.outline),
     ];
@@ -120,7 +119,7 @@ const gridlessFit = (project: Project, result: SurfaceFill): boolean => {
       [part.size.width + clearance, part.size.depth + clearance],
       [part.size.depth + clearance, part.size.width + clearance],
     ];
-    return surface.areas.some(({ outline }) => {
+    return space.areas.some(({ outline }) => {
       const xs = [outline.x, ...blocked.map((r) => rectRight(r))];
       const ys = [outline.y, ...blocked.map((r) => rectBottom(r))];
       return sizes.some(([w, d]) =>
@@ -135,23 +134,23 @@ const gridlessFit = (project: Project, result: SurfaceFill): boolean => {
   });
 };
 
-const brokenRules = (project: Project, result: SurfaceFill) => {
-  const surface = project.surfaces[0];
-  const shape = project.surfaceShapes[0];
-  const all = result.placements.map((p) => footprint(p, result).nominal);
+const brokenRules = (project: Project, result: SpaceFill) => {
+  const space = project.spaces[0];
+  const spaceType = project.spaceTypes[0];
+  const all = result.placedParts.map((p) => footprint(p, result).nominal);
   const allowed = new Set(allowedParts(project).map((p) => p.id));
-  return newBoxes(project, result).filter((placement: Placement) => {
-    const { nominal, height } = footprint(placement, result);
-    const tooLow = surface.obstructions.some(
+  return newParts(project, result).filter((placedPart: PlacedPart) => {
+    const { nominal, height } = footprint(placedPart, result);
+    const tooLow = space.obstructions.some(
       (o) =>
         (o.maxAllowedHeight ?? 0) < height && overlapsAny(nominal, [o.outline]),
     );
     return (
-      placement.kind !== "catalog" ||
-      !allowed.has(placement.partId) ||
-      height > shape.usableHeight ||
+      placedPart.kind !== "catalog" ||
+      !allowed.has(placedPart.partId) ||
+      height > spaceType.usableHeight ||
       tooLow ||
-      !surface.areas.some((area) => isInside(area.outline, nominal)) ||
+      !space.areas.some((area) => isInside(area.outline, nominal)) ||
       all.filter((other) => overlapsAny(nominal, [other])).length !== 1
     );
   });
@@ -161,18 +160,18 @@ describe.each(Array.from({ length: 60 }, (_, i) => i + 1))(
   "generated drawer %i",
   (seed) => {
     const project = chest(scenario(seed));
-    const result = fillSurface(project, DRAWER, CATALOG, { idSeed: "s" });
-    if (result === null) throw new Error("no surface");
-    const bounds = project.surfaceShapes[0].outline as Rect;
+    const result = fillSpace(project, DRAWER, CATALOG, { idSeed: "s" });
+    if (result === null) throw new Error("no space");
+    const bounds = project.spaceTypes[0].outline as Rect;
 
-    test("has bodies and gaps that cover the surface exactly once", () => {
-      const bodies = result.placements.map((p) => footprint(p, result).body);
+    test("has bodies and gaps that cover the space exactly once", () => {
+      const bodies = result.placedParts.map((p) => footprint(p, result).body);
       expect(badPieces(bounds, bodies, result.gaps)).toBe(0);
     });
 
-    test("keeps the kept boxes and adds only legal boxes", () => {
-      const kept = project.surfaces[0].layout.placements;
-      expect(result.placements.slice(0, kept.length)).toEqual([...kept]);
+    test("keeps the kept parts and adds only legal parts", () => {
+      const kept = project.spaces[0].layout.placedParts;
+      expect(result.placedParts.slice(0, kept.length)).toEqual([...kept]);
       expect(brokenRules(project, result)).toEqual([]);
     });
 
@@ -184,20 +183,18 @@ describe.each(Array.from({ length: 60 }, (_, i) => i + 1))(
     test("gives the same result again", () => {
       const next = {
         ...project,
-        surfaces: [
+        spaces: [
           {
-            ...project.surfaces[0],
+            ...project.spaces[0],
             layout: {
-              ...project.surfaces[0].layout,
-              placements: result.placements,
+              ...project.spaces[0].layout,
+              placedParts: result.placedParts,
               gridInstallations: result.gridInstallations,
             },
           },
         ],
       };
-      expect(fillSurface(next, DRAWER, CATALOG, { idSeed: "t" })).toEqual(
-        result,
-      );
+      expect(fillSpace(next, DRAWER, CATALOG, { idSeed: "t" })).toEqual(result);
     });
   },
 );

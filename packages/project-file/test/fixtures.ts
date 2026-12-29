@@ -1,23 +1,20 @@
 import type { Event } from "@storagemaxxing/domain/Event";
 import {
   areaId,
-  constraintId,
+  ruleId,
   eventId,
   groupId,
   partId,
-  placementId,
+  placedPartId,
   projectId,
-  surfaceId,
-  surfaceShapeId,
+  spaceId,
+  spaceTypeId,
 } from "@storagemaxxing/domain/Ids";
 import {
-  DEFAULT_PLACEMENT_CONSTRAINTS,
-  type Placement,
-} from "@storagemaxxing/domain/Placement";
-import {
-  createEmptyLayout,
-  type Surface,
-} from "@storagemaxxing/domain/Planning";
+  DEFAULT_PLACED_PART_SETTINGS,
+  type PlacedPart,
+} from "@storagemaxxing/domain/PlacedPart";
+import { createEmptyLayout, type Space } from "@storagemaxxing/domain/Planning";
 import {
   createEmptyProject,
   type Project,
@@ -33,9 +30,9 @@ const outline = createRect(
   micrometres(400_050),
 );
 
-const placement = (surface: number, index: number): Placement => ({
+const placedPart = (space: number, index: number): PlacedPart => ({
   kind: "catalog",
-  id: placementId(`placement-${surface}-${index}`),
+  id: placedPartId(`placedPart-${space}-${index}`),
   origin: "auto",
   partId: partId(`schaller-${(index % 4) + 1}x2`),
   position: {
@@ -43,21 +40,21 @@ const placement = (surface: number, index: number): Placement => ({
     y: micrometres(Math.floor(index / 6) * 80_010),
   },
   rotation: index % 2 === 0 ? 0 : 90,
-  constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+  settings: DEFAULT_PLACED_PART_SETTINGS,
 });
 
-const drawer = (surface: number, placementCount: number): Surface => ({
-  id: surfaceId(`drawer-${surface}`),
+const drawer = (space: number, placedPartCount: number): Space => ({
+  id: spaceId(`drawer-${space}`),
   groupId: groupId("chest"),
-  name: `Drawer ${surface}`,
+  name: `Drawer ${space}`,
   kind: "drawer",
-  shapeId: surfaceShapeId("storklinta"),
-  areas: [{ id: areaId(`area-${surface}`), name: "All", outline }],
+  spaceTypeId: spaceTypeId("storklinta"),
+  areas: [{ id: areaId(`area-${space}`), name: "All", outline }],
   obstructions: [],
   layout: {
     ...createEmptyLayout(),
-    placements: Array.from({ length: placementCount }, (_, i) =>
-      placement(surface, i),
+    placedParts: Array.from({ length: placedPartCount }, (_, i) =>
+      placedPart(space, i),
     ),
   },
 });
@@ -65,7 +62,7 @@ const drawer = (surface: number, placementCount: number): Surface => ({
 export const chestProject = (
   id = "home",
   name = "Home",
-  placementsPerDrawer = 30,
+  placedPartsPerDrawer = 30,
 ): Project => ({
   ...createEmptyProject(projectId(id), name, "in"),
   groups: [
@@ -74,21 +71,21 @@ export const chestProject = (
       name: "STORKLINTA chest",
     },
   ],
-  surfaceShapes: [
+  spaceTypes: [
     {
-      id: surfaceShapeId("storklinta"),
+      id: spaceTypeId("storklinta"),
       name: "STORKLINTA drawer",
       outline,
       usableHeight: micrometres(152_400),
     },
   ],
-  surfaces: [1, 2, 3].map((n) => drawer(n, placementsPerDrawer)),
-  constraints: [
+  spaces: [1, 2, 3].map((n) => drawer(n, placedPartsPerDrawer)),
+  rules: [
     {
-      id: constraintId("keep-bins"),
+      id: ruleId("keep-bins"),
       scope: projectScope(projectId(id)),
       strength: "hard",
-      rule: {
+      content: {
         kind: "keepAtLeast",
         partId: partId("schaller-1x2"),
         count: 2,
@@ -106,7 +103,7 @@ export const renameEvent = (index: number): Event => ({
     before: { name: `Name ${index}` },
     after: { name: `Name ${index + 1}` },
   },
-  surfaceEffects: [],
+  spaceEffects: [],
   constraintEffects: [],
 });
 

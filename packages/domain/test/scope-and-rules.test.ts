@@ -3,12 +3,12 @@ import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { createRect } from "@storagemaxxing/geometry/Outline";
 import {
   areaId,
-  constraintId,
+  ruleId,
   groupId,
   partId,
   projectId,
-  surfaceId,
-  surfaceShapeId,
+  spaceId,
+  spaceTypeId,
   systemId,
 } from "../src/Ids";
 import {
@@ -22,46 +22,46 @@ import {
   SCOPE_PRECEDENCE,
   scopeMatchesContext,
   scopeRank,
-  surfaceScope,
-  SurfaceScopeSchema,
+  spaceScope,
+  SpaceScopeSchema,
   type ScopeContext,
   type ScopeKind,
 } from "../src/Scope";
 import {
-  AllowedSystemsRuleSchema,
-  ConstraintRuleSchema,
-  ConstraintSchema,
-  ConstraintStrengthSchema,
+  AllowedSystemsContentSchema,
+  RuleContentSchema,
+  RuleSchema,
+  RuleStrengthSchema,
   isSystemAllowed,
-  KeepAtLeastRuleSchema,
+  KeepAtLeastContentSchema,
   resolveAllowedSystems,
-  resolveEffectiveConstraints,
-  type Constraint,
-  type ConstraintRule,
-  type ConstraintStrength,
-} from "../src/Constraints";
+  resolveEffectiveRules,
+  type Rule,
+  type RuleContent,
+  type RuleStrength,
+} from "../src/Rules";
 import {
   AreaSchema,
   createEmptyLayout,
   LayoutSchema,
-  SurfaceSchema,
-  SurfaceShapeSchema,
+  SpaceSchema,
+  SpaceTypeSchema,
   type Area,
-  type Surface,
-  type SurfaceKind,
-  type SurfaceShape,
+  type Space,
+  type SpaceKind,
+  type SpaceType,
 } from "../src/Planning";
 import {
   createEmptyProject,
-  findSurfaceScopeContext,
+  findSpaceScopeContext,
   ProjectSchema,
 } from "../src/Project";
 
 const proj = projectId("proj-home");
 const grp = groupId("grp-chest");
 const otherGrp = groupId("grp-kitchen");
-const surf = surfaceId("surf-drawer-1");
-const otherSurf = surfaceId("surf-drawer-2");
+const surf = spaceId("surf-drawer-1");
+const otherSurf = spaceId("surf-drawer-2");
 const areaFront = areaId("area-front");
 const areaBack = areaId("area-back");
 
@@ -73,27 +73,27 @@ const sysAkro = systemId("akro-mils");
 const fullContext: ScopeContext = {
   projectId: proj,
   groupId: grp,
-  surfaceId: surf,
+  spaceId: surf,
   areaId: areaFront,
 };
 
 describe("Scope precedence and matching", () => {
-  test("precedence order is area > surface > group > project", () => {
+  test("precedence order is area > space > group > project", () => {
     const expected: readonly ScopeKind[] = [
       "area",
-      "surface",
+      "space",
       "group",
       "project",
     ];
     expect([...SCOPE_PRECEDENCE]).toEqual([...expected]);
     expect(ProjectScopeSchema.parse(projectScope(proj)).kind).toBe("project");
     expect(GroupScopeSchema.parse(groupScope(grp)).kind).toBe("group");
-    expect(SurfaceScopeSchema.parse(surfaceScope(surf)).kind).toBe("surface");
+    expect(SpaceScopeSchema.parse(spaceScope(surf)).kind).toBe("space");
     expect(AreaScopeSchema.parse(areaScope(surf, areaFront)).kind).toBe("area");
     expect(scopeRank(areaScope(surf, areaFront))).toBeLessThan(
-      scopeRank(surfaceScope(surf)),
+      scopeRank(spaceScope(surf)),
     );
-    expect(scopeRank(surfaceScope(surf))).toBeLessThan(
+    expect(scopeRank(spaceScope(surf))).toBeLessThan(
       scopeRank(groupScope(grp)),
     );
     expect(scopeRank(groupScope(grp))).toBeLessThan(
@@ -105,9 +105,7 @@ describe("Scope precedence and matching", () => {
     expect(scopeMatchesContext(projectScope(proj), fullContext)).toBe(true);
     expect(scopeMatchesContext(groupScope(grp), fullContext)).toBe(true);
     expect(scopeMatchesContext(groupScope(otherGrp), fullContext)).toBe(false);
-    expect(scopeMatchesContext(surfaceScope(otherSurf), fullContext)).toBe(
-      false,
-    );
+    expect(scopeMatchesContext(spaceScope(otherSurf), fullContext)).toBe(false);
     expect(scopeMatchesContext(areaScope(surf, areaBack), fullContext)).toBe(
       false,
     );
@@ -120,7 +118,7 @@ describe("Scope precedence and matching", () => {
     const items = [
       { id: "p", scope: projectScope(proj) },
       { id: "g", scope: groupScope(grp) },
-      { id: "s", scope: surfaceScope(surf) },
+      { id: "s", scope: spaceScope(surf) },
       { id: "a", scope: areaScope(surf, areaFront) },
       { id: "other", scope: areaScope(otherSurf, areaFront) },
     ];
@@ -129,7 +127,7 @@ describe("Scope precedence and matching", () => {
       resolveNearestScoped(items, {
         projectId: proj,
         groupId: grp,
-        surfaceId: surf,
+        spaceId: surf,
       })?.id,
     ).toBe("s");
     expect(
@@ -142,59 +140,65 @@ describe("Scope precedence and matching", () => {
   });
 });
 
-describe("Constraints resolution", () => {
-  const constraints: readonly Constraint[] = [
-    ConstraintSchema.parse({
-      id: constraintId("c-proj-sys"),
+describe("Rules resolution", () => {
+  const rules: readonly Rule[] = [
+    RuleSchema.parse({
+      id: ruleId("c-proj-sys"),
       scope: projectScope(proj),
       strength: "hard",
-      rule: { kind: "allowedSystems", systemIds: [sysGridfinity, sysOpenGrid] },
+      content: {
+        kind: "allowedSystems",
+        systemIds: [sysGridfinity, sysOpenGrid],
+      },
     }),
-    ConstraintSchema.parse({
-      id: constraintId("c-grp-sys"),
+    RuleSchema.parse({
+      id: ruleId("c-grp-sys"),
       scope: groupScope(grp),
       strength: "hard",
-      rule: { kind: "allowedSystems", systemIds: [sysGridfinity, sysSchaller] },
+      content: {
+        kind: "allowedSystems",
+        systemIds: [sysGridfinity, sysSchaller],
+      },
     }),
-    ConstraintSchema.parse({
-      id: constraintId("c-surf-sys"),
-      scope: surfaceScope(surf),
+    RuleSchema.parse({
+      id: ruleId("c-surf-sys"),
+      scope: spaceScope(surf),
       strength: "soft",
-      rule: { kind: "allowedSystems", systemIds: [sysSchaller] },
+      content: { kind: "allowedSystems", systemIds: [sysSchaller] },
     }),
-    ConstraintSchema.parse({
-      id: constraintId("c-area-sys"),
+    RuleSchema.parse({
+      id: ruleId("c-area-sys"),
       scope: areaScope(surf, areaFront),
       strength: "hard",
-      rule: { kind: "allowedSystems", systemIds: [sysAkro] },
+      content: { kind: "allowedSystems", systemIds: [sysAkro] },
     }),
-    ConstraintSchema.parse({
-      id: constraintId("c-keep-proj"),
+    RuleSchema.parse({
+      id: ruleId("c-keep-proj"),
       scope: projectScope(proj),
       strength: "soft",
-      rule: { kind: "keepAtLeast", partId: partId("bin-1x2"), count: 2 },
+      content: { kind: "keepAtLeast", partId: partId("bin-1x2"), count: 2 },
     }),
-    ConstraintSchema.parse({
-      id: constraintId("c-keep-surf"),
-      scope: surfaceScope(surf),
+    RuleSchema.parse({
+      id: ruleId("c-keep-surf"),
+      scope: spaceScope(surf),
       strength: "hard",
-      rule: { kind: "keepAtLeast", partId: partId("bin-1x2"), count: 5 },
+      content: { kind: "keepAtLeast", partId: partId("bin-1x2"), count: 5 },
     }),
   ];
 
-  test("hard allowedSystems resolves by nearest scope: area > surface > group > project", () => {
-    expect(resolveAllowedSystems(constraints, fullContext)).toEqual([sysAkro]);
+  test("hard allowedSystems resolves by nearest scope: area > space > group > project", () => {
+    expect(resolveAllowedSystems(rules, fullContext)).toEqual([sysAkro]);
     expect(
-      resolveAllowedSystems(constraints, {
+      resolveAllowedSystems(rules, {
         projectId: proj,
         groupId: grp,
-        surfaceId: surf,
+        spaceId: surf,
       }),
     ).toEqual([sysGridfinity, sysSchaller]);
     expect(
-      resolveAllowedSystems(constraints, { projectId: proj, groupId: grp }),
+      resolveAllowedSystems(rules, { projectId: proj, groupId: grp }),
     ).toEqual([sysGridfinity, sysSchaller]);
-    expect(resolveAllowedSystems(constraints, { projectId: proj })).toEqual([
+    expect(resolveAllowedSystems(rules, { projectId: proj })).toEqual([
       sysGridfinity,
       sysOpenGrid,
     ]);
@@ -202,43 +206,41 @@ describe("Constraints resolution", () => {
 
   test("isSystemAllowed permits everything when unrestricted", () => {
     expect(isSystemAllowed([], fullContext, sysGridfinity)).toBe(true);
-    expect(isSystemAllowed(constraints, fullContext, sysAkro)).toBe(true);
-    expect(isSystemAllowed(constraints, fullContext, sysGridfinity)).toBe(
-      false,
-    );
+    expect(isSystemAllowed(rules, fullContext, sysAkro)).toBe(true);
+    expect(isSystemAllowed(rules, fullContext, sysGridfinity)).toBe(false);
   });
 
-  test("resolveEffectiveConstraints filters strictly to matching scopes", () => {
-    const atGroup = resolveEffectiveConstraints(constraints, {
+  test("resolveEffectiveRules filters strictly to matching scopes", () => {
+    const atGroup = resolveEffectiveRules(rules, {
       projectId: proj,
       groupId: grp,
     });
     expect(atGroup.map((c) => c.id)).toEqual([
-      constraintId("c-proj-sys"),
-      constraintId("c-grp-sys"),
-      constraintId("c-keep-proj"),
+      ruleId("c-proj-sys"),
+      ruleId("c-grp-sys"),
+      ruleId("c-keep-proj"),
     ]);
   });
 });
 
 describe("Project scope context lookup", () => {
-  test("findSurfaceScopeContext returns full context or null when missing", () => {
-    const strength: ConstraintStrength = ConstraintStrengthSchema.parse("hard");
-    const allowedRule: ConstraintRule = AllowedSystemsRuleSchema.parse({
+  test("findSpaceScopeContext returns full context or null when missing", () => {
+    const strength: RuleStrength = RuleStrengthSchema.parse("hard");
+    const allowedRule: RuleContent = AllowedSystemsContentSchema.parse({
       kind: "allowedSystems",
       systemIds: [sysGridfinity],
     });
-    const keepRule = KeepAtLeastRuleSchema.parse({
+    const keepRule = KeepAtLeastContentSchema.parse({
       kind: "keepAtLeast",
       partId: partId("bin-1x1"),
       count: 1,
     });
-    expect(ConstraintRuleSchema.parse(allowedRule).kind).toBe("allowedSystems");
-    expect(ConstraintRuleSchema.parse(keepRule).kind).toBe("keepAtLeast");
+    expect(RuleContentSchema.parse(allowedRule).kind).toBe("allowedSystems");
+    expect(RuleContentSchema.parse(keepRule).kind).toBe("keepAtLeast");
     expect(strength).toBe("hard");
 
-    const shape: SurfaceShape = SurfaceShapeSchema.parse({
-      id: surfaceShapeId("shape-1"),
+    const spaceType: SpaceType = SpaceTypeSchema.parse({
+      id: spaceTypeId("spaceType-1"),
       name: "Standard drawer",
       outline: createRect(mmToUm(0), mmToUm(0), mmToUm(600), mmToUm(400)),
       usableHeight: mmToUm(150),
@@ -248,31 +250,31 @@ describe("Project scope context lookup", () => {
       name: "Front",
       outline: createRect(mmToUm(0), mmToUm(0), mmToUm(600), mmToUm(200)),
     });
-    const kind: SurfaceKind = "drawer";
-    const surface: Surface = SurfaceSchema.parse({
+    const kind: SpaceKind = "drawer";
+    const space: Space = SpaceSchema.parse({
       id: surf,
       groupId: grp,
       name: "Drawer 1",
       kind,
-      shapeId: shape.id,
+      spaceTypeId: spaceType.id,
       areas: [area],
       obstructions: [],
       layout: LayoutSchema.parse(createEmptyLayout()),
     });
     const project = ProjectSchema.parse({
       ...createEmptyProject(proj, "Home"),
-      surfaceShapes: [shape],
-      surfaces: [surface],
+      spaceTypes: [spaceType],
+      spaces: [space],
     });
 
-    expect(findSurfaceScopeContext(project, surf)).toEqual({
+    expect(findSpaceScopeContext(project, surf)).toEqual({
       projectId: proj,
       groupId: grp,
-      surfaceId: surf,
+      spaceId: surf,
     });
-    expect(findSurfaceScopeContext(project, surf, areaFront)).toEqual(
+    expect(findSpaceScopeContext(project, surf, areaFront)).toEqual(
       fullContext,
     );
-    expect(findSurfaceScopeContext(project, otherSurf)).toBeNull();
+    expect(findSpaceScopeContext(project, otherSurf)).toBeNull();
   });
 });

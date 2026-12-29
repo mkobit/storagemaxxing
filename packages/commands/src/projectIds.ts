@@ -7,16 +7,16 @@ const idsOf = (items: readonly { readonly id: string }[]): readonly string[] =>
 const usedIds = (project: Project): ReadonlySet<string> =>
   new Set([
     ...idsOf(project.groups),
-    ...idsOf(project.surfaceShapes),
-    ...idsOf(project.surfaces),
-    ...idsOf(project.constraints),
-    ...project.surfaces.flatMap(({ areas, obstructions, layout }) => [
+    ...idsOf(project.spaceTypes),
+    ...idsOf(project.spaces),
+    ...idsOf(project.rules),
+    ...project.spaces.flatMap(({ areas, obstructions, layout }) => [
       ...idsOf(areas),
       ...idsOf(obstructions),
       ...idsOf(layout.gridInstallations),
-      ...idsOf(layout.placements),
-      ...layout.placements.flatMap(
-        (placement) => placement.constraints.keepTogether?.groupId ?? [],
+      ...idsOf(layout.placedParts),
+      ...layout.placedParts.flatMap(
+        (placedPart) => placedPart.settings.keepTogether?.groupId ?? [],
       ),
     ]),
   ]);

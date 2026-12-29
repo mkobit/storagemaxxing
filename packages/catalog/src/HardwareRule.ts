@@ -3,7 +3,7 @@ import { PartIdSchema } from "@storagemaxxing/domain/Ids";
 import { CatalogLinkSchema } from "./CatalogLink";
 import { CatalogPriceSchema } from "./CatalogPrice";
 
-/** Item that a rule adds to the BOM. It is not placed on a surface. */
+/** Item that a rule adds to the BOM. It is not placed on a space. */
 export const HardwareItemSchema = z
   .object({
     id: PartIdSchema,

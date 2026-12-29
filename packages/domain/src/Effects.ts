@@ -1,30 +1,30 @@
 import { z } from "zod";
 import { OutlineSchema } from "@storagemaxxing/geometry/Outline";
 import {
-  ConstraintIdSchema,
+  RuleIdSchema,
   KeepTogetherGroupIdSchema,
-  PlacementIdSchema,
-  SurfaceIdSchema,
+  PlacedPartIdSchema,
+  SpaceIdSchema,
 } from "./Ids";
 
-/** How a command changed one surface. */
-const SurfaceChangeSchema = z.enum(["added", "removed", "resized", "changed"]);
+/** How a command changed one space. */
+const SpaceChangeSchema = z.enum(["added", "removed", "resized", "changed"]);
 
-export type SurfaceChange = z.infer<typeof SurfaceChangeSchema>;
+export type SpaceChange = z.infer<typeof SpaceChangeSchema>;
 
-/** Impact of a command on one surface. */
-export const SurfaceEffectSchema = z
+/** Impact of a command on one space. */
+export const SpaceEffectSchema = z
   .object({
-    surfaceId: SurfaceIdSchema,
-    change: SurfaceChangeSchema,
-    placementsAdded: z.number().int().nonnegative(),
-    placementsRemoved: z.number().int().nonnegative(),
-    placementsMoved: z.number().int().nonnegative(),
+    spaceId: SpaceIdSchema,
+    change: SpaceChangeSchema,
+    placedPartsAdded: z.number().int().nonnegative(),
+    placedPartsRemoved: z.number().int().nonnegative(),
+    placedPartsMoved: z.number().int().nonnegative(),
     gapAreaChanged: z.boolean(),
   })
   .readonly();
 
-export type SurfaceEffect = z.infer<typeof SurfaceEffectSchema>;
+export type SpaceEffect = z.infer<typeof SpaceEffectSchema>;
 
 const ConstraintEffectStatusSchema = z.enum([
   "satisfied",
@@ -35,7 +35,7 @@ const ConstraintEffectStatusSchema = z.enum([
 export const ConflictReasonSchema = z.enum([
   "overlap",
   "obstructed",
-  "outside-surface",
+  "outside-space",
   "too-high",
   "not-adjacent",
   "system-not-allowed",
@@ -46,21 +46,19 @@ export const ConflictReasonSchema = z.enum([
 export type ConflictReason = z.infer<typeof ConflictReasonSchema>;
 
 /**
- * What an effect is about. `placement` is a box without a related constraint,
- * for example one of two user boxes that overlap.
+ * What an effect is about. `placedPart` is a part without a related setting,
+ * for example one of two user parts that overlap.
  */
 const ConstraintTargetSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("rule"), ruleId: RuleIdSchema }).readonly(),
   z
-    .object({ kind: z.literal("rule"), constraintId: ConstraintIdSchema })
-    .readonly(),
-  z
-    .object({ kind: z.literal("placement"), placementId: PlacementIdSchema })
+    .object({ kind: z.literal("placedPart"), placedPartId: PlacedPartIdSchema })
     .readonly(),
   z
     .object({
-      kind: z.literal("placementConstraint"),
-      placementId: PlacementIdSchema,
-      constraint: z.enum(["fixedPosition", "fixedSize", "fixedSurface"]),
+      kind: z.literal("setting"),
+      placedPartId: PlacedPartIdSchema,
+      setting: z.enum(["fixedPosition", "fixedSize", "fixedSpace"]),
     })
     .readonly(),
   z
@@ -75,12 +73,12 @@ export type ConstraintTarget = z.infer<typeof ConstraintTargetSchema>;
 
 const SharedEffectFields = {
   target: ConstraintTargetSchema,
-  surfaceId: SurfaceIdSchema.optional(),
-  placementIds: z.array(PlacementIdSchema).readonly(),
+  spaceId: SpaceIdSchema.optional(),
+  placedPartIds: z.array(PlacedPartIdSchema).readonly(),
   outline: OutlineSchema.optional(),
 };
 
-/** Impact of a command on one rule, box, or keep-together group. */
+/** Impact of a command on one rule, part, or keep-together group. */
 export const ConstraintEffectSchema = z.discriminatedUnion("status", [
   z
     .object({

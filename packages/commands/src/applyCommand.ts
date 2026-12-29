@@ -5,7 +5,7 @@ import { diffProjects } from "@storagemaxxing/domain/ProjectSlice";
 import { validateProject } from "@storagemaxxing/domain/ProjectValidation";
 import { isSameData } from "@storagemaxxing/domain/SameData";
 import { areaHandlers } from "./areaHandlers";
-import { boxHandlers } from "./boxHandlers";
+import { partHandlers } from "./partHandlers";
 import type {
   CommandByKind,
   CommandHandlers,
@@ -25,16 +25,16 @@ import { projectHandlers } from "./projectHandlers";
 import { newProjectIds } from "./projectIds";
 import { refillDraft } from "./refillDraft";
 import { ruleHandlers } from "./ruleHandlers";
-import { surfaceHandlers } from "./surfaceHandlers";
+import { spaceHandlers } from "./spaceHandlers";
 
 const HANDLERS: CommandHandlers = {
-  ...surfaceHandlers,
+  ...spaceHandlers,
   ...copyLayoutHandler,
   ...areaHandlers,
   ...groupHandlers,
   ...obstructionHandlers,
   ...gridHandlers,
-  ...boxHandlers,
+  ...partHandlers,
   ...keepTogetherHandlers,
   ...ruleHandlers,
   ...projectHandlers,
@@ -79,7 +79,7 @@ const isUsedEventId = (
 
 /**
  * Change a plan. This is the only way to change one: it refills the affected
- * surfaces and records one event. A failure has a reason and changes nothing.
+ * spaces and records one event. A failure has a reason and changes nothing.
  */
 export const applyCommand = (
   plan: Plan,

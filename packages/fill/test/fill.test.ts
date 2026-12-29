@@ -5,78 +5,78 @@ import {
   groupId,
   keepTogetherGroupId,
   partId,
-  placementId,
-  surfaceId,
+  placedPartId,
+  spaceId,
 } from "@storagemaxxing/domain/Ids";
 import { HexColorSchema } from "@storagemaxxing/domain/Colors";
 import type { ConflictReason } from "@storagemaxxing/domain/Effects";
 import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
-import type { Placement } from "@storagemaxxing/domain/Placement";
+import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
 import type { Project } from "@storagemaxxing/domain/Project";
-import { surfaceScope } from "@storagemaxxing/domain/Scope";
+import { spaceScope } from "@storagemaxxing/domain/Scope";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import {
   fillScope,
-  fillSurface,
-  fillSurfaceList,
+  fillSpace,
+  fillSpaceList,
   layoutEffects,
-  surfaceGaps,
+  spaceGaps,
 } from "../src/Fill";
-import type { SurfaceFill } from "../src/FillLayout";
+import type { SpaceFill } from "../src/FillLayout";
 import {
   atLeast,
   CATALOG,
   chest,
-  customBox,
+  customPart,
   DRAWER,
   only,
   REAL_DRAWER,
   rectMm,
   rule,
-  userBox,
+  userPart,
   type DrawerOptions,
 } from "./fixtures";
 import { footprint, gapArea, overlapsAny } from "./oracle";
 
 const fill = (project: Project, idSeed = "s", includeIllustrative = false) => {
-  const result = fillSurface(project, DRAWER, CATALOG, {
+  const result = fillSpace(project, DRAWER, CATALOG, {
     idSeed,
     includeIllustrative,
   });
-  if (result === null) throw new Error("no surface");
+  if (result === null) throw new Error("no space");
   return result;
 };
 
-const apply = (project: Project, result: SurfaceFill): Project => ({
+const apply = (project: Project, result: SpaceFill): Project => ({
   ...project,
-  surfaces: project.surfaces.map((surface) =>
-    surface.id === result.surfaceId
+  spaces: project.spaces.map((space) =>
+    space.id === result.spaceId
       ? {
-          ...surface,
+          ...space,
           layout: {
-            ...surface.layout,
-            placements: result.placements,
+            ...space.layout,
+            placedParts: result.placedParts,
             gridInstallations: result.gridInstallations,
           },
         }
-      : surface,
+      : space,
   ),
 });
 
-const cellsOf = (result: SurfaceFill): number =>
-  result.placements.reduce((total, placement) => {
-    const { nominal } = footprint(placement, result);
+const cellsOf = (result: SpaceFill): number =>
+  result.placedParts.reduce((total, placedPart) => {
+    const { nominal } = footprint(placedPart, result);
     return total + (nominal.width / 42_000) * (nominal.height / 42_000);
   }, 0);
 
-const partsOf = (placements: readonly Placement[]) =>
-  placements.map((p) => (p.kind === "catalog" ? p.partId : "custom"));
+const partsOf = (placedParts: readonly PlacedPart[]) =>
+  placedParts.map((p) => (p.kind === "catalog" ? p.partId : "custom"));
 
-const reasonsOf = (result: SurfaceFill) =>
+const reasonsOf = (result: SpaceFill) =>
   result.effects.map((e) => (e.status === "satisfied" ? "ok" : e.reason));
 
 describe("fill on a grid", () => {
-  const project = chest({ ...REAL_DRAWER, constraints: [only("gridfinity")] });
+  const project = chest({ ...REAL_DRAWER, rules: [only("gridfinity")] });
   const result = fill(project);
 
   test("fills all 14 x 9 cells of the real drawer", () => {
@@ -87,7 +87,7 @@ describe("fill on a grid", () => {
   });
 
   test("mixes sizes and uses the tallest height", () => {
-    const sizes = new Set(partsOf(result.placements));
+    const sizes = new Set(partsOf(result.placedParts));
     expect(sizes.size).toBeGreaterThanOrEqual(5);
     expect([...sizes].every((id) => id.endsWith("x4"))).toBe(true);
   });
@@ -100,10 +100,10 @@ describe("fill on a grid", () => {
   test("makes short IDs that the project does not have", () => {
     const taken = chest({
       ...REAL_DRAWER,
-      placements: [userBox("s-0", "gridfinity-1x1x4", 0, 0)],
-      constraints: [only("gridfinity")],
+      placedParts: [userPart("s-0", "gridfinity-1x1x4", 0, 0)],
+      rules: [only("gridfinity")],
     });
-    const ids = fill(taken).placements.map((p) => p.id);
+    const ids = fill(taken).placedParts.map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(Math.max(...ids.map((id) => id.length))).toBeLessThanOrEqual(4);
   });
@@ -116,68 +116,68 @@ describe("fill on a grid", () => {
   });
 });
 
-describe("kept boxes", () => {
-  const base = userBox("mine", "gridfinity-1x1x1", 84, 42);
-  const auto: Placement = { ...base, origin: "auto" };
+describe("kept parts", () => {
+  const base = userPart("mine", "gridfinity-1x1x1", 84, 42);
+  const auto: PlacedPart = { ...base, origin: "auto" };
   const red = {
     kind: "part" as const,
     color: HexColorSchema.parse("#ff0000"),
   };
-  const kept: ReadonlyArray<readonly [string, Placement]> = [
+  const kept: ReadonlyArray<readonly [string, PlacedPart]> = [
     ["added, moved, or swapped", base],
     ["labeled", { ...auto, label: "Screws" }],
     ["colored", { ...auto, partColor: red }],
     [
       "fixed in size",
-      { ...auto, constraints: { ...auto.constraints, fixedSize: true } },
+      { ...auto, settings: { ...auto.settings, fixedSize: true } },
     ],
   ];
 
-  test.each(kept)("keeps a box that is %s, unchanged", (_, box) => {
+  test.each(kept)("keeps a part that is %s, unchanged", (_, part) => {
     const project = chest({
       width: 210,
       depth: 126,
-      placements: [box],
-      constraints: [only("gridfinity")],
+      placedParts: [part],
+      rules: [only("gridfinity")],
     });
     const result = fill(project);
-    expect(result.placements[0]).toEqual(box);
-    expect(result.placements.length).toBeGreaterThan(1);
+    expect(result.placedParts[0]).toEqual(part);
+    expect(result.placedParts.length).toBeGreaterThan(1);
     expect(cellsOf(result)).toBe(15);
     expect(result.effects).toEqual([]);
   });
 
-  test("replaces an automatic box", () => {
+  test("replaces an automatic part", () => {
     const project = chest({
       width: 210,
       depth: 126,
-      placements: [auto],
-      constraints: [only("gridfinity")],
+      placedParts: [auto],
+      rules: [only("gridfinity")],
     });
-    expect(fill(project).placements.map((p) => p.id)).not.toContain(
-      placementId("mine"),
+    expect(fill(project).placedParts.map((p) => p.id)).not.toContain(
+      placedPartId("mine"),
     );
   });
 
-  test("stays and is reported when two boxes overlap", () => {
+  test("stays and is reported when two parts overlap", () => {
     const result = fill(
       chest({
         width: 210,
         depth: 126,
-        placements: [
-          userBox("a", "gridfinity-2x2x1", 0, 0),
-          userBox("b", "gridfinity-2x2x1", 42, 42),
+        placedParts: [
+          userPart("a", "gridfinity-2x2x1", 0, 0),
+          userPart("b", "gridfinity-2x2x1", 42, 42),
         ],
-        constraints: [only("gridfinity")],
+        rules: [only("gridfinity")],
       }),
     );
     expect(result.effects).toEqual([
       {
         status: "conflict",
         reason: "overlap",
-        target: { kind: "placement", placementId: placementId("a") },
-        surfaceId: DRAWER,
-        placementIds: [placementId("a"), placementId("b")],
+        target: { kind: "placedPart", placedPartId: placedPartId("a") },
+        spaceId: DRAWER,
+        placedPartIds: [placedPartId("a"), placedPartId("b")],
         outline: rectMm(42, 42, 42, 42),
       },
     ]);
@@ -187,49 +187,49 @@ describe("kept boxes", () => {
     ["obstructed", { obstructions: [[rectMm(0, 0, 10, 10)] as const] }],
     ["too-high", { obstructions: [[rectMm(0, 0, 10, 10), 5] as const] }],
     ["too-high", { height: 6 }],
-    ["outside-surface", { width: 40 }],
+    ["outside-space", { width: 40 }],
     [
       "crosses-area-edge",
       { areas: [rectMm(0, 0, 20, 126), rectMm(20, 0, 190, 126)] },
     ],
-    ["system-not-allowed", { constraints: [only("schaller")] }],
+    ["system-not-allowed", { rules: [only("schaller")] }],
   ])("reports %s", (reason, options) => {
-    const box = userBox("a", "gridfinity-1x1x1", 0, 0);
+    const part = userPart("a", "gridfinity-1x1x1", 0, 0);
     const result = fill(
-      chest({ width: 210, depth: 126, placements: [box], ...options }),
+      chest({ width: 210, depth: 126, placedParts: [part], ...options }),
     );
-    expect(result.placements[0]).toEqual(box);
+    expect(result.placedParts[0]).toEqual(part);
     expect(reasonsOf(result)).toEqual([reason]);
-    expect(result.effects[0]?.placementIds).toEqual([box.id]);
+    expect(result.effects[0]?.placedPartIds).toEqual([part.id]);
   });
 
   test.each<readonly [string, number, readonly ConflictReason[]]>([
     ["adjacent", 42, []],
     ["apart", 84, ["not-adjacent"]],
   ])("checks a keep-together group that is %s", (_, x, reasons) => {
-    const together = (id: string, at: number): Placement => ({
-      ...userBox(id, "gridfinity-1x1x1", at, 0),
-      constraints: {
-        ...base.constraints,
+    const together = (id: string, at: number): PlacedPart => ({
+      ...userPart(id, "gridfinity-1x1x1", at, 0),
+      settings: {
+        ...base.settings,
         keepTogether: {
           groupId: keepTogetherGroupId("g"),
           mode: "adjacent",
         },
       },
     });
-    const boxes = [together("a", 0), together("b", x)];
-    const result = fill(chest({ width: 210, depth: 42, placements: boxes }));
-    expect(result.placements.slice(0, 2)).toEqual(boxes);
+    const parts = [together("a", 0), together("b", x)];
+    const result = fill(chest({ width: 210, depth: 42, placedParts: parts }));
+    expect(result.placedParts.slice(0, 2)).toEqual(parts);
     expect(reasonsOf(result)).toEqual([...reasons]);
   });
 
-  test("reports a box with an unknown part and does not fail", () => {
-    const box = userBox("a", "gone", 0, 0);
-    const result = fill(chest({ width: 210, depth: 126, placements: [box] }));
-    expect(result.placements[0]).toEqual(box);
+  test("reports a placed part with an unknown catalog part and does not fail", () => {
+    const part = userPart("a", "gone", 0, 0);
+    const result = fill(chest({ width: 210, depth: 126, placedParts: [part] }));
+    expect(result.placedParts[0]).toEqual(part);
     expect(result.unresolved).toEqual([
       {
-        placementId: box.id,
+        placedPartId: part.id,
         partId: partId("gone"),
         reason: "unknown-part",
       },
@@ -245,10 +245,10 @@ describe("rules", () => {
       undefined,
       "soft",
     );
-    const result = fill(chest({ width: 115, depth: 84, constraints: [soft] }));
-    expect(partsOf(result.placements)[0]).toStartWith("gridfinity-");
+    const result = fill(chest({ width: 115, depth: 84, rules: [soft] }));
+    expect(partsOf(result.placedParts)[0]).toStartWith("gridfinity-");
     expect(
-      partsOf(result.placements).some((id) => !id.startsWith("gridfinity-")),
+      partsOf(result.placedParts).some((id) => !id.startsWith("gridfinity-")),
     ).toBe(true);
   });
 
@@ -256,11 +256,11 @@ describe("rules", () => {
     const project = chest({
       width: 280,
       depth: 280,
-      constraints: [only("opengrid")],
+      rules: [only("opengrid")],
     });
-    expect(fill(project).placements).toEqual([]);
+    expect(fill(project).placedParts).toEqual([]);
     expect(gapArea(fill(project).gaps, "too-small")).toBe(280_000 * 280_000);
-    expect(fill(project, "s", true).placements.length).toBeGreaterThan(0);
+    expect(fill(project, "s", true).placedParts.length).toBeGreaterThan(0);
   });
 
   test("puts the required count first", () => {
@@ -268,26 +268,26 @@ describe("rules", () => {
       chest({
         width: 126,
         depth: 126,
-        constraints: [only("gridfinity"), atLeast(2, "gridfinity-3x1x2")],
+        rules: [only("gridfinity"), atLeast(2, "gridfinity-3x1x2")],
       }),
     );
-    expect(partsOf(result.placements).slice(0, 2)).toEqual([
+    expect(partsOf(result.placedParts).slice(0, 2)).toEqual([
       partId("gridfinity-3x1x2"),
       partId("gridfinity-3x1x2"),
     ]);
     expect(result.effects).toEqual([]);
   });
 
-  test("passes the remaining count to the next surface", () => {
+  test("passes the remaining count to the next space", () => {
     const scope = { kind: "group", groupId: groupId("chest") } as const;
     const project = chest({
       width: 126,
       depth: 126,
       drawers: 3,
-      constraints: [only("gridfinity"), atLeast(4, "gridfinity-3x3x4", scope)],
+      rules: [only("gridfinity"), atLeast(4, "gridfinity-3x3x4", scope)],
     });
     const result = fillScope(project, scope, CATALOG, { idSeed: "s" });
-    expect(result.surfaces.map((s) => partsOf(s.placements))).toEqual([
+    expect(result.spaces.map((s) => partsOf(s.placedParts))).toEqual([
       [partId("gridfinity-3x3x4")],
       [partId("gridfinity-3x3x4")],
       [partId("gridfinity-3x3x4")],
@@ -298,26 +298,26 @@ describe("rules", () => {
         reason: "count-not-met",
         target: {
           kind: "rule",
-          constraintId: project.constraints[1].id,
+          ruleId: project.rules[1].id,
         },
-        surfaceId: undefined,
-        placementIds: result.surfaces.flatMap((s) =>
-          s.placements.map((p) => p.id),
+        spaceId: undefined,
+        placedPartIds: result.spaces.flatMap((s) =>
+          s.placedParts.map((p) => p.id),
         ),
       },
     ]);
-    const ids = result.surfaces.flatMap((s) => s.placements.map((p) => p.id));
+    const ids = result.spaces.flatMap((s) => s.placedParts.map((p) => p.id));
     expect(new Set(ids).size).toBe(3);
   });
 
-  test("reports a count that cannot be met on one surface", () => {
+  test("reports a count that cannot be met on one space", () => {
     const result = fill(
       chest({
         width: 126,
         depth: 126,
-        constraints: [
+        rules: [
           only("gridfinity"),
-          atLeast(2, "gridfinity-3x3x4", surfaceScope(DRAWER)),
+          atLeast(2, "gridfinity-3x3x4", spaceScope(DRAWER)),
         ],
       }),
     );
@@ -335,9 +335,9 @@ describe("gap reasons", () => {
     const project = chest({
       width: 126,
       depth: 126,
-      placements: [customBox("a", rectMm(0, 42, 42, 42))],
+      placedParts: [customPart("a", rectMm(0, 42, 42, 42))],
     });
-    const gaps = surfaceGaps(project, DRAWER, twoByTwo, {}) ?? [];
+    const gaps = spaceGaps(project, DRAWER, twoByTwo, {}) ?? [];
     expect(gapArea(gaps, "free")).toBe(84_000 * 126_000);
     expect(gapArea(gaps, "too-small")).toBe(2 * 42_000 * 42_000);
     expect(gapArea(gaps, "off-grid")).toBe(0);
@@ -345,14 +345,14 @@ describe("gap reasons", () => {
 
   test("changes too small to free when a smaller system is allowed", () => {
     const options = { width: 30, depth: 60, height: 50 };
-    const before = surfaceGaps(
-      chest({ ...options, constraints: [only("gridfinity")] }),
+    const before = spaceGaps(
+      chest({ ...options, rules: [only("gridfinity")] }),
       DRAWER,
       CATALOG,
       {},
     );
-    const after = surfaceGaps(
-      chest({ ...options, constraints: [only("schaller")] }),
+    const after = spaceGaps(
+      chest({ ...options, rules: [only("schaller")] }),
       DRAWER,
       CATALOG,
       {},
@@ -370,11 +370,11 @@ describe("gap reasons", () => {
         [rectMm(42, 0, 42, 42), 10],
         [rectMm(84, 0, 42, 42), 3],
       ],
-      constraints: [only("gridfinity")],
+      rules: [only("gridfinity")],
     });
     const result = fill(project);
     expect(gapArea(result.gaps, "reserved")).toBe(2 * 42_000 * 42_000);
-    const low = result.placements.filter(
+    const low = result.placedParts.filter(
       (p) => p.position.y === mmToUm(0) && p.position.x === mmToUm(42),
     );
     expect(partsOf(low)).toEqual([partId("gridfinity-1x1x1")]);
@@ -382,7 +382,7 @@ describe("gap reasons", () => {
 
   test("counts the difference between the footprint and the body", () => {
     const result = fill(
-      chest({ width: 42, depth: 42, constraints: [only("gridfinity")] }),
+      chest({ width: 42, depth: 42, rules: [only("gridfinity")] }),
     );
     expect(gapArea(result.gaps, "clearance")).toBe(
       42_000 * 42_000 - 41_500 * 41_500,
@@ -390,22 +390,22 @@ describe("gap reasons", () => {
   });
 });
 
-test("returns null for an unknown surface", () => {
+test("returns null for an unknown space", () => {
   const project = chest({ width: 42, depth: 42 });
   expect(
-    fillSurface(project, surfaceId("nope"), CATALOG, { idSeed: "s" }),
+    fillSpace(project, spaceId("nope"), CATALOG, { idSeed: "s" }),
   ).toBeNull();
 });
 
-test("does not overlap a custom box that a new grid makes larger", () => {
+test("does not overlap a custom part that a new grid makes larger", () => {
   const project = chest({
     width: 126,
     depth: 42,
-    placements: [customBox("a", rectMm(0, 0, 42, 42))],
-    constraints: [only("gridfinity")],
+    placedParts: [customPart("a", rectMm(0, 0, 42, 42))],
+    rules: [only("gridfinity")],
   });
   const result = fill(project);
-  const [custom, ...added] = result.placements.map(
+  const [custom, ...added] = result.placedParts.map(
     (p) => footprint(p, result).nominal,
   );
   expect(added.length).toBeGreaterThan(0);
@@ -415,36 +415,36 @@ test("does not overlap a custom box that a new grid makes larger", () => {
 
 describe("grids on a refill", () => {
   const drawer = { width: 420, depth: 336, height: 60 };
-  const gridfinity = chest({ ...drawer, constraints: [only("gridfinity")] });
-  const gridsOf = (result: SurfaceFill) =>
+  const gridfinity = chest({ ...drawer, rules: [only("gridfinity")] });
+  const gridsOf = (result: SpaceFill) =>
     result.gridInstallations.map((grid) => String(grid.gridId));
   const withGrid = (
     project: Project,
     change: (grid: GridInstallation) => GridInstallation,
   ): Project => ({
     ...project,
-    surfaces: project.surfaces.map((surface) => ({
-      ...surface,
+    spaces: project.spaces.map((space) => ({
+      ...space,
       layout: {
-        ...surface.layout,
-        gridInstallations: surface.layout.gridInstallations.map(change),
+        ...space.layout,
+        gridInstallations: space.layout.gridInstallations.map(change),
       },
     })),
   });
 
   test("replaces the automatic grid when the allowed system changes", () => {
     const saved = apply(gridfinity, fill(gridfinity));
-    const changed = { ...saved, constraints: [only("opengrid")] };
+    const changed = { ...saved, rules: [only("opengrid")] };
     const result = fill(changed, "t", true);
-    expect(result.placements.length).toBeGreaterThan(0);
+    expect(result.placedParts.length).toBeGreaterThan(0);
     expect(result.gridInstallations).toHaveLength(1);
     expect(gridsOf(result)).toEqual(gridsOf(fill(changed, "u", true)));
     expect(gridsOf(result)).not.toEqual(gridsOf(fill(gridfinity)));
   });
 
-  test("removes the automatic grid when no box uses it", () => {
+  test("removes the automatic grid when no part uses it", () => {
     const saved = apply(gridfinity, fill(gridfinity));
-    const result = fill({ ...saved, constraints: [only("schaller")] });
+    const result = fill({ ...saved, rules: [only("schaller")] });
     expect(result.gridInstallations).toEqual([]);
   });
 
@@ -458,25 +458,25 @@ describe("grids on a refill", () => {
     };
     const project = apply(gridfinity, {
       ...fill(gridfinity),
-      placements: [],
+      placedParts: [],
       gridInstallations: [mine],
     });
     expect(fill(project).gridInstallations).toEqual([mine]);
     expect(
-      fill({ ...project, constraints: [only("schaller")] }).gridInstallations,
+      fill({ ...project, rules: [only("schaller")] }).gridInstallations,
     ).toEqual([mine]);
   });
 
-  test("grows with the drawer when a kept box is on it", () => {
-    const placements = [userBox("mine", "gridfinity-1x1x1", 84, 42)];
-    const constraints = [only("gridfinity")];
-    const small = chest({ ...drawer, placements, constraints });
+  test("grows with the drawer when a kept part is on it", () => {
+    const placedParts = [userPart("mine", "gridfinity-1x1x1", 84, 42)];
+    const rules = [only("gridfinity")];
+    const small = chest({ ...drawer, placedParts, rules });
     const first = fill(small);
-    const large = chest({ ...drawer, width: 630, placements, constraints });
-    const saved = apply(small, first).surfaces[0];
+    const large = chest({ ...drawer, width: 630, placedParts, rules });
+    const saved = apply(small, first).spaces[0];
     const result = fill({
       ...large,
-      surfaces: [{ ...saved, areas: large.surfaces[0].areas }],
+      spaces: [{ ...saved, areas: large.spaces[0].areas }],
     });
     expect(result.gridInstallations.map((grid) => grid.extent)).toEqual([
       rectMm(0, 0, 630, 336),
@@ -485,12 +485,12 @@ describe("grids on a refill", () => {
     expect(cellsOf(result)).toBe(15 * 8);
   });
 
-  test("gives a kept box its grid when fill adds no box to the grid", () => {
+  test("gives a kept part its grid when fill adds no part to the grid", () => {
     const result = fill(
       chest({
         ...drawer,
-        placements: [userBox("mine", "gridfinity-1x1x1", 0, 0)],
-        constraints: [only("schaller")],
+        placedParts: [userPart("mine", "gridfinity-1x1x1", 0, 0)],
+        rules: [only("schaller")],
       }),
     );
     expect(gridsOf(result)).toEqual(gridsOf(fill(gridfinity)));
@@ -501,7 +501,7 @@ describe("grids on a refill", () => {
       partId("gridfinity-baseplate-thin"),
     );
     // openGrid has two boards, so the user must select one.
-    const other = chest({ ...drawer, constraints: [only("opengrid")] });
+    const other = chest({ ...drawer, rules: [only("opengrid")] });
     expect(
       fill(other, "s", true).gridInstallations[0].tilePartId,
     ).toBeUndefined();
@@ -521,7 +521,7 @@ describe("grids on a refill", () => {
     }));
     const result = fill(saved, "t");
     expect(result.gridInstallations).toEqual(
-      saved.surfaces[0].layout.gridInstallations,
+      saved.spaces[0].layout.gridInstallations,
     );
   });
 
@@ -530,40 +530,40 @@ describe("grids on a refill", () => {
       ...grid,
       splitStrategy: { kind: "custom", tileExtents: [grid.extent] },
     }));
-    const result = fill({ ...saved, constraints: [only("schaller")] }, "t");
+    const result = fill({ ...saved, rules: [only("schaller")] }, "t");
     expect(result.gridInstallations).toEqual(
-      saved.surfaces[0].layout.gridInstallations,
+      saved.spaces[0].layout.gridInstallations,
     );
   });
 });
 
-describe("a list of surfaces", () => {
+describe("a list of spaces", () => {
   const group = { kind: "group", groupId: groupId("chest") } as const;
   const three = chest({
     width: 126,
     depth: 126,
     drawers: 3,
-    constraints: [only("gridfinity"), atLeast(4, "gridfinity-3x3x4", group)],
+    rules: [only("gridfinity"), atLeast(4, "gridfinity-3x3x4", group)],
   });
-  const ids = three.surfaces.map((surface) => surface.id);
+  const ids = three.spaces.map((space) => space.id);
   const settings = { idSeed: "s" };
 
-  test("fills in project order and gives the counts to the next surface", () => {
-    const listed = fillSurfaceList(three, ids.toReversed(), CATALOG, settings);
+  test("fills in project order and gives the counts to the next space", () => {
+    const listed = fillSpaceList(three, ids.toReversed(), CATALOG, settings);
     expect(listed).toEqual(fillScope(three, group, CATALOG, settings));
     expect(listed.effects).toHaveLength(1);
   });
 
-  test("fills only the surfaces in the list", () => {
-    const listed = fillSurfaceList(three, [ids[1]], CATALOG, settings);
-    expect(listed.surfaces.map((item) => item.surfaceId)).toEqual([ids[1]]);
+  test("fills only the spaces in the list", () => {
+    const listed = fillSpaceList(three, [ids[1]], CATALOG, settings);
+    expect(listed.spaces.map((item) => item.spaceId)).toEqual([ids[1]]);
   });
 
-  test("a group scope does not contain a surface with no group", () => {
-    const [{ groupId: _, ...first }, ...others] = three.surfaces;
-    const project = { ...three, surfaces: [first, ...others] };
+  test("a group scope does not contain a space with no group", () => {
+    const [{ groupId: _, ...first }, ...others] = three.spaces;
+    const project = { ...three, spaces: [first, ...others] };
     const filled = fillScope(project, group, CATALOG, settings);
-    expect(filled.surfaces.map((item) => item.surfaceId)).toEqual(ids.slice(1));
+    expect(filled.spaces.map((item) => item.spaceId)).toEqual(ids.slice(1));
   });
 });
 
@@ -572,11 +572,11 @@ describe("effects of a saved layout", () => {
     const project = chest({
       width: 210,
       depth: 126,
-      placements: [
-        userBox("a", "gridfinity-2x2x1", 0, 0),
-        userBox("b", "gridfinity-2x2x1", 42, 42),
+      placedParts: [
+        userPart("a", "gridfinity-2x2x1", 0, 0),
+        userPart("b", "gridfinity-2x2x1", 42, 42),
       ],
-      constraints: [only("schaller"), atLeast(90, "schaller-1x2")],
+      rules: [only("schaller"), atLeast(90, "schaller-1x2")],
     });
     const result = fill(project);
     expect(result.effects.length).toBeGreaterThan(2);

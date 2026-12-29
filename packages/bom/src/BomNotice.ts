@@ -3,13 +3,13 @@ import type {
   GridId,
   GridInstallationId,
   PartId,
-  SurfaceId,
+  SpaceId,
   SystemId,
 } from "@storagemaxxing/domain/Ids";
 
 type InstallationRef = {
-  readonly surfaceId: SurfaceId;
-  readonly surfaceName: string;
+  readonly spaceId: SpaceId;
+  readonly spaceName: string;
   readonly installationId: GridInstallationId;
 };
 
@@ -27,7 +27,7 @@ export type BomRuleOwner =
   | { readonly ownerKind: "part" | "gridTile"; readonly ownerId: PartId }
   | { readonly ownerKind: "system"; readonly ownerId: SystemId };
 
-/** A reason why the rows are not the complete list of items. */
+/** A reason why the list of items is not complete. */
 export type BomNotice =
   | BomTileNotice
   | (BomRuleOwner & {
@@ -38,6 +38,6 @@ export type BomNotice =
   | {
       readonly kind: "notCounted";
       readonly feature: "dividers" | "cableRoutes";
-      readonly surfaceId: SurfaceId;
-      readonly surfaceName: string;
+      readonly spaceId: SpaceId;
+      readonly spaceName: string;
     };

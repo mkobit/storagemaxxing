@@ -71,10 +71,10 @@ export const rename = (name: string): PlanCommand => ({
 });
 
 export const addDrawer = (name: string): PlanCommand => ({
-  kind: "addSurface",
+  kind: "addSpace",
   name,
-  surfaceKind: "drawer",
-  shape: {
+  spaceKind: "drawer",
+  spaceType: {
     kind: "new",
     size: {
       width: mmToUm(130),

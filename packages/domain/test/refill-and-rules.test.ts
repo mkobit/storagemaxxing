@@ -5,52 +5,52 @@ import {
   orderSystemsByPreference,
   resolveAllowedSystems,
   resolvePreferredSystems,
-  type Constraint,
-  type ConstraintRule,
-} from "../src/Constraints";
+  type Rule,
+  type RuleContent,
+} from "../src/Rules";
 import {
   areaId,
   groupId,
   keepTogetherGroupId,
   partId,
   projectId,
-  surfaceId,
+  spaceId,
   systemId,
 } from "../src/Ids";
 import { createPartColor } from "../src/Colors";
 import {
-  DEFAULT_PLACEMENT_CONSTRAINTS,
+  DEFAULT_PLACED_PART_SETTINGS,
   isKeptOnRefill,
-  type Placement,
-  type PlacementOrigin,
-} from "../src/Placement";
-import { findSurfaceScopeContext, listScopeSurfaces } from "../src/Project";
+  type PlacedPart,
+  type PlacedPartOrigin,
+} from "../src/PlacedPart";
+import { findSpaceScopeContext, listScopeSpaces } from "../src/Project";
 import {
   areaScope,
   groupScope,
   projectScope,
   resolveNearestScoped,
-  surfaceScope,
+  spaceScope,
 } from "../src/Scope";
-import { box, drawer, home, rule, ungroupedDrawer } from "./fixtures";
+import { part, drawer, home, rule, ungroupedDrawer } from "./fixtures";
 
-const constrained = (change: Partial<Placement["constraints"]>): Placement => ({
-  ...box("x"),
-  constraints: { ...DEFAULT_PLACEMENT_CONSTRAINTS, ...change },
+const withSettings = (change: Partial<PlacedPart["settings"]>): PlacedPart => ({
+  ...part("x"),
+  settings: { ...DEFAULT_PLACED_PART_SETTINGS, ...change },
 });
 
-const fromUser: PlacementOrigin = "user";
+const fromUser: PlacedPartOrigin = "user";
 
 describe("refill", () => {
-  const cases: readonly (readonly [string, Placement, boolean])[] = [
-    ["a box from fill", box("x"), false],
-    ["a box from the user", { ...box("x"), origin: fromUser }, true],
-    ["a fixed position", constrained({ fixedPosition: true }), true],
-    ["a fixed size", constrained({ fixedSize: true }), true],
-    ["a fixed surface", constrained({ fixedSurface: true }), true],
+  const cases: readonly (readonly [string, PlacedPart, boolean])[] = [
+    ["a part from fill", part("x"), false],
+    ["a part from the user", { ...part("x"), origin: fromUser }, true],
+    ["a fixed position", withSettings({ fixedPosition: true }), true],
+    ["a fixed size", withSettings({ fixedSize: true }), true],
+    ["a fixed space", withSettings({ fixedSpace: true }), true],
     [
       "a keep-together group",
-      constrained({
+      withSettings({
         keepTogether: {
           groupId: keepTogetherGroupId("kt"),
           mode: "adjacent",
@@ -58,12 +58,16 @@ describe("refill", () => {
       }),
       true,
     ],
-    ["a label", { ...box("x"), label: "Screws" }, true],
-    ["a part color", { ...box("x"), partColor: createPartColor("#000") }, true],
+    ["a label", { ...part("x"), label: "Screws" }, true],
+    [
+      "a part color",
+      { ...part("x"), partColor: createPartColor("#000") },
+      true,
+    ],
   ];
 
-  test.each(cases)("%s is kept: %#", (_label, placement, kept) => {
-    expect(isKeptOnRefill(placement)).toBe(kept);
+  test.each(cases)("%s is kept: %#", (_label, placedPart, kept) => {
+    expect(isKeptOnRefill(placedPart)).toBe(kept);
   });
 });
 
@@ -71,19 +75,19 @@ const [a, b, c] = ["a", "b", "c"].map((name) => systemId(name));
 const context = {
   projectId: projectId("home"),
   groupId: groupId("chest"),
-  surfaceId: surfaceId("a"),
+  spaceId: spaceId("a"),
 };
 
 const systems = (ids: readonly ReturnType<typeof systemId>[]) =>
-  ({ kind: "allowedSystems", systemIds: ids }) satisfies ConstraintRule;
+  ({ kind: "allowedSystems", systemIds: ids }) satisfies RuleContent;
 
 describe("allowed systems", () => {
-  const softOnly: readonly Constraint[] = [
-    rule("soft", surfaceScope(surfaceId("a")), systems([c]), "soft"),
+  const softOnly: readonly Rule[] = [
+    rule("soft", spaceScope(spaceId("a")), systems([c]), "soft"),
   ];
-  const mixed: readonly Constraint[] = [
+  const mixed: readonly Rule[] = [
     rule("hard", projectScope(projectId("home")), systems([a, b])),
-    rule("soft", surfaceScope(surfaceId("a")), systems([c, b]), "soft"),
+    rule("soft", spaceScope(spaceId("a")), systems([c, b]), "soft"),
   ];
 
   test("a soft rule never excludes a system", () => {
@@ -113,8 +117,8 @@ describe("allowed systems", () => {
     "the later %s rule wins at the same scope",
     (strength) => {
       const rules = [
-        rule("1", surfaceScope(surfaceId("a")), systems([a]), strength),
-        rule("2", surfaceScope(surfaceId("a")), systems([b]), strength),
+        rule("1", spaceScope(spaceId("a")), systems([a]), strength),
+        rule("2", spaceScope(spaceId("a")), systems([b]), strength),
       ];
       const resolve =
         strength === "hard" ? resolveAllowedSystems : resolvePreferredSystems;
@@ -125,7 +129,7 @@ describe("allowed systems", () => {
 });
 
 describe("keep at least", () => {
-  const keep = (count: number): ConstraintRule => ({
+  const keep = (count: number): RuleContent => ({
     kind: "keepAtLeast",
     partId: partId("bin"),
     count,
@@ -133,7 +137,7 @@ describe("keep at least", () => {
 
   test("each scope and strength has its own total; the later rule wins", () => {
     const chest = groupScope(groupId("chest"));
-    const one = surfaceScope(surfaceId("a"));
+    const one = spaceScope(spaceId("a"));
     const totals = listKeepAtLeastTotals([
       rule("chest-old", chest, keep(2)),
       rule("drawer", one, keep(1)),
@@ -142,38 +146,38 @@ describe("keep at least", () => {
       rule("systems", chest, systems([a])),
     ]);
     expect<unknown>(
-      totals.map((c) => [c.id, c.scope.kind, c.rule.count]).toSorted(),
+      totals.map((c) => [c.id, c.scope.kind, c.content.count]).toSorted(),
     ).toEqual([
       ["chest-new", "group", 4],
       ["chest-soft", "group", 9],
-      ["drawer", "surface", 1],
+      ["drawer", "space", 1],
     ]);
   });
 
   const project = {
     ...home(),
-    surfaces: [drawer("a"), drawer("k", "kitchen"), drawer("b")],
+    spaces: [drawer("a"), drawer("k", "kitchen"), drawer("b")],
   };
 
   test.each([
     ["project", projectScope(projectId("home")), ["a", "k", "b"]],
     ["group", groupScope(groupId("chest")), ["a", "b"]],
-    ["surface", surfaceScope(surfaceId("b")), ["b"]],
-    ["area", areaScope(surfaceId("a"), areaId("a-all")), ["a"]],
+    ["space", spaceScope(spaceId("b")), ["b"]],
+    ["area", areaScope(spaceId("a"), areaId("a-all")), ["a"]],
     ["other project", projectScope(projectId("other")), []],
-    ["missing area", areaScope(surfaceId("a"), areaId("nope")), []],
-  ])("lists the surfaces of a %s scope in order", (_label, scope, ids) => {
-    expect<unknown>(listScopeSurfaces(project, scope).map((s) => s.id)).toEqual(
+    ["missing area", areaScope(spaceId("a"), areaId("nope")), []],
+  ])("lists the spaces of a %s scope in order", (_label, scope, ids) => {
+    expect<unknown>(listScopeSpaces(project, scope).map((s) => s.id)).toEqual(
       ids,
     );
   });
 });
 
-describe("a surface with no group", () => {
+describe("a space with no group", () => {
   const project = {
     ...home(),
-    surfaces: [ungroupedDrawer("a"), drawer("b")],
-    constraints: [
+    spaces: [ungroupedDrawer("a"), drawer("b")],
+    rules: [
       rule("group", groupScope(groupId("chest")), {
         kind: "allowedSystems",
         systemIds: [systemId("schaller")],
@@ -181,14 +185,14 @@ describe("a surface with no group", () => {
     ],
   };
   const allowed = (id: string) => {
-    const context = findSurfaceScopeContext(project, surfaceId(id));
-    return context && resolveAllowedSystems(project.constraints, context);
+    const context = findSpaceScopeContext(project, spaceId(id));
+    return context && resolveAllowedSystems(project.rules, context);
   };
 
   test("is not in the scope of a group", () => {
     expect(
-      listScopeSurfaces(project, groupScope(groupId("chest"))).map((s) => s.id),
-    ).toEqual([surfaceId("b")]);
+      listScopeSpaces(project, groupScope(groupId("chest"))).map((s) => s.id),
+    ).toEqual([spaceId("b")]);
   });
 
   test("does not get a rule of a group", () => {

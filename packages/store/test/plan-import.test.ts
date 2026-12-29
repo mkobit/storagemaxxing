@@ -38,7 +38,7 @@ const twoProjects = async () => {
     kind: "addRule",
     scope: { kind: "project", projectId: HOME },
     strength: "hard",
-    rule: { kind: "allowedSystems", systemIds: [] },
+    content: { kind: "allowedSystems", systemIds: [] },
   });
   const old = exported(tab);
   const oldPlan = openPlan(tab);
@@ -84,7 +84,7 @@ describe("an import of a save file", () => {
       project: {
         id: copy,
         name: "Home",
-        constraints: [{ scope: { kind: "project", projectId: copy } }],
+        rules: [{ scope: { kind: "project", projectId: copy } }],
       },
       history: { events: [], cursor: 0 },
     });
@@ -103,7 +103,7 @@ describe("an import of a save file", () => {
     await tab.actions.openProject(HOME);
     expect(openPlan(tab)).toEqual(oldPlan);
     expect(tab.actions.undo().kind).toBe("changed");
-    expect(openPlan(tab)?.project.constraints).toEqual([]);
+    expect(openPlan(tab)?.project.rules).toEqual([]);
   });
 
   test("over the same project replaces only that project", async () => {

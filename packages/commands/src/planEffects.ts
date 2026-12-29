@@ -1,74 +1,73 @@
-import {
-  listKeepAtLeastTotals,
-  type Constraint,
-} from "@storagemaxxing/domain/Constraints";
+import { listKeepAtLeastTotals, type Rule } from "@storagemaxxing/domain/Rules";
 import type {
   ConstraintEffect,
-  SurfaceChange,
-  SurfaceEffect,
+  SpaceChange,
+  SpaceEffect,
 } from "@storagemaxxing/domain/Effects";
 import { GAP_REASON_PRECEDENCE } from "@storagemaxxing/domain/Gap";
-import type { SurfaceId } from "@storagemaxxing/domain/Ids";
-import type { Placement } from "@storagemaxxing/domain/Placement";
-import type { Surface, SurfaceShape } from "@storagemaxxing/domain/Planning";
+import type { SpaceId } from "@storagemaxxing/domain/Ids";
+import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
+import type { Space, SpaceType } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { isSameData } from "@storagemaxxing/domain/SameData";
 import { resolveNearestScoped } from "@storagemaxxing/domain/Scope";
-import { layoutEffects, surfaceGaps } from "@storagemaxxing/fill/Fill";
-import { areaContext } from "@storagemaxxing/fill/SurfaceModel";
+import { layoutEffects, spaceGaps } from "@storagemaxxing/fill/Fill";
+import { areaContext } from "@storagemaxxing/fill/SpaceModel";
 import { outlineArea } from "@storagemaxxing/geometry/Outline";
 import {
-  allSurfaceIds,
-  changedSurfaces,
-  coversSurface,
+  allSpaceIds,
+  changedSpaces,
+  coversSpace,
   withCountPartners,
-} from "./affectedSurfaces";
+} from "./affectedSpaces";
 import type { LayoutView, PlanEffects } from "./Plan";
 
-type ShapedSurface = {
-  readonly surface: Surface;
-  readonly shape: SurfaceShape | undefined;
+type SizedSpace = {
+  readonly space: Space;
+  readonly spaceType: SpaceType | undefined;
 };
 
-const shaped = (project: Project, id: SurfaceId): ShapedSurface | undefined => {
-  const surface = project.surfaces.find((item) => item.id === id);
+const sized = (project: Project, id: SpaceId): SizedSpace | undefined => {
+  const space = project.spaces.find((item) => item.id === id);
   return (
-    surface && {
-      surface,
-      shape: project.surfaceShapes.find((item) => item.id === surface.shapeId),
+    space && {
+      space,
+      spaceType: project.spaceTypes.find(
+        (item) => item.id === space.spaceTypeId,
+      ),
     }
   );
 };
 
-const isSameSize = (a: ShapedSurface, b: ShapedSurface): boolean =>
-  isSameData(a.shape?.outline, b.shape?.outline) &&
-  a.shape?.usableHeight === b.shape?.usableHeight;
+const isSameSize = (a: SizedSpace, b: SizedSpace): boolean =>
+  isSameData(a.spaceType?.outline, b.spaceType?.outline) &&
+  a.spaceType?.usableHeight === b.spaceType?.usableHeight;
 
 const changeOf = (
-  old: ShapedSurface | undefined,
-  next: ShapedSurface | undefined,
-): SurfaceChange | null => {
+  old: SizedSpace | undefined,
+  next: SizedSpace | undefined,
+): SpaceChange | null => {
   if (old === undefined) return "added";
   if (next === undefined) return "removed";
   if (!isSameSize(old, next)) return "resized";
-  return isSameData(old.surface, next.surface) ? null : "changed";
+  return isSameData(old.space, next.space) ? null : "changed";
 };
 
-const placementsOf = (item: ShapedSurface | undefined): readonly Placement[] =>
-  item?.surface.layout.placements ?? [];
+const placedPartsOf = (item: SizedSpace | undefined): readonly PlacedPart[] =>
+  item?.space.layout.placedParts ?? [];
 
-const placementCounts = (
-  oldSurface: ShapedSurface | undefined,
-  nextSurface: ShapedSurface | undefined,
+const placedPartCounts = (
+  oldSpace: SizedSpace | undefined,
+  nextSpace: SizedSpace | undefined,
 ) => {
-  const old = placementsOf(oldSurface);
-  const next = placementsOf(nextSurface);
+  const old = placedPartsOf(oldSpace);
+  const next = placedPartsOf(nextSpace);
   const before = new Map(old.map((item) => [item.id, item]));
   const after = new Set(next.map((item) => item.id));
   return {
-    placementsAdded: next.filter((item) => !before.has(item.id)).length,
-    placementsRemoved: old.filter((item) => !after.has(item.id)).length,
-    placementsMoved: next.filter((item) => {
+    placedPartsAdded: next.filter((item) => !before.has(item.id)).length,
+    placedPartsRemoved: old.filter((item) => !after.has(item.id)).length,
+    placedPartsMoved: next.filter((item) => {
       const from = before.get(item.id);
       return (
         from !== undefined &&
@@ -82,10 +81,10 @@ const placementCounts = (
 /** The total area of each gap reason, in the order of precedence. */
 const gapAreas = (
   project: Project,
-  id: SurfaceId,
+  id: SpaceId,
   { catalog, includeIllustrative }: LayoutView,
 ): readonly number[] => {
-  const gaps = surfaceGaps(project, id, catalog, { includeIllustrative }) ?? [];
+  const gaps = spaceGaps(project, id, catalog, { includeIllustrative }) ?? [];
   return GAP_REASON_PRECEDENCE.map((reason) =>
     gaps
       .filter((gap) => gap.reason === reason)
@@ -93,82 +92,78 @@ const gapAreas = (
   );
 };
 
-const surfaceEffects = (
+const spaceEffects = (
   before: Project,
   after: Project,
-  changed: readonly SurfaceId[],
+  changed: readonly SpaceId[],
   view: LayoutView,
-): readonly SurfaceEffect[] =>
-  allSurfaceIds(before, after).flatMap((surfaceId) => {
-    const old = shaped(before, surfaceId);
-    const next = shaped(after, surfaceId);
+): readonly SpaceEffect[] =>
+  allSpaceIds(before, after).flatMap((spaceId) => {
+    const old = sized(before, spaceId);
+    const next = sized(after, spaceId);
     const change = changeOf(old, next);
     const gapAreaChanged =
-      changed.includes(surfaceId) &&
+      changed.includes(spaceId) &&
       !isSameData(
-        gapAreas(before, surfaceId, view),
-        gapAreas(after, surfaceId, view),
+        gapAreas(before, spaceId, view),
+        gapAreas(after, spaceId, view),
       );
     return change === null && !gapAreaChanged
       ? []
       : [
           {
-            surfaceId,
+            spaceId,
             change: change ?? "changed",
-            ...placementCounts(old, next),
+            ...placedPartCounts(old, next),
             gapAreaChanged,
           },
         ];
   });
 
-/** The hard systems rules and the counts that apply to these surfaces. */
+/** The hard systems rules and the counts that apply to these spaces. */
 const rulesInForce = (
   project: Project,
-  surfaces: readonly Surface[],
-): readonly Constraint[] => {
-  const systems = project.constraints.filter(
-    ({ strength, rule }) =>
-      strength === "hard" && rule.kind === "allowedSystems",
+  spaces: readonly Space[],
+): readonly Rule[] => {
+  const systems = project.rules.filter(
+    ({ strength, content }) =>
+      strength === "hard" && content.kind === "allowedSystems",
   );
-  const nearest = surfaces.flatMap((surface) =>
-    surface.areas.map(({ id }) =>
-      resolveNearestScoped(systems, areaContext(project, surface, id)),
+  const nearest = spaces.flatMap((space) =>
+    space.areas.map(({ id }) =>
+      resolveNearestScoped(systems, areaContext(project, space, id)),
     ),
   );
-  const counts = listKeepAtLeastTotals(project.constraints).filter((rule) =>
-    surfaces.some((surface) => coversSurface(project, surface, rule)),
+  const counts = listKeepAtLeastTotals(project.rules).filter((rule) =>
+    spaces.some((space) => coversSpace(project, space, rule)),
   );
   const ids = new Set([...nearest, ...counts].map((rule) => rule?.id));
-  return project.constraints.filter((rule) => ids.has(rule.id));
+  return project.rules.filter((rule) => ids.has(rule.id));
 };
 
-/** The conflicts of these surfaces, and the rules in force that are met. */
+/** The conflicts of these spaces, and the rules in force that are met. */
 const constraintEffects = (
   project: Project,
-  surfaceIds: readonly SurfaceId[],
+  spaceIds: readonly SpaceId[],
   { catalog }: LayoutView,
 ): readonly ConstraintEffect[] => {
-  // A rule can be met here and broken on another surface of its scope.
+  // A rule can be met here and broken on another space of its scope.
   const broken = new Set(
     layoutEffects(
       project,
-      project.surfaces.map((surface) => surface.id),
+      project.spaces.map((space) => space.id),
       catalog,
-    ).flatMap(({ target }) =>
-      target.kind === "rule" ? [target.constraintId] : [],
-    ),
+    ).flatMap(({ target }) => (target.kind === "rule" ? [target.ruleId] : [])),
   );
-  const surfaces = project.surfaces.filter((item) =>
-    surfaceIds.includes(item.id),
-  );
+  const spaces = project.spaces.filter((item) => spaceIds.includes(item.id));
   return [
-    ...layoutEffects(project, surfaceIds, catalog),
-    ...rulesInForce(project, surfaces)
+    ...layoutEffects(project, spaceIds, catalog),
+    ...rulesInForce(project, spaces)
       .filter((rule) => !broken.has(rule.id))
       .map((rule): ConstraintEffect => ({
         status: "satisfied",
-        target: { kind: "rule", constraintId: rule.id },
-        placementIds: [],
+        target: { kind: "rule", ruleId: rule.id },
+        placedPartIds: [],
       })),
   ];
 };
@@ -179,10 +174,10 @@ export const planEffects = (
   after: Project,
   view: LayoutView,
 ): PlanEffects => {
-  const changed = changedSurfaces(before, after);
+  const changed = changedSpaces(before, after);
   const affected = withCountPartners(before, after, changed);
   return {
-    surfaceEffects: surfaceEffects(before, after, changed, view),
+    spaceEffects: spaceEffects(before, after, changed, view),
     constraintEffects:
       affected.length === 0 ? [] : constraintEffects(after, affected, view),
   };

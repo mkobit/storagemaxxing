@@ -2,16 +2,16 @@
 
 ## Responsibility
 
-This package calculates the BOM of a surface, a group, or a project from a plan and catalog data. It contains pure functions only. The BOM is calculated on demand and is never saved.
+This package calculates the BOM of a space, a group, or a project from a plan and catalog data. It contains pure functions only. The BOM is calculated on demand and is never saved.
 
 ## Rules
 
 - The caller gives the catalog data. The package does not import the built-in catalog, except in tests.
-- A catalog part row is for one part, its parameters with defaults applied, and its part color. There is no size color and no label.
-- A custom container row is for its dimensions and color. Width and depth that are exchanged give one row. Its price is unknown.
-- A grid tile row is for one tile part and one size in cells. A 5 x 4 tile and a 4 x 5 tile are the same item. Its price is unknown, because a catalog tile has no size.
+- A catalog part item is for one part, its parameters with defaults applied, and its part color. There is no size color and no label.
+- A custom container item is for its dimensions and color. Width and depth that are exchanged give one item. Its price is unknown.
+- A grid tile item is for one tile part and one size in cells. A 5 x 4 tile and a 4 x 5 tile are the same item. Its price is unknown, because a catalog tile has no size.
 - A seam is the shared edge of two adjacent tiles of one installation. A seam of `k` cells needs `max(0, perSeamCell * k + offset)` items.
-- Nothing disappears silently. A placement that the catalog cannot describe has an `unresolved` row. A missing tile, a rule that is not evaluated, and a divider or cable route give a notice.
+- Nothing disappears silently. A placed part that the catalog cannot describe has an `unresolved` item. A missing tile, a rule that is not evaluated, and a divider or cable route give a notice.
 - `perimeterMount` and `wallIntersection` rules are for a later milestone.
 - Prices are integer cents. Amounts of two currencies are not added.
 - A CSV cell that a spreadsheet could read as a formula starts with `'`.
@@ -24,35 +24,35 @@ BomCatalog
 BomContribution
 BomCostSummary
 BomCurrencyTotal
-BomCustomRow
+BomCustomItem
 BomDimensions
 BomExportRow
-BomGridTileRow
-BomHardwareRow
+BomGridTileItem
+BomHardwareItem
 BomLink
 BomNotice
 BomParam
-BomPartRow
+BomPartItem
 BomPrice
-BomRow
+BomItem
 BomRuleOwner
 BomScope
 BomSeam
 BomTileNotice
 BomTileSize
 BomTiling
-BomUnresolvedRow
+BomUnresolvedItem
 calculateBom
 colorKey
 formatBomCsv
 installationContribution
 listBomExportRows
-mergeRows
+mergeItems
 normalizeColor
-placementRow
+placedPartItem
 splitIntoTiles
 summarizeBomCost
-surfaceContribution
+spaceContribution
 toBomLink
 toBomPrice
 unevaluatedRuleNotices

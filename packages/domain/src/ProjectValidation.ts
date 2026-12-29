@@ -6,23 +6,23 @@ import {
 } from "@storagemaxxing/geometry/Partition";
 import type {
   AreaId,
-  ConstraintId,
+  RuleId,
   GroupId,
   KeepTogetherGroupId,
-  PlacementId,
-  SurfaceId,
-  SurfaceShapeId,
+  PlacedPartId,
+  SpaceId,
+  SpaceTypeId,
 } from "./Ids";
-import type { Surface } from "./Planning";
-import { listScopeSurfaces, type Project } from "./Project";
+import type { Space } from "./Planning";
+import { listScopeSpaces, type Project } from "./Project";
 import type { Scope } from "./Scope";
 
 type IdentifiedEntity =
   | "group"
-  | "surfaceShape"
-  | "surface"
-  | "constraint"
-  | "placement"
+  | "spaceType"
+  | "space"
+  | "rule"
+  | "placedPart"
   | "area"
   | "obstruction"
   | "gridInstallation"
@@ -36,42 +36,42 @@ export type ProjectIssue =
       readonly kind: "duplicate-id";
       readonly entity: IdentifiedEntity;
       readonly id: string;
-      /** Present when the ID must be unique only in one surface. */
-      readonly surfaceId?: SurfaceId;
+      /** Present when the ID must be unique only in one space. */
+      readonly spaceId?: SpaceId;
     }
   | {
-      readonly kind: "missing-shape";
-      readonly surfaceId: SurfaceId;
-      readonly shapeId: SurfaceShapeId;
+      readonly kind: "missing-space-type";
+      readonly spaceId: SpaceId;
+      readonly spaceTypeId: SpaceTypeId;
     }
   | {
       readonly kind: "missing-group";
-      readonly surfaceId: SurfaceId;
+      readonly spaceId: SpaceId;
       readonly groupId: GroupId;
     }
   | {
       readonly kind: "missing-scope-target";
-      readonly constraintId: ConstraintId;
+      readonly ruleId: RuleId;
       readonly scope: Scope;
     }
   | {
       readonly kind: "keep-together-too-small";
       readonly groupId: KeepTogetherGroupId;
-      readonly placementIds: readonly PlacementId[];
+      readonly placedPartIds: readonly PlacedPartId[];
     }
   | {
       readonly kind: "areas-overlap";
-      readonly surfaceId: SurfaceId;
+      readonly spaceId: SpaceId;
       readonly areaIds: readonly [AreaId, AreaId];
     }
   | {
-      readonly kind: "area-outside-surface";
-      readonly surfaceId: SurfaceId;
+      readonly kind: "area-outside-space";
+      readonly spaceId: SpaceId;
       readonly areaId: AreaId;
     }
   | {
-      readonly kind: "surface-not-covered";
-      readonly surfaceId: SurfaceId;
+      readonly kind: "space-not-covered";
+      readonly spaceId: SpaceId;
       /** In square micrometres. */
       readonly uncoveredArea: number;
     };
@@ -79,7 +79,7 @@ export type ProjectIssue =
 const duplicates = (
   entity: IdentifiedEntity,
   items: readonly { readonly id: string }[],
-  surfaceId?: SurfaceId,
+  spaceId?: SpaceId,
 ): readonly ProjectIssue[] => {
   const ids = items.map((item) => item.id);
   const repeated = ids.filter((id, index) => ids.indexOf(id) !== index);
@@ -87,16 +87,16 @@ const duplicates = (
     kind: "duplicate-id",
     entity,
     id,
-    ...(surfaceId === undefined ? {} : { surfaceId }),
+    ...(spaceId === undefined ? {} : { spaceId }),
   }));
 };
 
-const surfaceDuplicates = ({
+const spaceDuplicates = ({
   id,
   areas,
   obstructions,
   layout,
-}: Surface): readonly ProjectIssue[] => [
+}: Space): readonly ProjectIssue[] => [
   ...duplicates("area", areas, id),
   ...duplicates("obstruction", obstructions, id),
   ...duplicates("gridInstallation", layout.gridInstallations, id),
@@ -105,32 +105,32 @@ const surfaceDuplicates = ({
   ...duplicates("cableRoute", layout.cableRoutes, id),
 ];
 
-const allPlacements = (project: Project) =>
-  project.surfaces.flatMap((surface) => surface.layout.placements);
+const allPlacedParts = (project: Project) =>
+  project.spaces.flatMap((space) => space.layout.placedParts);
 
 const duplicateIssues = (project: Project): readonly ProjectIssue[] => [
   ...duplicates("group", project.groups),
-  ...duplicates("surfaceShape", project.surfaceShapes),
-  ...duplicates("surface", project.surfaces),
-  ...duplicates("constraint", project.constraints),
-  ...duplicates("placement", allPlacements(project)),
-  ...project.surfaces.flatMap(surfaceDuplicates),
+  ...duplicates("spaceType", project.spaceTypes),
+  ...duplicates("space", project.spaces),
+  ...duplicates("rule", project.rules),
+  ...duplicates("placedPart", allPlacedParts(project)),
+  ...project.spaces.flatMap(spaceDuplicates),
 ];
 
-const overlapIssues = ({ id, areas }: Surface): readonly ProjectIssue[] =>
+const overlapIssues = ({ id, areas }: Space): readonly ProjectIssue[] =>
   areas.flatMap((area, index) =>
     areas
       .slice(index + 1)
       .filter((other) => rectsOverlap(area.outline, other.outline))
       .map((other): ProjectIssue => ({
         kind: "areas-overlap",
-        surfaceId: id,
+        spaceId: id,
         areaIds: [area.id, other.id],
       })),
   );
 
 const coverageIssues = (
-  { id, areas }: Surface,
+  { id, areas }: Space,
   outline: Rect,
 ): readonly ProjectIssue[] => {
   const uncoveredArea = subtractRects(
@@ -139,84 +139,81 @@ const coverageIssues = (
   ).reduce((total, rect) => total + rectArea(rect), 0);
   return uncoveredArea === 0
     ? []
-    : [{ kind: "surface-not-covered", surfaceId: id, uncoveredArea }];
+    : [{ kind: "space-not-covered", spaceId: id, uncoveredArea }];
 };
 
-const areaIssues = (
-  surface: Surface,
-  outline: Rect,
-): readonly ProjectIssue[] => [
-  ...overlapIssues(surface),
-  ...surface.areas
+const areaIssues = (space: Space, outline: Rect): readonly ProjectIssue[] => [
+  ...overlapIssues(space),
+  ...space.areas
     .filter((area) => !rectContains(outline, area.outline))
     .map((area): ProjectIssue => ({
-      kind: "area-outside-surface",
-      surfaceId: surface.id,
+      kind: "area-outside-space",
+      spaceId: space.id,
       areaId: area.id,
     })),
-  ...coverageIssues(surface, outline),
+  ...coverageIssues(space, outline),
 ];
 
-const surfaceIssues = (
+const spaceIssues = (
   project: Project,
-  surface: Surface,
+  space: Space,
 ): readonly ProjectIssue[] => {
-  const { id: surfaceId, groupId, shapeId } = surface;
-  const shape = project.surfaceShapes.find((s) => s.id === shapeId);
+  const { id: spaceId, groupId, spaceTypeId } = space;
+  const spaceType = project.spaceTypes.find((s) => s.id === spaceTypeId);
   return [
     ...(groupId === undefined ||
     project.groups.some((group) => group.id === groupId)
       ? []
-      : [{ kind: "missing-group" as const, surfaceId, groupId }]),
-    ...(shape === undefined
-      ? [{ kind: "missing-shape" as const, surfaceId, shapeId }]
-      : areaIssues(surface, shape.outline)),
+      : [{ kind: "missing-group" as const, spaceId, groupId }]),
+    ...(spaceType === undefined
+      ? [{ kind: "missing-space-type" as const, spaceId, spaceTypeId }]
+      : areaIssues(space, spaceType.outline)),
   ];
 };
 
-/** True when the project, group, surface, or area of `scope` exists. */
+/** True when the project, group, space, or area of `scope` exists. */
 export const hasScopeTarget = (project: Project, scope: Scope): boolean => {
   switch (scope.kind) {
     case "project":
       return scope.projectId === project.id;
     case "group":
       return project.groups.some((group) => group.id === scope.groupId);
-    case "surface":
+    case "space":
     case "area":
-      return listScopeSurfaces(project, scope).length > 0;
+      return listScopeSpaces(project, scope).length > 0;
   }
 };
 
 const scopeIssues = (project: Project): readonly ProjectIssue[] =>
-  project.constraints
-    .filter((constraint) => !hasScopeTarget(project, constraint.scope))
+  project.rules
+    .filter((rule) => !hasScopeTarget(project, rule.scope))
     .map(({ id, scope }) => ({
       kind: "missing-scope-target",
-      constraintId: id,
+      ruleId: id,
       scope,
     }));
 
 const keepTogetherIssues = (project: Project): readonly ProjectIssue[] => {
-  const members = allPlacements(project).flatMap(({ id, constraints }) =>
-    constraints.keepTogether === undefined
+  const members = allPlacedParts(project).flatMap(({ id, settings }) =>
+    settings.keepTogether === undefined
       ? []
-      : [{ id, groupId: constraints.keepTogether.groupId }],
+      : [{ id, groupId: settings.keepTogether.groupId }],
   );
   return [...new Set(members.map((member) => member.groupId))]
     .map((groupId) => ({
       kind: "keep-together-too-small" as const,
       groupId,
-      placementIds: members
+      placedPartIds: members
         .filter((member) => member.groupId === groupId)
         .map((member) => member.id),
     }))
-    .filter((issue) => issue.placementIds.length < 2);
+    .filter((issue) => issue.placedPartIds.length < 2);
 };
 
 /** Report what is not consistent in a project. It does not repair data. */
 export const validateProject = (project: Project): readonly ProjectIssue[] => [
   ...duplicateIssues(project),
-  ...project.surfaces.flatMap((surface) => surfaceIssues(project, surface)),
+  ...project.spaces.flatMap((space) => spaceIssues(project, space)),
   ...scopeIssues(project),
   ...keepTogetherIssues(project),
 ];

@@ -56,7 +56,7 @@ describe("a save and a load in a new store", () => {
     expect(openPlan(second)).toEqual(before);
     expect(openPlan(second)?.history.events).toHaveLength(3);
     expect(openPlan(second)?.history.cursor).toBe(2);
-    expect(openPlan(second)?.project.surfaces[0].layout.placements).not.toEqual(
+    expect(openPlan(second)?.project.spaces[0].layout.placedParts).not.toEqual(
       [],
     );
 
@@ -67,7 +67,7 @@ describe("a save and a load in a new store", () => {
     second.actions.undo();
     expect(openPlan(second)?.project).toMatchObject({
       name: "Home",
-      surfaces: [],
+      spaces: [],
     });
     expect(second.actions.undo()).toEqual({
       kind: "unchanged",

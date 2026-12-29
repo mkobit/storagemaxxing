@@ -4,30 +4,27 @@ import {
   BUILTIN_PARTS,
   BUILTIN_SYSTEMS,
 } from "@storagemaxxing/catalog/builtinCatalog";
-import type {
-  Constraint,
-  ConstraintRule,
-} from "@storagemaxxing/domain/Constraints";
+import type { Rule, RuleContent } from "@storagemaxxing/domain/Rules";
 import {
   areaId,
-  constraintId,
+  ruleId,
   groupId,
   obstructionId,
   partId,
-  placementId,
+  placedPartId,
   projectId,
-  surfaceId,
-  surfaceShapeId,
+  spaceId,
+  spaceTypeId,
   systemId,
 } from "@storagemaxxing/domain/Ids";
 import {
-  DEFAULT_PLACEMENT_CONSTRAINTS,
-  type Placement,
-} from "@storagemaxxing/domain/Placement";
+  DEFAULT_PLACED_PART_SETTINGS,
+  type PlacedPart,
+} from "@storagemaxxing/domain/PlacedPart";
 import {
   createEmptyLayout,
   type Obstruction,
-  type Surface,
+  type Space,
 } from "@storagemaxxing/domain/Planning";
 import {
   createEmptyProject,
@@ -52,7 +49,7 @@ export const rectMm = (
   height: number,
 ): Rect => createRect(mmToUm(x), mmToUm(y), mmToUm(width), mmToUm(height));
 
-export const DRAWER = surfaceId("drawer-1");
+export const DRAWER = spaceId("drawer-1");
 
 export type DrawerOptions = {
   readonly width: number;
@@ -60,8 +57,8 @@ export type DrawerOptions = {
   readonly height?: number;
   readonly areas?: readonly Rect[];
   readonly obstructions?: readonly (readonly [Rect, number?])[];
-  readonly placements?: readonly Placement[];
-  readonly constraints?: readonly Constraint[];
+  readonly placedParts?: readonly PlacedPart[];
+  readonly rules?: readonly Rule[];
   /** Number of equal drawers in the chest. */
   readonly drawers?: number;
 };
@@ -79,12 +76,12 @@ const obstruction = (
 /** A chest with drawers of one size. All lengths are in millimetres. */
 export const chest = (options: DrawerOptions): Project => {
   const outline = rectMm(0, 0, options.width, options.depth);
-  const surface = (index: number): Surface => ({
-    id: surfaceId(`drawer-${index + 1}`),
+  const space = (index: number): Space => ({
+    id: spaceId(`drawer-${index + 1}`),
     groupId: groupId("chest"),
     name: `Drawer ${index + 1}`,
     kind: "drawer",
-    shapeId: surfaceShapeId("shape"),
+    spaceTypeId: spaceTypeId("spaceType"),
     areas: (options.areas ?? [outline]).map((box, at) => ({
       id: areaId(`area-${at}`),
       name: `Area ${at}`,
@@ -93,76 +90,74 @@ export const chest = (options: DrawerOptions): Project => {
     obstructions: (options.obstructions ?? []).map(obstruction),
     layout: {
       ...createEmptyLayout(),
-      placements: index === 0 ? (options.placements ?? []) : [],
+      placedParts: index === 0 ? (options.placedParts ?? []) : [],
     },
   });
   return {
     ...createEmptyProject(projectId("home"), "Home"),
     groups: [{ id: groupId("chest"), name: "Chest" }],
-    surfaceShapes: [
+    spaceTypes: [
       {
-        id: surfaceShapeId("shape"),
+        id: spaceTypeId("spaceType"),
         name: "Drawer",
         outline,
         usableHeight: mmToUm(options.height ?? 150),
       },
     ],
-    surfaces: Array.from({ length: options.drawers ?? 1 }, (_, i) =>
-      surface(i),
-    ),
-    constraints: options.constraints ?? [],
+    spaces: Array.from({ length: options.drawers ?? 1 }, (_, i) => space(i)),
+    rules: options.rules ?? [],
   };
 };
 
 export const rule = (
   id: string,
-  value: ConstraintRule,
+  value: RuleContent,
   scope: Scope = projectScope(projectId("home")),
-  strength: Constraint["strength"] = "hard",
-): Constraint => ({ id: constraintId(id), scope, strength, rule: value });
+  strength: Rule["strength"] = "hard",
+): Rule => ({ id: ruleId(id), scope, strength, content: value });
 
-export const only = (...ids: readonly string[]): Constraint =>
+export const only = (...ids: readonly string[]): Rule =>
   rule("systems", {
     kind: "allowedSystems",
     systemIds: ids.map((id) => systemId(id)),
   });
 
-export const atLeast = (
-  count: number,
-  part: string,
-  scope?: Scope,
-): Constraint =>
+export const atLeast = (count: number, part: string, scope?: Scope): Rule =>
   rule(
     `keep-${part}`,
     { kind: "keepAtLeast", partId: partId(part), count },
     scope,
   );
 
-export const userBox = (
+export const userPart = (
   id: string,
   part: string,
   x: number,
   y: number,
-): Placement => ({
+): PlacedPart => ({
   kind: "catalog",
-  id: placementId(id),
+  id: placedPartId(id),
   origin: "user",
   partId: partId(part),
   position: { x: mmToUm(x), y: mmToUm(y) },
   rotation: 0,
-  constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+  settings: DEFAULT_PLACED_PART_SETTINGS,
 });
 
-export const customBox = (id: string, rect: Rect, height = 20): Placement => ({
+export const customPart = (
+  id: string,
+  rect: Rect,
+  height = 20,
+): PlacedPart => ({
   kind: "custom",
-  id: placementId(id),
+  id: placedPartId(id),
   origin: "user",
   position: { x: micrometres(rect.x), y: micrometres(rect.y) },
   rotation: 0,
   width: rect.width,
   depth: rect.height,
   height: mmToUm(height),
-  constraints: DEFAULT_PLACEMENT_CONSTRAINTS,
+  settings: DEFAULT_PLACED_PART_SETTINGS,
 });
 
 /** The real chest drawer: 24 x 15 3/4 x 6 in. */

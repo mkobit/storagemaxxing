@@ -8,11 +8,11 @@ import {
 } from "@storagemaxxing/catalog/catalogLookup";
 import type { GridInstallation } from "@storagemaxxing/domain/GridInstallation";
 import type { PartLinks } from "@storagemaxxing/domain/PartLinks";
-import type { Surface } from "@storagemaxxing/domain/Planning";
+import type { Space } from "@storagemaxxing/domain/Planning";
 import { mulUm } from "@storagemaxxing/geometry/Micrometres";
 import type { BomCatalog } from "./BomCatalog";
 import type { BomTileNotice } from "./BomNotice";
-import type { BomGridTileRow, BomRow } from "./BomRow";
+import type { BomGridTileItem, BomItem } from "./BomItem";
 import { toBomLink, toBomPrice } from "./itemFacts";
 import { splitIntoTiles, type BomSeam, type BomTileSize } from "./tiling";
 import { unevaluatedRuleNotices } from "./ruleNotices";
@@ -22,13 +22,13 @@ type ResolvedTile = { readonly tile: GridTile; readonly grid: Grid };
 
 /** The tile and grid of an installation, or the reason why there is none. */
 const resolveTile = (
-  surface: Surface,
+  space: Space,
   installation: GridInstallation,
   catalog: BomCatalog,
 ): ResolvedTile | BomTileNotice => {
   const at = {
-    surfaceId: surface.id,
-    surfaceName: surface.name,
+    spaceId: space.id,
+    spaceName: space.name,
     installationId: installation.id,
   };
   const { tilePartId, gridId } = installation;
@@ -44,11 +44,11 @@ const resolveTile = (
     : { ...at, kind: "tileGridMismatch", partId: tilePartId };
 };
 
-const tileRow = (
+const tileItem = (
   { tile, grid }: ResolvedTile,
   { long, short, count }: BomTileSize,
   partLinks: PartLinks,
-): BomGridTileRow => ({
+): BomGridTileItem => ({
   kind: "gridTile",
   key: JSON.stringify(["gridTile", tile.id, long, short]),
   name: tile.name,
@@ -69,11 +69,11 @@ const tileRow = (
 
 type SeamRule = Extract<HardwareRule, { readonly kind: "seamConnector" }>;
 
-const hardwareRow = (
+const hardwareItem = (
   rule: SeamRule,
   seams: readonly BomSeam[],
   partLinks: PartLinks,
-): BomRow => {
+): BomItem => {
   const { item, perSeamCell, offset } = rule;
   return {
     kind: "hardware",
@@ -92,13 +92,13 @@ const hardwareRow = (
 
 /** Tiles and seam hardware of one installation. */
 export const installationContribution = (
-  surface: Surface,
+  space: Space,
   installation: GridInstallation,
   catalog: BomCatalog,
   partLinks: PartLinks,
 ): BomContribution => {
-  const resolved = resolveTile(surface, installation, catalog);
-  if ("kind" in resolved) return { rows: [], notices: [resolved] };
+  const resolved = resolveTile(space, installation, catalog);
+  if ("kind" in resolved) return { items: [], notices: [resolved] };
 
   const { tile, grid } = resolved;
   const tiling = splitIntoTiles(
@@ -110,17 +110,17 @@ export const installationContribution = (
   const rules = [...tile.hardware, ...(system?.hardware ?? [])];
   const seamRules = rules.filter((rule) => rule.kind === "seamConnector");
   return {
-    rows: [
-      ...tiling.tiles.map((size) => tileRow(resolved, size, partLinks)),
-      ...seamRules.map((rule) => hardwareRow(rule, tiling.seams, partLinks)),
+    items: [
+      ...tiling.tiles.map((size) => tileItem(resolved, size, partLinks)),
+      ...seamRules.map((rule) => hardwareItem(rule, tiling.seams, partLinks)),
     ],
     notices: [
       ...(tiling.isIncomplete
         ? [
             {
               kind: "noWholeCells" as const,
-              surfaceId: surface.id,
-              surfaceName: surface.name,
+              spaceId: space.id,
+              spaceName: space.name,
               installationId: installation.id,
             },
           ]

@@ -3,10 +3,10 @@ import {
   areaId,
   groupId,
   obstructionId,
-  surfaceId,
-  surfaceShapeId,
+  spaceId,
+  spaceTypeId,
 } from "@storagemaxxing/domain/Ids";
-import { groupScope, surfaceScope } from "@storagemaxxing/domain/Scope";
+import { groupScope, spaceScope } from "@storagemaxxing/domain/Scope";
 import { mmToUm } from "@storagemaxxing/geometry/Micrometres";
 import { applyCommand } from "../src/applyCommand";
 import { undo } from "../src/navigateHistory";
@@ -14,11 +14,11 @@ import {
   A,
   at,
   atLeast,
-  autoBoxes,
+  autoParts,
   B,
-  box,
-  boxesOf,
-  boxOf,
+  placed,
+  partsOf,
+  partOf,
   C,
   chest,
   CHEST,
@@ -29,59 +29,59 @@ import {
   rectMm,
   rule,
   run,
-  SHAPE,
+  SPACE_TYPE,
   size,
-  surfaceOf,
+  spaceOf,
   systems,
   VIEW,
 } from "./fixtures";
 
-describe("add a surface", () => {
-  test("adds a filled drawer with a shape that it shares", () => {
+describe("add a space", () => {
+  test("adds a filled drawer with a space type that it shares", () => {
     const { plan, effects } = run(filled(), {
-      kind: "addSurface",
+      kind: "addSpace",
       name: "Drawer 3",
-      surfaceKind: "drawer",
+      spaceKind: "drawer",
       groupId: CHEST,
-      shape: { kind: "existing", shapeId: SHAPE },
+      spaceType: { kind: "existing", spaceTypeId: SPACE_TYPE },
     });
-    const added = plan.project.surfaces[2];
+    const added = plan.project.spaces[2];
     expect(added).toMatchObject({
       name: "Drawer 3",
       kind: "drawer",
       groupId: CHEST,
-      shapeId: SHAPE,
+      spaceTypeId: SPACE_TYPE,
       obstructions: [],
     });
     expect(added.areas.map((area) => area.outline)).toEqual([
       rectMm(0, 0, 126, 84),
     ]);
-    expect(added.layout.placements.length).toBeGreaterThan(0);
-    expect(plan.project.surfaceShapes).toHaveLength(1);
-    expect(effects.surfaceEffects).toEqual([
+    expect(added.layout.placedParts.length).toBeGreaterThan(0);
+    expect(plan.project.spaceTypes).toHaveLength(1);
+    expect(effects.spaceEffects).toEqual([
       {
-        surfaceId: added.id,
+        spaceId: added.id,
         change: "added",
-        placementsAdded: added.layout.placements.length,
-        placementsRemoved: 0,
-        placementsMoved: 0,
+        placedPartsAdded: added.layout.placedParts.length,
+        placedPartsRemoved: 0,
+        placedPartsMoved: 0,
         gapAreaChanged: true,
       },
     ]);
   });
 
-  test("adds a counter with a new shape and no group", () => {
+  test("adds a counter with a new space type and no group", () => {
     const { plan } = run(filled(), {
-      kind: "addSurface",
+      kind: "addSpace",
       name: "Counter",
-      surfaceKind: "counter",
-      shape: { kind: "new", size: size(84, 42, 100) },
+      spaceKind: "counter",
+      spaceType: { kind: "new", size: size(84, 42, 100) },
     });
-    const added = plan.project.surfaces[2];
-    const shape = plan.project.surfaceShapes[1];
+    const added = plan.project.spaces[2];
+    const spaceType = plan.project.spaceTypes[1];
     expect(added).not.toHaveProperty("groupId");
-    expect(added.shapeId).toBe(shape.id);
-    expect(shape).toMatchObject({
+    expect(added.spaceTypeId).toBe(spaceType.id);
+    expect(spaceType).toMatchObject({
       outline: rectMm(0, 0, 84, 42),
       usableHeight: mmToUm(100),
     });
@@ -94,18 +94,21 @@ describe("add a surface", () => {
     ],
     [
       {
-        shape: { kind: "existing" as const, shapeId: surfaceShapeId("gone") },
+        spaceType: {
+          kind: "existing" as const,
+          spaceTypeId: spaceTypeId("gone"),
+        },
       },
-      { reason: "unknown-target", entity: "surfaceShape", id: "gone" },
+      { reason: "unknown-target", entity: "spaceType", id: "gone" },
     ],
   ])("refuses an unknown reference", (change, expected) => {
     const result = applyCommand(
       filled(),
       {
-        kind: "addSurface",
+        kind: "addSpace",
         name: "X",
-        surfaceKind: "drawer",
-        shape: { kind: "existing", shapeId: SHAPE },
+        spaceKind: "drawer",
+        spaceType: { kind: "existing", spaceTypeId: SPACE_TYPE },
         ...change,
       },
       context(0),
@@ -115,71 +118,69 @@ describe("add a surface", () => {
 });
 
 describe("resize", () => {
-  test("a surface that shares its shape gets its own shape", () => {
+  test("a space that shares its space type gets its own space type", () => {
     const start = filled();
     const { plan, effects } = run(start, {
-      kind: "resizeSurface",
-      surfaceId: A,
+      kind: "resizeSpace",
+      spaceId: A,
       size: size(210, 84),
     });
-    expect(plan.project.surfaceShapes).toHaveLength(2);
-    expect(surfaceOf(plan, "a").shapeId).not.toBe(SHAPE);
-    expect(surfaceOf(plan, "a").areas[0].outline).toEqual(
+    expect(plan.project.spaceTypes).toHaveLength(2);
+    expect(spaceOf(plan, "a").spaceTypeId).not.toBe(SPACE_TYPE);
+    expect(spaceOf(plan, "a").areas[0].outline).toEqual(rectMm(0, 0, 210, 84));
+    expect(spaceOf(plan, "a").layout.gridInstallations[0].extent).toEqual(
       rectMm(0, 0, 210, 84),
     );
-    expect(surfaceOf(plan, "a").layout.gridInstallations[0].extent).toEqual(
-      rectMm(0, 0, 210, 84),
-    );
-    expect(surfaceOf(plan, "b")).toEqual(surfaceOf(start, "b"));
-    expect(effects.surfaceEffects).toMatchObject([
-      { surfaceId: A, change: "resized", gapAreaChanged: true },
+    expect(spaceOf(plan, "b")).toEqual(spaceOf(start, "b"));
+    expect(effects.spaceEffects).toMatchObject([
+      { spaceId: A, change: "resized", gapAreaChanged: true },
     ]);
   });
 
-  test("a surface with its own shape keeps the shape ID", () => {
+  test("a space with its own space type keeps the space type ID", () => {
     const { plan } = run(filled(chest([drawer("a")])), {
-      kind: "resizeSurface",
-      surfaceId: A,
+      kind: "resizeSpace",
+      spaceId: A,
       size: size(84, 84),
     });
-    expect(plan.project.surfaceShapes.map((shape) => shape.id)).toEqual([
-      SHAPE,
+    expect(plan.project.spaceTypes.map((spaceType) => spaceType.id)).toEqual([
+      SPACE_TYPE,
     ]);
   });
 
-  test("a shared shape changes all its surfaces", () => {
+  test("a shared space type changes all its spaces", () => {
     const { plan, effects } = run(filled(), {
-      kind: "resizeShape",
-      shapeId: SHAPE,
+      kind: "resizeSpaceType",
+      spaceTypeId: SPACE_TYPE,
       size: size(84, 126, 20),
     });
-    expect(plan.project.surfaceShapes[0].usableHeight).toBe(mmToUm(20));
-    expect(plan.project.surfaces.map((s) => s.areas[0].outline)).toEqual([
+    expect(plan.project.spaceTypes[0].usableHeight).toBe(mmToUm(20));
+    expect(plan.project.spaces.map((s) => s.areas[0].outline)).toEqual([
       rectMm(0, 0, 84, 126),
       rectMm(0, 0, 84, 126),
     ]);
-    expect(effects.surfaceEffects.map((effect) => effect.change)).toEqual([
+    expect(effects.spaceEffects.map((effect) => effect.change)).toEqual([
       "resized",
       "resized",
     ]);
   });
 
-  test("a box of the user stays outside the smaller surface", () => {
+  test("a part of the user stays outside the smaller space", () => {
     const start = filled(
-      chest([drawer("a", [box("mine", "gridfinity-1x1x1", 84, 0)])]),
+      chest([drawer("a", [placed("mine", "gridfinity-1x1x1", 84, 0)])]),
     );
     const { plan, effects } = run(start, {
-      kind: "resizeSurface",
-      surfaceId: A,
+      kind: "resizeSpace",
+      spaceId: A,
       size: size(84, 84),
     });
-    expect(boxOf(plan, "mine")).toEqual(boxOf(start, "mine"));
+    expect(partOf(plan, "mine")).toEqual(partOf(start, "mine"));
     expect(effects.constraintEffects).toContainEqual({
       status: "conflict",
-      reason: "outside-surface",
-      target: { kind: "placement", placementId: boxOf(plan, "mine").id },
-      surfaceId: A,
-      placementIds: [boxOf(plan, "mine").id],
+      reason: "outside-space",
+      target: { kind: "placedPart", placedPartId: partOf(plan, "mine").id },
+      spaceId: A,
+      placedPartIds: [partOf(plan, "mine").id],
     });
   });
 
@@ -203,11 +204,11 @@ describe("resize", () => {
     ],
   ])("%s the areas at the edge", (_, next, outlines) => {
     const { plan } = run(divided, {
-      kind: "resizeSurface",
-      surfaceId: A,
+      kind: "resizeSpace",
+      spaceId: A,
       size: next,
     });
-    expect(surfaceOf(plan, "a").areas.map((area) => area.outline)).toEqual(
+    expect(spaceOf(plan, "a").areas.map((area) => area.outline)).toEqual(
       outlines,
     );
   });
@@ -216,20 +217,24 @@ describe("resize", () => {
     expect(
       applyCommand(
         divided,
-        { kind: "resizeSurface", surfaceId: A, size: size(42, 84) },
+        { kind: "resizeSpace", spaceId: A, size: size(42, 84) },
         context(0),
       ),
     ).toEqual({
       ok: false,
       reason: "area-would-disappear",
-      surfaceId: A,
+      spaceId: A,
       areaIds: [areaId("top"), areaId("low")],
     });
   });
 
   test.each([
-    { kind: "resizeSurface", surfaceId: A, size: size(126, 84) } as const,
-    { kind: "resizeShape", shapeId: SHAPE, size: size(126, 84) } as const,
+    { kind: "resizeSpace", spaceId: A, size: size(126, 84) } as const,
+    {
+      kind: "resizeSpaceType",
+      spaceTypeId: SPACE_TYPE,
+      size: size(126, 84),
+    } as const,
   ])("the same size is not a change ($kind)", (command) => {
     expect(applyCommand(filled(), command, context(0))).toEqual({
       ok: false,
@@ -238,26 +243,26 @@ describe("resize", () => {
   });
 });
 
-describe("rename and remove a surface", () => {
+describe("rename and remove a space", () => {
   test("a new name does not refill", () => {
     const project = chest();
     const { plan, effects } = run(planOf(project), {
-      kind: "renameSurface",
-      surfaceId: A,
+      kind: "renameSpace",
+      spaceId: A,
       name: "Screws",
     });
-    expect(surfaceOf(plan, "a")).toEqual({
-      ...project.surfaces[0],
+    expect(spaceOf(plan, "a")).toEqual({
+      ...project.spaces[0],
       name: "Screws",
     });
     expect(effects).toEqual({
-      surfaceEffects: [
+      spaceEffects: [
         {
-          surfaceId: A,
+          spaceId: A,
           change: "changed",
-          placementsAdded: 0,
-          placementsRemoved: 0,
-          placementsMoved: 0,
+          placedPartsAdded: 0,
+          placedPartsRemoved: 0,
+          placedPartsMoved: 0,
           gapAreaChanged: false,
         },
       ],
@@ -265,37 +270,37 @@ describe("rename and remove a surface", () => {
     });
   });
 
-  test("removes its rules and a shape that no surface uses", () => {
+  test("removes its rules and a space type that no space uses", () => {
     const start = filled(
       chest(
         [drawer("a"), drawer("b")],
         [
           rule("systems", systems("gridfinity")),
-          rule("surface", systems("gridfinity"), surfaceScope(A)),
+          rule("space", systems("gridfinity"), spaceScope(A)),
           rule("area", systems("gridfinity"), {
             kind: "area",
-            surfaceId: A,
+            spaceId: A,
             areaId: areaId("all"),
           }),
         ],
       ),
     );
-    const first = run(start, { kind: "removeSurface", surfaceId: A });
-    expect(first.plan.project.surfaces.map((s) => s.id)).toEqual([B]);
-    expect(first.plan.project.constraints).toHaveLength(1);
-    expect(first.plan.project.surfaceShapes).toHaveLength(1);
-    expect(first.effects.surfaceEffects).toMatchObject([
+    const first = run(start, { kind: "removeSpace", spaceId: A });
+    expect(first.plan.project.spaces.map((s) => s.id)).toEqual([B]);
+    expect(first.plan.project.rules).toHaveLength(1);
+    expect(first.plan.project.spaceTypes).toHaveLength(1);
+    expect(first.effects.spaceEffects).toMatchObject([
       {
-        surfaceId: A,
+        spaceId: A,
         change: "removed",
-        placementsRemoved: boxesOf(start, "a").length,
+        placedPartsRemoved: partsOf(start, "a").length,
       },
     ]);
-    const second = run(first.plan, { kind: "removeSurface", surfaceId: B });
-    expect(second.plan.project.surfaceShapes).toEqual([]);
+    const second = run(first.plan, { kind: "removeSpace", spaceId: B });
+    expect(second.plan.project.spaceTypes).toEqual([]);
   });
 
-  test("gives its count to the other surfaces of the rule", () => {
+  test("gives its count to the other spaces of the rule", () => {
     const start = filled(
       chest(
         [drawer("a"), drawer("b")],
@@ -306,25 +311,25 @@ describe("rename and remove a surface", () => {
       ),
     );
     const counted = (id: string, plan = start) =>
-      boxesOf(plan, id).filter(
+      partsOf(plan, id).filter(
         (item) => item.kind === "catalog" && item.partId === "gridfinity-3x1x2",
       ).length;
     expect([counted("a"), counted("b")]).toEqual([2, 0]);
-    const { plan } = run(start, { kind: "removeSurface", surfaceId: A });
+    const { plan } = run(start, { kind: "removeSpace", spaceId: A });
     expect(counted("b", plan)).toBe(2);
   });
 
-  test("refuses an unknown surface", () => {
+  test("refuses an unknown space", () => {
     expect(
       applyCommand(
         filled(),
-        { kind: "removeSurface", surfaceId: surfaceId("gone") },
+        { kind: "removeSpace", spaceId: spaceId("gone") },
         context(0),
       ),
     ).toEqual({
       ok: false,
       reason: "unknown-target",
-      entity: "surface",
+      entity: "space",
       id: "gone",
     });
   });
@@ -336,7 +341,7 @@ describe("groups", () => {
     const group = added.plan.project.groups[1];
     expect(group.name).toBe("Kitchen");
     expect(added.effects).toEqual({
-      surfaceEffects: [],
+      spaceEffects: [],
       constraintEffects: [],
     });
     const renamed = run(added.plan, {
@@ -357,41 +362,41 @@ describe("groups", () => {
     ),
   );
 
-  test("a removed group leaves its surfaces and takes its rules", () => {
+  test("a removed group leaves its spaces and takes its rules", () => {
     const { plan } = run(start, { kind: "removeGroup", groupId: CHEST });
     expect(plan.project.groups).toEqual([]);
-    expect(plan.project.constraints).toEqual([]);
-    expect(plan.project.surfaces.map((surface) => surface.id)).toEqual([A, B]);
-    expect(plan.project.surfaces[0]).not.toHaveProperty("groupId");
+    expect(plan.project.rules).toEqual([]);
+    expect(plan.project.spaces.map((space) => space.id)).toEqual([A, B]);
+    expect(plan.project.spaces[0]).not.toHaveProperty("groupId");
     // Without the Gridfinity rule, the other systems fill the drawers.
-    expect(boxesOf(plan, "a")).not.toEqual(boxesOf(start, "a"));
+    expect(partsOf(plan, "a")).not.toEqual(partsOf(start, "a"));
   });
 
-  test("a surface leaves its group and comes back", () => {
+  test("a space leaves its group and comes back", () => {
     const left = run(start, {
-      kind: "setSurfaceGroup",
-      surfaceId: A,
+      kind: "setSpaceGroup",
+      spaceId: A,
       groupId: null,
     });
-    expect(surfaceOf(left.plan, "a")).not.toHaveProperty("groupId");
-    expect(boxesOf(left.plan, "a")).not.toEqual(boxesOf(start, "a"));
-    expect(surfaceOf(left.plan, "b")).toEqual(surfaceOf(start, "b"));
+    expect(spaceOf(left.plan, "a")).not.toHaveProperty("groupId");
+    expect(partsOf(left.plan, "a")).not.toEqual(partsOf(start, "a"));
+    expect(spaceOf(left.plan, "b")).toEqual(spaceOf(start, "b"));
 
     const back = run(left.plan, {
-      kind: "setSurfaceGroup",
-      surfaceId: A,
+      kind: "setSpaceGroup",
+      spaceId: A,
       groupId: CHEST,
     });
-    expect(surfaceOf(back.plan, "a").groupId).toBe(CHEST);
+    expect(spaceOf(back.plan, "a").groupId).toBe(CHEST);
     expect(
-      boxesOf(back.plan, "a").every(
+      partsOf(back.plan, "a").every(
         (item) =>
           item.kind === "catalog" && item.partId.startsWith("gridfinity"),
       ),
     ).toBe(true);
 
     const undone = undo(back.plan, VIEW);
-    expect(undone.ok && surfaceOf(undone.plan, "a")).not.toHaveProperty(
+    expect(undone.ok && spaceOf(undone.plan, "a")).not.toHaveProperty(
       "groupId",
     );
   });
@@ -400,7 +405,7 @@ describe("groups", () => {
     expect(
       applyCommand(
         start,
-        { kind: "setSurfaceGroup", surfaceId: A, groupId: groupId("gone") },
+        { kind: "setSpaceGroup", spaceId: A, groupId: groupId("gone") },
         context(0),
       ),
     ).toEqual({
@@ -415,34 +420,34 @@ describe("groups", () => {
 describe("obstructions", () => {
   const added = run(filled(), {
     kind: "addObstruction",
-    surfaceId: A,
+    spaceId: A,
     name: "Slide",
     position: at(0, 0),
     width: mmToUm(42),
     depth: mmToUm(84),
   });
-  const [slide] = surfaceOf(added.plan, "a").obstructions;
+  const [slide] = spaceOf(added.plan, "a").obstructions;
   const covered = (x: number, plan = added.plan) =>
-    boxesOf(plan, "a").some((item) => item.position.x < mmToUm(x));
+    partsOf(plan, "a").some((item) => item.position.x < mmToUm(x));
 
-  test("keeps new boxes out of the region", () => {
+  test("keeps new parts out of the region", () => {
     expect(slide).toEqual({
       id: slide.id,
       name: "Slide",
       outline: rectMm(0, 0, 42, 84),
     });
     expect(covered(42)).toBe(false);
-    expect(surfaceOf(added.plan, "b")).toEqual(surfaceOf(filled(), "b"));
+    expect(spaceOf(added.plan, "b")).toEqual(spaceOf(filled(), "b"));
   });
 
   test("moves", () => {
     const { plan } = run(added.plan, {
       kind: "moveObstruction",
-      surfaceId: A,
+      spaceId: A,
       obstructionId: slide.id,
       position: at(84, 0),
     });
-    expect(surfaceOf(plan, "a").obstructions[0].outline).toEqual(
+    expect(spaceOf(plan, "a").obstructions[0].outline).toEqual(
       rectMm(84, 0, 42, 84),
     );
     expect(covered(42, plan)).toBe(true);
@@ -451,13 +456,13 @@ describe("obstructions", () => {
   test("changes its size and its height limit", () => {
     const limited = run(added.plan, {
       kind: "resizeObstruction",
-      surfaceId: A,
+      spaceId: A,
       obstructionId: slide.id,
       width: mmToUm(84),
       depth: mmToUm(84),
       maxAllowedHeight: mmToUm(10),
     });
-    expect(surfaceOf(limited.plan, "a").obstructions[0]).toEqual({
+    expect(spaceOf(limited.plan, "a").obstructions[0]).toEqual({
       ...slide,
       outline: rectMm(0, 0, 84, 84),
       maxAllowedHeight: mmToUm(10),
@@ -465,38 +470,38 @@ describe("obstructions", () => {
     expect(covered(42, limited.plan)).toBe(true);
     const blocked = run(limited.plan, {
       kind: "resizeObstruction",
-      surfaceId: A,
+      spaceId: A,
       obstructionId: slide.id,
       width: mmToUm(42),
       depth: mmToUm(84),
       maxAllowedHeight: null,
     });
-    expect(surfaceOf(blocked.plan, "a").obstructions).toEqual([slide]);
+    expect(spaceOf(blocked.plan, "a").obstructions).toEqual([slide]);
   });
 
   test("is removed", () => {
     const { plan } = run(added.plan, {
       kind: "removeObstruction",
-      surfaceId: A,
+      spaceId: A,
       obstructionId: slide.id,
     });
-    expect(surfaceOf(plan, "a").obstructions).toEqual([]);
+    expect(spaceOf(plan, "a").obstructions).toEqual([]);
     expect(covered(42, plan)).toBe(true);
   });
 
-  test("a box of the user stays and is reported", () => {
+  test("a part of the user stays and is reported", () => {
     const start = filled(
-      chest([drawer("a", [box("mine", "gridfinity-1x1x1", 0, 0)])]),
+      chest([drawer("a", [placed("mine", "gridfinity-1x1x1", 0, 0)])]),
     );
     const { plan, effects } = run(start, {
       kind: "addObstruction",
-      surfaceId: A,
+      spaceId: A,
       name: "Slide",
       position: at(0, 0),
       width: mmToUm(10),
       depth: mmToUm(10),
     });
-    expect(boxOf(plan, "mine")).toEqual(boxOf(start, "mine"));
+    expect(partOf(plan, "mine")).toEqual(partOf(start, "mine"));
     expect(effects.constraintEffects).toContainEqual(
       expect.objectContaining({ status: "conflict", reason: "obstructed" }),
     );
@@ -508,7 +513,7 @@ describe("obstructions", () => {
         filled(),
         {
           kind: "removeObstruction",
-          surfaceId: A,
+          spaceId: A,
           obstructionId: obstructionId("gone"),
         },
         context(0),
@@ -526,51 +531,49 @@ describe("copy a layout", () => {
   const source = filled(
     chest([
       drawer("a", [
-        { ...box("one", "gridfinity-1x1x1", 0, 0), label: "M3" },
-        box("two", "gridfinity-1x1x1", 42, 0),
+        { ...placed("one", "gridfinity-1x1x1", 0, 0), label: "M3" },
+        placed("two", "gridfinity-1x1x1", 42, 0),
       ]),
-      drawer("b", [box("old", "gridfinity-3x2x1", 0, 0)]),
+      drawer("b", [placed("old", "gridfinity-3x2x1", 0, 0)]),
       drawer("c"),
     ]),
   );
   const start = run(source, {
-    kind: "keepBoxesTogether",
-    placementIds: [boxOf(source, "one").id, boxOf(source, "two").id],
+    kind: "keepPartsTogether",
+    placedPartIds: [partOf(source, "one").id, partOf(source, "two").id],
   }).plan;
   const { plan, effects } = run(start, {
     kind: "copyLayout",
-    fromSurfaceId: A,
-    toSurfaceIds: [B, C],
+    fromSpaceId: A,
+    toSpaceIds: [B, C],
   });
   const looks = (id: string, from = plan) =>
-    boxesOf(from, id).map((item) => ({
+    partsOf(from, id).map((item) => ({
       ...item,
       id: "",
       origin: "",
-      constraints: { ...item.constraints, keepTogether: undefined },
+      settings: { ...item.settings, keepTogether: undefined },
     }));
 
-  test("puts each box and grid of the source on each target", () => {
+  test("puts each part and grid of the source on each target", () => {
     expect(looks("b")).toEqual(looks("a"));
     expect(looks("c")).toEqual(looks("a"));
     expect(
-      surfaceOf(plan, "b").layout.gridInstallations.map((g) => g.extent),
-    ).toEqual(
-      surfaceOf(plan, "a").layout.gridInstallations.map((g) => g.extent),
-    );
-    expect(surfaceOf(plan, "a")).toEqual(surfaceOf(start, "a"));
+      spaceOf(plan, "b").layout.gridInstallations.map((g) => g.extent),
+    ).toEqual(spaceOf(plan, "a").layout.gridInstallations.map((g) => g.extent));
+    expect(spaceOf(plan, "a")).toEqual(spaceOf(start, "a"));
     expect(effects.constraintEffects.map((e) => e.status)).not.toContain(
       "conflict",
     );
   });
 
-  test("gives new IDs to boxes and keep-together groups", () => {
-    const all = ["a", "b", "c"].flatMap((id) => boxesOf(plan, id));
+  test("gives new IDs to parts and keep-together groups", () => {
+    const all = ["a", "b", "c"].flatMap((id) => partsOf(plan, id));
     expect(new Set(all.map((item) => item.id)).size).toBe(all.length);
     const groups = ["a", "b", "c"].map((id) => [
       ...new Set(
-        boxesOf(plan, id).flatMap(
-          (item) => item.constraints.keepTogether?.groupId ?? [],
+        partsOf(plan, id).flatMap(
+          (item) => item.settings.keepTogether?.groupId ?? [],
         ),
       ),
     ]);
@@ -581,26 +584,26 @@ describe("copy a layout", () => {
   test("survives a refill", () => {
     const again = applyCommand(
       plan,
-      { kind: "refill", scope: { kind: "surface", surfaceId: B } },
+      { kind: "refill", scope: { kind: "space", spaceId: B } },
       context(50),
     );
     expect(again).toEqual({ ok: false, reason: "no-change" });
   });
 
-  test("keeps the positions on a smaller surface and reports conflicts", () => {
+  test("keeps the positions on a smaller space and reports conflicts", () => {
     const small = run(start, {
-      kind: "resizeSurface",
-      surfaceId: B,
+      kind: "resizeSpace",
+      spaceId: B,
       size: size(42, 84),
     }).plan;
     const copied = run(small, {
       kind: "copyLayout",
-      fromSurfaceId: A,
-      toSurfaceIds: [B],
+      fromSpaceId: A,
+      toSpaceIds: [B],
     });
     expect(looks("b", copied.plan)).toEqual(looks("a", copied.plan));
     expect(copied.effects.constraintEffects).toContainEqual(
-      expect.objectContaining({ reason: "outside-surface", surfaceId: B }),
+      expect.objectContaining({ reason: "outside-space", spaceId: B }),
     );
   });
 
@@ -612,28 +615,26 @@ describe("copy a layout", () => {
     const from = filled(chest([drawer("a", [], { areas }), drawer("b")]));
     const copied = run(from, {
       kind: "copyLayout",
-      fromSurfaceId: A,
-      toSurfaceIds: [B],
+      fromSpaceId: A,
+      toSpaceIds: [B],
     }).plan;
     const corners = (id: string) =>
-      surfaceOf(copied, id).layout.gridInstallations.map(
-        (grid) => grid.extent.x,
-      );
+      spaceOf(copied, id).layout.gridInstallations.map((grid) => grid.extent.x);
     expect(corners("a").toSorted()).toEqual([mmToUm(0), mmToUm(50)]);
     expect(corners("b").toSorted()).toEqual(corners("a").toSorted());
   });
 
-  test("refuses to copy a surface to itself", () => {
+  test("refuses to copy a space to itself", () => {
     expect(
       applyCommand(
         start,
-        { kind: "copyLayout", fromSurfaceId: A, toSurfaceIds: [B, A] },
+        { kind: "copyLayout", fromSpaceId: A, toSpaceIds: [B, A] },
         context(9),
       ),
-    ).toEqual({ ok: false, reason: "copy-to-itself", surfaceId: A });
+    ).toEqual({ ok: false, reason: "copy-to-itself", spaceId: A });
   });
 });
 
-test("fill adds boxes to the fixtures", () => {
-  expect(autoBoxes(filled(), "a").length).toBeGreaterThan(0);
+test("fill adds parts to the fixtures", () => {
+  expect(autoParts(filled(), "a").length).toBeGreaterThan(0);
 });

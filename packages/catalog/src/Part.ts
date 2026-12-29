@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { GridIdSchema, PortIdSchema } from "@storagemaxxing/domain/Ids";
 import { UmPointSchema } from "@storagemaxxing/domain/GridInstallation";
-import { RotationQuarterTurnsSchema } from "@storagemaxxing/domain/Placement";
+import { RotationQuarterTurnsSchema } from "@storagemaxxing/domain/PlacedPart";
 import { OutlineSchema } from "@storagemaxxing/geometry/Outline";
 import { catalogEntryShape } from "./catalogEntry";
 import { PositiveLengthSchema } from "./CatalogLength";
@@ -85,7 +85,7 @@ export const HolderPartSchema = z
 
 export type HolderPart = z.infer<typeof HolderPartSchema>;
 
-/** One item that the user places on a surface. */
+/** One item that the user places on a space. */
 export const PartSchema = z.discriminatedUnion("kind", [
   ContainerPartSchema,
   DividerPartSchema,

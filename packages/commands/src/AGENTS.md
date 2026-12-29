@@ -11,21 +11,21 @@ It does not calculate a BOM, save data, or read the clock.
 - `applyCommand` changes a plan. `undo`, `redo`, and `jumpToEvent` apply saved slices; they do not refill and do not add an event.
 - A failure has a typed reason and changes nothing. A command that changes nothing is the failure `no-change`. No function throws.
 - To add a command, add its schema to `PlanCommand.ts` and its handler to a `*Handlers.ts` file. A handler only edits the project. `applyCommand` does the refill, the validation, the effects, and the event.
-- The refill finds the affected surfaces from the data that a layout depends on (`affectedSurfaces.ts`), not from the command. Names, units, and links are not in that data. A handler sets `refill: "none"` only for a label or a color, so that other boxes do not move while the user types.
-- A "keep at least" rule also affects all surfaces of its scope, because its count is a total.
+- The refill finds the affected spaces from the data that a layout depends on (`affectedSpaces.ts`), not from the command. Names, units, and links are not in that data. A handler sets `refill: "none"` only for a label or a color, so that other parts do not move while the user types.
+- A "keep at least" rule also affects all spaces of its scope, because its count is a total.
 - `planEffects` compares two projects. Thus a command and its redo give the same effects.
-- `satisfied` is reported only for a hard systems rule or a "keep at least" rule that is in force on an affected surface and is not broken on any surface.
-- Fixed position prevents a move and a rotation. Fixed size prevents a swap to a different width, depth, or height. Fixed surface prevents a move to another surface. Remove and copy are possible, because the user names the box or the surface.
+- `satisfied` is reported only for a hard systems rule or a "keep at least" rule that is in force on an affected space and is not broken on any space.
+- Fixed position prevents a move and a rotation. Fixed size prevents a swap to a different width, depth, or height. Fixed space prevents a move to another space. Remove and copy are possible, because the user names the part or the space.
 - A resize that leaves no space for an area fails with `area-would-disappear`. It does not remove the area and its rules silently.
-- `copyLayout` replaces the boxes and grids of the target. All copied boxes get the origin `user`, so a refill keeps them. A grid keeps its origin, but all grids become grids of the user when one does not start at the corner of an area of the target. Connections and cable routes are not copied yet; the desk milestone must add them.
-- IDs come from `idSeed`: `seed.0` for an entity of a command, and `seed-0` for a box from fill.
+- `copyLayout` replaces the parts and grids of the target. All copied parts get the origin `user`, so a refill keeps them. A grid keeps its origin, but all grids become grids of the user when one does not start at the corner of an area of the target. Connections and cable routes are not copied yet; the desk milestone must add them.
+- IDs come from `idSeed`: `seed.0` for an entity of a command, and `seed-0` for a part from fill.
 - A length in a command is not more than 10 m, so that all sums and areas are exact.
 
 ## Type Ownership
 
 ```ts-exports
 Axis
-BoxPart
+PartChoice
 CommandByKind
 CommandContext
 CommandHandlers
@@ -39,20 +39,20 @@ PlanCommand
 PlanCommandSchema
 PlanEffects
 PlanFailure
-SurfaceSize
+SpaceSize
 TargetEntity
-allSurfaceIds
+allSpaceIds
 applyCommand
 areaHandlers
-boxHandlers
-changedSurfaces
+partHandlers
+changedSpaces
 copyLayoutHandler
-coversSurface
+coversSpace
 dissolveSmallGroups
 draftOf
-dropUnusedShape
+dropUnusedSpaceType
 failure
-findSurface
+findSpace
 fitAreas
 gridHandlers
 groupHandlers
@@ -60,7 +60,7 @@ hasSameSize
 joinRects
 jumpToEvent
 keepTogetherHandlers
-mapPlacements
+mapPlacedParts
 moveEdge
 newProjectIds
 obstructionHandlers
@@ -68,16 +68,16 @@ planEffects
 projectHandlers
 redo
 refillDraft
-refuseBoxPart
+refusePartChoice
 ruleHandlers
 sharedFields
 spanOf
-surfaceHandlers
+spaceHandlers
 undo
 unknownTarget
-updateSurface
+updateSpace
 withCountPartners
-withPlacements
+withPlacedParts
 withSpan
 withoutKeepTogether
 ```

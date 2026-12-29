@@ -1,27 +1,27 @@
 import {
   gridInstallationId,
   keepTogetherGroupId,
-  placementId,
+  placedPartId,
 } from "@storagemaxxing/domain/Ids";
-import type { Placement } from "@storagemaxxing/domain/Placement";
-import type { Layout, Surface } from "@storagemaxxing/domain/Planning";
+import type { PlacedPart } from "@storagemaxxing/domain/PlacedPart";
+import type { Layout, Space } from "@storagemaxxing/domain/Planning";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { draftOf, type CommandHandlers } from "./CommandHandler";
-import { dissolveSmallGroups, findSurface, updateSurface } from "./editProject";
+import { dissolveSmallGroups, findSpace, updateSpace } from "./editProject";
 import { failure, unknownTarget } from "./PlanFailure";
 
-const groupIdsOf = ({ placements }: Layout): readonly string[] => [
+const groupIdsOf = ({ placedParts }: Layout): readonly string[] => [
   ...new Set(
-    placements.flatMap((item) => item.constraints.keepTogether?.groupId ?? []),
+    placedParts.flatMap((item) => item.settings.keepTogether?.groupId ?? []),
   ),
 ];
 
 /**
  * A refill builds automatic grids again, each at the corner of an area. If the
- * areas of the target are different, a grid could move away from its boxes.
+ * areas of the target are different, a grid could move away from its parts.
  */
 const hasGridCorners = (
-  { areas }: Surface,
+  { areas }: Space,
   { gridInstallations }: Layout,
 ): boolean =>
   gridInstallations.every(({ extent }) =>
@@ -30,24 +30,24 @@ const hasGridCorners = (
     ),
   );
 
-const copyBox = (
-  box: Placement,
+const copyPart = (
+  part: PlacedPart,
   id: string,
   groupIds: ReadonlyMap<string, string>,
-): Placement => {
-  const { keepTogether } = box.constraints;
+): PlacedPart => {
+  const { keepTogether } = part.settings;
   const groupId =
     keepTogether === undefined ? undefined : groupIds.get(keepTogether.groupId);
   return {
-    ...box,
-    id: placementId(id),
+    ...part,
+    id: placedPartId(id),
     // A refill keeps the copy because it is a decision of the user.
     origin: "user",
     ...(groupId === undefined
       ? {}
       : {
-          constraints: {
-            ...box.constraints,
+          settings: {
+            ...part.settings,
             keepTogether: {
               groupId: keepTogetherGroupId(groupId),
               mode: "adjacent",
@@ -59,17 +59,17 @@ const copyBox = (
 
 const idCount = (layout: Layout): number =>
   layout.gridInstallations.length +
-  layout.placements.length +
+  layout.placedParts.length +
   groupIdsOf(layout).length;
 
 const copyTo = (
-  target: Surface,
+  target: Space,
   layout: Layout,
   ids: readonly string[],
-): Surface => {
-  const { gridInstallations, placements } = layout;
-  const boxIds = ids.slice(gridInstallations.length);
-  const newGroupIds = boxIds.slice(placements.length);
+): Space => {
+  const { gridInstallations, placedParts } = layout;
+  const partIds = ids.slice(gridInstallations.length);
+  const newGroupIds = partIds.slice(placedParts.length);
   const groupIds = new Map(
     groupIdsOf(layout).map((id, index) => [id, newGroupIds[index]] as const),
   );
@@ -81,8 +81,8 @@ const copyTo = (
         id: gridInstallationId(ids[index]),
         origin: hasGridCorners(target, layout) ? grid.origin : "user",
       })),
-      placements: placements.map((item, index) =>
-        copyBox(item, boxIds[index], groupIds),
+      placedParts: placedParts.map((item, index) =>
+        copyPart(item, partIds[index], groupIds),
       ),
       dividers: layout.dividers,
       connections: [],
@@ -92,20 +92,20 @@ const copyTo = (
 };
 
 export const copyLayoutHandler: Pick<CommandHandlers, "copyLayout"> = {
-  copyLayout: (project, { fromSurfaceId, toSurfaceIds }, { newIds }) => {
-    const source = findSurface(project, fromSurfaceId);
-    if (source === undefined) return unknownTarget("surface", fromSurfaceId);
-    const targets = [...new Set(toSurfaceIds)];
-    if (targets.includes(fromSurfaceId)) {
-      return failure({ reason: "copy-to-itself", surfaceId: fromSurfaceId });
+  copyLayout: (project, { fromSpaceId, toSpaceIds }, { newIds }) => {
+    const source = findSpace(project, fromSpaceId);
+    if (source === undefined) return unknownTarget("space", fromSpaceId);
+    const targets = [...new Set(toSpaceIds)];
+    if (targets.includes(fromSpaceId)) {
+      return failure({ reason: "copy-to-itself", spaceId: fromSpaceId });
     }
-    const unknown = targets.find((id) => !findSurface(project, id));
-    if (unknown !== undefined) return unknownTarget("surface", unknown);
+    const unknown = targets.find((id) => !findSpace(project, id));
+    if (unknown !== undefined) return unknownTarget("space", unknown);
     const count = idCount(source.layout);
     const ids = newIds(count * targets.length);
     const copied = targets.reduce<Project>(
       (current, id, index) =>
-        updateSurface(current, id, (target) =>
+        updateSpace(current, id, (target) =>
           copyTo(
             target,
             source.layout,

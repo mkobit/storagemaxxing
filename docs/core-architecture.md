@@ -74,25 +74,25 @@ flowchart TD
 
 - **Purpose:** Immutable data model, invariants, and pure scope/rule resolution for the terms in [domain-model.md](./domain-model.md).
 - **Key types and rules:**
-  - Planning hierarchy: `Project`, `Group`, `Surface`, `SurfaceShape`, `Area`, `Obstruction`.
-  - `Scope` discriminated union (`project` | `group` | `surface` | `area`) with nearest-scope resolution: `area > surface > group > project`.
-  - `Constraint`: hard or soft rule bound to a `Scope`. Covers allowed systems, keep-at-least counts, and placement rules.
-  - Layout entities: `Layout`, `GridInstallation`, `Placement`, `Connection`, `CableRoute`.
-  - `GridInstallation`: stores `gridId`, position, and extent on the surface (required by [domain-model.md](./domain-model.md)), plus an optional tile `partId` and a typed print-bed split strategy (`none` | `uniformGrid` with max tile cells | `custom`).
-  - `Placement`: discriminated union to make invalid states unrepresentable:
+  - Planning hierarchy: `Project`, `Group`, `Space`, `SpaceType`, `Area`, `Obstruction`.
+  - `Scope` discriminated union (`project` | `group` | `space` | `area`) with nearest-scope resolution: `area > space > group > project`.
+  - `Rule`: hard or soft rule bound to a `Scope`. Covers allowed systems and keep-at-least counts. Its `content` says what must be true. A setting of a placed part is not a rule.
+  - Layout entities: `Layout`, `GridInstallation`, `PlacedPart`, `Connection`, `CableRoute`.
+  - `GridInstallation`: stores `gridId`, position, and extent on the space (required by [domain-model.md](./domain-model.md)), plus an optional tile `partId` and a typed print-bed split strategy (`none` | `uniformGrid` with max tile cells | `custom`).
+  - `PlacedPart`: discriminated union to make invalid states unrepresentable:
     - `kind: "catalog"` with `partId` and optional `params: Readonly<Record<string, Micrometres | number | string>>` for parametric parts (validated against the part schema in `packages/catalog`).
     - `kind: "custom"` with explicit `width`, `depth`, and `height` in `Micrometres` for user-defined containers without a catalog part.
-    - Shared fields: position relative to the surface, rotation, optional user label, and optional `partColor`.
+    - Shared fields: position relative to the space, rotation, optional user label, and optional `partColor`.
   - Two independent colors: `sizeColor` (derived for drawing only) and `partColor` (set by the user, included in the BOM).
-  - Four independent placement constraints: `fixedPosition`, `fixedSize`, `fixedSurface`, and `keepTogether`.
-  - `keepTogether` MVP semantics: `mode: "adjacent"` for a group of two or more placements in the same area/surface (must share an edge). If satisfying adjacency conflicts with a `fixedPosition` placement or an `Obstruction`, `fill` keeps the fixed placement and obstruction intact and reports a constraint conflict effect.
+  - Four independent settings of a placed part: `fixedPosition`, `fixedSize`, `fixedSpace`, and `keepTogether`.
+  - `keepTogether` MVP semantics: `mode: "adjacent"` for a group of two or more placed parts in the same area/space (must share an edge). If satisfying adjacency conflicts with a `fixedPosition` placed part or an `Obstruction`, `fill` keeps the fixed part and the obstruction intact and reports a constraint conflict effect.
   - `Divider`: linear wall segment geometry (`start`, `end`, `thickness`, `height`) for partitioning areas.
   - `Holder`: plug clearance zone stored separately from the physical body rectangle.
   - `Connection` (two-port edge) and `CableRoute` (multi-hop path with bend radius, cable bundle diameter capacity, and typed hops: `device` | `channel` | `openSpan`).
   - `Gap`: reasons (`reserved`, `clearance`, `off-grid`, `too-small`, `free`) with strict precedence order:
     `reserved > clearance > free > off-grid > too-small`.
     Horizontal strips (`top`, `bottom`) own corner intersections so vertical strips (`left`, `right`) span only the interior height and zero area is ever double-counted.
-  - `Event`: unique `id`, optional `parentId`, command name and timestamp, compact `{ before, after }` snapshot-delta of affected state slices, per-surface effects, and per-constraint effects.
+  - `Event`: unique `id`, optional `parentId`, command name and timestamp, compact `{ before, after }` snapshot-delta of affected state slices, per-space effects, and per-constraint effects.
 - **Limits:** Pure types, validation, and small invariant helpers. No packing algorithms, no catalog data, no persistence, no React, no browser APIs.
 
 ### Layer 3: `packages/catalog` and `packages/project-file` (parallel)
@@ -103,10 +103,10 @@ flowchart TD
 - **Key types and rules:**
   - `System`, `Grid`, and `Part` discriminated union with four kinds: `Container`, `Divider`, `Channel`, and `Holder`.
   - Explicit `attribution` field on `System` and `Part` (`{ author, sourceUrl, license }`) so CC BY 4.0 attribution (`sm-34xl.1`) is testable.
-  - Parametric part specs with typed parameter schemas, default values, and min/max bounds. Provides the validation helper for `Placement.params` from `packages/domain` (returning explicit errors on out-of-bounds values and applying defaults when omitted).
+  - Parametric part specs with typed parameter schemas, default values, and min/max bounds. Provides the validation helper for `PlacedPart.params` from `packages/domain` (returning explicit errors on out-of-bounds values and applying defaults when omitted).
   - Explicit `clearancePerSide` field on parts and grids so every system uses one tolerance convention.
   - Declarative adjacency-hardware rules on `System` and `Part` (for example, `seamConnector` with `k - 1` per seam of `k` cells, `perimeterMount`, `wallIntersection` for T/X/L connectors) so `packages/bom` stays generic and contains no hardcoded system formulas.
-  - Default store/generator links that users can override per BOM line.
+  - Default store/generator links that users can override per BOM item.
   - License-safe built-in catalogs (`sm-34xl.1`). Do not copy code, SCAD, STL, meshes, or assets from:
     - `AndyLevesque/QuackWorks` / Underware 2.0 (`CC BY-NC-SA 4.0`, inconsistent snap header)
     - `pleite/Monokini` (`AGPL-3.0` and `CC BY-NC-SA 4.0`)
@@ -131,27 +131,27 @@ flowchart TD
 
 #### `packages/fill`
 
-- **Purpose:** Automatic container fill around locked placements, 100% surface gap classification, and layout-level system comparison.
+- **Purpose:** Automatic container fill around fixed parts, 100% gap classification, and layout-level system comparison.
 - **Key types and rules:**
-  - Respects all four independent placement constraints (`fixedPosition`, `fixedSize`, `fixedSurface`, `keepTogether`).
+  - Respects all four independent settings of a placed part (`fixedPosition`, `fixedSize`, `fixedSpace`, `keepTogether`).
   - Treats `Holder` plug clearance zones as collision and `clearance` gap regions, not as physical part area.
-  - Partitions every surface into parts and gaps with `0 µm²` unexplained area using the explicit precedence order (`reserved > clearance > free > off-grid > too-small`) and horizontal-owns-corner strip partitioning.
-  - Recomputes `too-small` vs `free` from the active allowed-system constraints whenever constraints or parts change.
-  - Provides pure system-comparison helper returning per-system metrics at `surface`, `group`, or `project` scope: `{ systemId, usedArea, clearanceArea, reservedArea, offGridArea, tooSmallArea, freeArea, partCount, capabilities, conflicts }`.
-- **Limits:** Container fill only. Dividing (`Divider` planners) and cable routing (`Channel` / `CableRoute` planners) will live in separate planner packages later. They will share surfaces, obstructions, grids, placements, and the BOM. No React, no browser APIs, no solver (`theme:solver`).
+  - Partitions every space into parts and gaps with `0 µm²` unexplained area using the explicit precedence order (`reserved > clearance > free > off-grid > too-small`) and horizontal-owns-corner strip partitioning.
+  - Recomputes `too-small` vs `free` from the active allowed-system rules whenever rules or parts change.
+  - Provides pure system-comparison helper returning per-system metrics at `space`, `group`, or `project` scope: `{ systemId, usedArea, clearanceArea, reservedArea, offGridArea, tooSmallArea, freeArea, partCount, capabilities, conflicts }`.
+- **Limits:** Container fill only. Dividing (`Divider` planners) and cable routing (`Channel` / `CableRoute` planners) will live in separate planner packages later. They will share spaces, obstructions, grids, placed parts, and the BOM. No React, no browser APIs, no solver (`theme:solver`).
 
 #### `packages/bom`
 
 - **Purpose:** Deterministic BOM calculation and cost comparison rollup from layouts and catalog data.
 - **Key types and rules:**
   - Always calculated on demand and never saved in the project file.
-  - Aggregates at `surface`, `group`, or `project` scope.
-  - Preserves `partColor` on BOM rows and ignores drawing-only `sizeColor`.
+  - Aggregates at `space`, `group`, or `project` scope.
+  - Preserves `partColor` on BOM items and ignores drawing-only `sizeColor`.
   - Applies user link overrides over catalog default links.
   - Evaluates declarative adjacency-hardware rules from `packages/catalog` over grid installations, seams, perimeters, and divider intersections (no hardcoded system formulas).
   - Tracks price status explicitly: `known`, `estimated`, or `unknown`.
   - Supports structured export data (for example CSV rows for print, buy, and cut lists).
-  - Provides pure cost-summary helper (`{ scope, knownTotal, estimatedTotal, unknownLineCount }`) to pair with `packages/fill` comparison metrics.
+  - Provides pure cost-summary helper (`{ scope, knownTotal, estimatedTotal, unknownItemCount, unknownPieceCount }`) to pair with `packages/fill` comparison metrics.
 - **Limits:** Read-only calculation. No persistence, no React, no browser APIs.
 
 ### Layer 5: `packages/commands`
@@ -159,7 +159,7 @@ flowchart TD
 - **Purpose:** Pure command boundary for all plan changes and history navigation.
 - **Key types and rules:**
   - Every state change is a plain immutable function that takes `(state, command)` and returns `{ plan, event, effects }`.
-  - `effects` reports the impact on every affected surface and every affected constraint.
+  - `effects` reports the impact on every affected space and every affected rule and setting.
   - Implements `undo`, `redo`, and `jumpToEvent` using each event's `{ before, after }` snapshot-delta over the linear history (capped at 200 events; a new command drops any undone tail).
   - Does not import `packages/bom` because BOM is read-only and never saved.
   - Single entry point shared by the web UI and, later, WebMCP tools (`sm-mol-0nyf`).
@@ -181,12 +181,12 @@ flowchart TD
 | 1   | Sub-eighth inch fractions break integer `µm` (`1/16 in = 1,587.5 µm`, `1/32 in = 793.75 µm`)   | `packages/geometry`                                     | Accepted rounding bounds on integer `Micrometres` (`±0.5 µm` at `1/16 in`, `±0.25 µm` at `1/32 in`); safe JS `number`, no `BigInt` |
 | 2   | Adjacency-derived BOM items have no schema slot                                                | `packages/catalog`, `packages/bom`                      | Declarative adjacency-hardware rules in `catalog`; generic evaluation pass in `bom`                                                |
 | 3   | `Connection` cannot model multi-hop cable routes, bend radius, or bundle capacity              | `packages/domain`                                       | `CableRoute` with typed hops (`device` \| `channel` \| `openSpan`), bend radius, and bundle diameter                               |
-| 4   | Parametric parts lack placement overrides                                                      | `packages/domain`, `packages/catalog`                   | Opaque `params` on `Placement` (`kind: "catalog"`) validated against typed schema/bounds/defaults in `catalog`                     |
+| 4   | Parametric parts lack overrides for each placed part                                           | `packages/domain`, `packages/catalog`                   | Opaque `params` on `PlacedPart` (`kind: "catalog"`) validated against typed schema/bounds/defaults in `catalog`                    |
 | 5   | `GridInstallation` references pitch only                                                       | `packages/domain`, `packages/bom`                       | Keeps `gridId`, position, and extent; adds optional tile `partId` and typed print-bed split strategy                               |
-| 6   | Non-rectangular outlines break `Rect` assumptions                                              | `packages/geometry`, `packages/domain`                  | `Outline` discriminated union (`Rect` now, polygon ready) for `SurfaceShape`, `Area`, `Obstruction`, and `Gap`                     |
+| 6   | Non-rectangular outlines break `Rect` assumptions                                              | `packages/geometry`, `packages/domain`                  | `Outline` discriminated union (`Rect` now, polygon ready) for `SpaceType`, `Area`, `Obstruction`, and `Gap`                        |
 | 7   | No gap precedence; corner off-grid strips double-count                                         | `packages/geometry`, `packages/domain`, `packages/fill` | Precedence `reserved > clearance > free > off-grid > too-small` with horizontal strips owning corners                              |
-| 8   | `too-small` vs `free` depends on active allowed-system constraints                             | `packages/fill`                                         | Recompute gap classification whenever allowed-system constraints or available parts change                                         |
-| 9   | `keepTogether` semantics are underspecified                                                    | `packages/domain`, `packages/fill`                      | MVP `mode: "adjacent"` (shared edge, 2+ placements); fixed placements and obstructions win on conflict                             |
+| 8   | `too-small` vs `free` depends on active allowed-system rules                                   | `packages/fill`                                         | Recompute gap classification whenever allowed-system rules or available parts change                                               |
+| 9   | `keepTogether` semantics are underspecified                                                    | `packages/domain`, `packages/fill`                      | MVP `mode: "adjacent"` (shared edge, 2+ placed parts); fixed placed parts and obstructions win on conflict                         |
 | 10  | `Divider` is a linear wall segment, not a box                                                  | `packages/domain`, `packages/catalog`                   | `Divider` kind with segment geometry (`start`, `end`, `thickness`, `height`)                                                       |
 | 11  | `Holder` plug clearance extends outside part body                                              | `packages/domain`, `packages/fill`                      | Separate `plugClearance` zone checked for collision and counted as `clearance` gap area, not part area                             |
 | 12  | Catalog tolerance convention is inconsistent (`gridfinity.ts` total vs `akromils.ts` per side) | `packages/catalog`                                      | Standardize on explicit `clearancePerSide` across every catalog part and grid definition                                           |
@@ -195,32 +195,34 @@ flowchart TD
 
 The owner reviewed the terms on 2026-12-28 (sm-nagj.7, sm-nagj.8).
 The [domain model](domain-model.md) has the result, and it is correct if another section of this document does not agree.
-The other sections and the code still use the old names until the follow-up beads change them.
-`Space` replaces `Surface`, and `SpaceType` replaces `SurfaceShape`. A `Base` is a placed part that other parts sit on.
+The code and the other sections use the new names, except `Area`, `Obstruction`, and `GridInstallation`. The follow-up beads replace these three, because their meaning also changes.
+The implementation plan and the audit at the end of this document are records, and they keep the old names.
+**Provisional:** a `Rule` has a `content`, not a second `rule`. `ConstraintEffect` and `ConstraintTarget` keep their names, because an effect can be about a rule, a setting, or a placed part, and "constraint" is the name of that family.
+A `Base` is a placed part that other parts sit on.
 New code must not assume that the outline of a space is a rectangle, although only rectangles have a schema now.
 A project saves a look for a part type, and a placed part can replace each item of it.
 Make these changes before `apps/web` saves a plan with the new packages, because each one changes the saved data:
 
-| Package        | Change                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `domain`       | One `Zone` replaces `Area` and `Obstruction`. Zones can be inside zones and do not need to cover the surface. `LayoutGrid` and `Base` replace `GridInstallation`. A part or a zone on a grid saves its cell on that grid, and only a loose part saves a position on the surface. Rules have limits, choices, and quantities, and "keep at least" has a total or a count for each surface. A fixed position is none, "prefer", or "must" |
-| `catalog`      | Each part lists the mounts that it permits, and the height offset that each mount adds, with its evidence. A custom container has its own clearance, and a grid around it does not change its size                                                                                                                                                                                                                                      |
-| `fill`         | Calculate the region of each rule from the zones, and keep an L-shaped region complete. Do not select a base from the number of tiles in the catalog. Apply height limits to the base and to the parts on it. Report how each quantity rule is met on each surface                                                                                                                                                                      |
-| `commands`     | Add, change, and remove a base. Refuse zones that conflict. Keep the IDs of zones when a base or a size changes                                                                                                                                                                                                                                                                                                                         |
-| `bom`          | Calculate tiles only for a base. Leave out the cells in a blocked region. A grid without a base has no warning                                                                                                                                                                                                                                                                                                                          |
-| `project-file` | Change the schema for snapshots, events, and shared links together                                                                                                                                                                                                                                                                                                                                                                      |
-| `store`        | Give the result of each rule, and test that supports and rules survive save, load, and undo                                                                                                                                                                                                                                                                                                                                             |
+| Package        | Change                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `domain`       | One `Zone` replaces `Area` and `Obstruction`. Zones can be inside zones and do not need to cover the space. `LayoutGrid` and `Base` replace `GridInstallation`. A part or a zone on a grid saves its cell on that grid, and only a loose part saves a position on the space. Rules have limits, choices, and quantities, and "keep at least" has a total or a count for each space. A fixed position is none, "prefer", or "must" |
+| `catalog`      | Each part lists the mounts that it permits, and the height offset that each mount adds, with its evidence. A custom container has its own clearance, and a grid around it does not change its size                                                                                                                                                                                                                                |
+| `fill`         | Calculate the region of each rule from the zones, and keep an L-shaped region complete. Do not select a base from the number of tiles in the catalog. Apply height limits to the base and to the parts on it. Report how each quantity rule is met on each space                                                                                                                                                                  |
+| `commands`     | Add, change, and remove a base. Refuse zones that conflict. Keep the IDs of zones when a base or a size changes                                                                                                                                                                                                                                                                                                                   |
+| `bom`          | Calculate tiles only for a base. Leave out the cells in a blocked region. A grid without a base has no warning                                                                                                                                                                                                                                                                                                                    |
+| `project-file` | Change the schema for snapshots, events, and shared links together                                                                                                                                                                                                                                                                                                                                                                |
+| `store`        | Give the result of each rule, and test that supports and rules survive save, load, and undo                                                                                                                                                                                                                                                                                                                                       |
 
 The inventory needs these changes, also before `apps/web` saves a plan:
 
-| Package        | Change                                                                                                                                                            |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `catalog`      | A system can have packs. A container has a size in cells that can be larger than its body, also when it is custom                                                 |
-| `domain`       | A project saves its inventory items and its imported systems                                                                                                      |
-| `project-file` | Read the import document: systems with parts and packs, inventory, and surfaces. Include the inventory and the imported systems in a saved plan and a shared link |
-| `commands`     | Import a document, change an inventory item, and correct the size of an imported part. Each one is one event. Refuse to add a part above its inventory count      |
-| `fill`         | Use no more of a part than the inventory has, across all surfaces. Report the left-over parts. This extends the present fill and needs no solver                  |
-| `bom`          | Count complete packs, without what the user has, and list the unused parts                                                                                        |
+| Package        | Change                                                                                                                                                          |
+| -------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `catalog`      | A system can have packs. A container has a size in cells that can be larger than its body, also when it is custom                                               |
+| `domain`       | A project saves its inventory items and its imported systems                                                                                                    |
+| `project-file` | Read the import document: systems with parts and packs, inventory, and spaces. Include the inventory and the imported systems in a saved plan and a shared link |
+| `commands`     | Import a document, change an inventory item, and correct the size of an imported part. Each one is one event. Refuse to add a part above its inventory count    |
+| `fill`         | Use no more of a part than the inventory has, across all spaces. Report the left-over parts. This extends the present fill and needs no solver                  |
+| `bom`          | Count complete packs, without what the user has, and list the unused parts                                                                                      |
 
 `domain` and `project-file` cannot import `catalog`, but a project must save its imported systems.
 Move the schemas of a system, a part, and a pack to `domain`. `catalog` keeps the built-in data and the lookups.
@@ -231,26 +233,26 @@ An independent review on 2026-12-28 tested this design with concrete cases (sm-t
 If this section and an earlier package section do not agree, this section is correct.
 The items marked **provisional** are choices of the agent that the owner has not confirmed.
 
-### Boxes and refill
+### Parts and refill
 
-- Each `Placement` has an `origin`: `auto` for a box from fill, or `user` for a box that the user added, moved, rotated, or swapped.
-- A refill keeps each box that has the origin `user`, a placement constraint, a label, or a part color. It replaces only the other boxes. **Provisional:** an edit of the user survives a refill without a lock.
-- Fill does not change a box that it keeps, and it does not move a box to another surface.
-- Boxes that the refill keeps can overlap each other, cover an obstruction, or go past the surface. They stay, and the result reports a conflict.
-- Each command that changes a surface, a rule, or a box refills the affected surfaces.
+- Each `PlacedPart` has an `origin`: `auto` for a part from fill, or `user` for a part that the user added, moved, rotated, or swapped.
+- A refill keeps each part that has the origin `user`, a setting, a label, or a part color. It replaces only the other parts. **Provisional:** an edit of the user survives a refill without a lock.
+- Fill does not change a part that it keeps, and it does not move a part to another space.
+- Parts that the refill keeps can overlap each other, cover an obstruction, or go past the space. They stay, and the result reports a conflict.
+- Each command that changes a space, a rule, or a part refills the affected spaces.
 
 ### IDs and time
 
 - Pure functions do not make random IDs or read the clock. The caller gives each command an `eventId`, a `timestamp`, and an `idSeed`.
-- Fill keeps the ID of an old box if the part, parameters, position, and rotation are the same. It makes other IDs from the seed. A seed gives short IDs, because long IDs make a shared link about three times longer.
+- Fill keeps the ID of an old part if the part, parameters, position, and rotation are the same. It makes other IDs from the seed. A seed gives short IDs, because long IDs make a shared link about three times longer.
 
 ### Position and footprint
 
-- `Placement.position` is the minimum corner of the rotated nominal footprint, which is the body plus its clearance.
+- `PlacedPart.position` is the minimum corner of the rotated nominal footprint, which is the body plus its clearance.
 - Collision and "keep together" use the nominal footprint. Used area is the body. The difference is a clearance gap.
-- `GridInstallation` has only an `extent`, relative to the surface. It has no second position.
+- `GridInstallation` has only an `extent`, relative to the space. It has no second position.
 - **Provisional:** fill puts a new grid at the corner of the area, so an off-grid strip is at the right side and the back.
-- **Provisional:** each `GridInstallation` has an `origin`, as a `Placement` has. A refill keeps a grid of the user and a grid with a custom split. It builds the other grids again, so a change of system or drawer size also changes the grid. A grid that stays at the same corner keeps its ID, tile, and split. A kept box that needs a grid always gets one, if no other grid is in its way.
+- **Provisional:** each `GridInstallation` has an `origin`, as a `PlacedPart` has. A refill keeps a grid of the user and a grid with a custom split. It builds the other grids again, so a change of system or drawer size also changes the grid. A grid that stays at the same corner keeps its ID, tile, and split. A kept part that needs a grid always gets one, if no other grid is in its way.
 - **Provisional:** a new grid gets the tile of the catalog if there is only one for that grid, for example the thin Gridfinity baseplate. For openGrid the user selects a board. Without a split, the BOM shows one tile for the complete grid.
 
 ### Rules
@@ -261,7 +263,7 @@ The items marked **provisional** are choices of the agent that the owner has not
 
 ### Reasons for a gap
 
-Find these regions on the complete empty region, before you divide it into rectangles. A division into strips can hide a space that fits a box.
+Find these regions on the complete empty region, before you divide it into rectangles. A division into strips can hide a region that fits a part.
 
 1. **Reserved:** an obstruction blocks all allowed parts. Where height limits overlap, the lowest limit applies. If a low part can go there, the region is not reserved.
 2. **Clearance:** the clearance of a part or a holder.
@@ -269,27 +271,27 @@ Find these regions on the complete empty region, before you divide it into recta
 4. **Off grid:** no allowed part can go there, and the region is outside the full cells of the grid.
 5. **Too small:** all other space.
 
-### Areas and surfaces
+### Areas and spaces
 
-- The areas of a surface do not overlap, and together they cover the surface. **Provisional:** a part is in one area and cannot cross its edge.
-- A single area always has the outline of the shape. After a resize, areas and grids are cut or extended. A kept box that is outside the surface stays and is reported.
-- **Provisional:** when the user divides an area, the first part keeps the ID and the rules, and the new part has no rules of its own. An edge moves for each area that has it, so the areas always cover the surface.
-- `Surface.groupId` is the only record of membership. A group does not have a list of surfaces. **Provisional:** a surface has zero or one group. When the user removes a group, its surfaces stay and have no group. The order in the project is the order of the drawers.
+- The areas of a space do not overlap, and together they cover the space. **Provisional:** a part is in one area and cannot cross its edge.
+- A single area always has the outline of the space type. After a resize, areas and grids are cut or extended. A kept part that is outside the space stays and is reported.
+- **Provisional:** when the user divides an area, the first part keeps the ID and the rules, and the new part has no rules of its own. An edge moves for each area that has it, so the areas always cover the space.
+- `Space.groupId` is the only record of membership. A group does not have a list of spaces. **Provisional:** a space has zero or one group. When the user removes a group, its spaces stay and have no group. The order in the project is the order of the drawers.
 - `validateProject` reports duplicate IDs, missing references, and incorrect areas. It is pure and does not repair data.
 
 ### Effects and events
 
-- The target of a constraint effect is a scoped rule, a placement with one constraint, or a keep-together group. The effect has a reason code, the surface, the placements, and, if it is known, the region.
-- A surface effect also says if the surface was added, removed, or resized.
+- The target of a constraint effect is a scoped rule, a placed part with one setting, or a keep-together group. The effect has a reason code, the space, the placed parts, and, if it is known, the region.
+- A space effect also says if the space was added, removed, or resized.
 - An event slice contains only the entities that changed, by ID, and the order if the order changed. A value of `null` means that the entity did not exist.
-- With one changed drawer of 28 boxes in each event, 200 events use about 2.6 MB. Save to IndexedDB only. Local storage is too small.
+- With one changed drawer of 28 parts in each event, 200 events use about 2.6 MB. Save to IndexedDB only. Local storage is too small.
 - The history type, its cursor, and the limit of 200 events are in `packages/domain`, because `commands` and `project-file` both use them.
 
 ### BOM and comparison
 
 - `Project.partLinks` holds the links that the user replaced.
-- A grid tile has one BOM row for each tile size. A custom container has a row with its dimensions and an unknown price.
-- Comparison also returns the approximate capacity, the used height, and the capabilities. For the comparison, the compared system replaces the allowed-systems rule. Kept boxes from other systems stay and are counted separately.
+- A grid tile has one BOM item for each tile size. A custom container has a BOM item with its dimensions and an unknown price.
+- Comparison also returns the approximate capacity, the used height, and the capabilities. For the comparison, the compared system replaces the allowed-systems rule. Kept parts from other systems stay and are counted separately.
 - **Provisional:** fill and comparison do not use `illustrative` parts unless the caller asks for them. All current openGrid bins are illustrative.
 
 ### Later milestones

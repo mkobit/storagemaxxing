@@ -2,17 +2,17 @@
 
 ## Responsibility
 
-This package fills surfaces with containers, gives one reason for each empty region, and compares storage systems. It contains pure functions only. The caller supplies the catalog data and the ID seed.
+This package fills spaces with containers, gives one reason for each empty region, and compares storage systems. It contains pure functions only. The caller supplies the catalog data and the ID seed.
 
 It does not divide areas, route channels, apply holder plug clearance, optimize, or calculate a BOM.
 
 ## Rules
 
-- The entry points are `fillSurface`, `fillScope`, `fillSurfaceList`, `surfaceGaps`, `layoutEffects` (in `Fill.ts`), and `compareSystems` (in `Compare.ts`).
-- A refill keeps each box for which `isKeptOnRefill` is true, unchanged. Problems of kept boxes are effects, not repairs.
-- The mix rule: for each system in the order of preference, put one box of each size from the largest to the smallest, and repeat until no box fits. For one size, the tallest part goes first.
-- An area gets a new grid only when a box uses it, also when that box is a kept box. The grid starts at the corner of the area. One area does not get two overlapping grids.
-- Fill keeps each grid for which `isGridKeptOnRefill` is true, and builds the other grids again. Comparison also removes the grids of other systems that no kept box uses.
+- The entry points are `fillSpace`, `fillScope`, `fillSpaceList`, `spaceGaps`, `layoutEffects` (in `Fill.ts`), and `compareSystems` (in `Compare.ts`).
+- A refill keeps each part for which `isKeptOnRefill` is true, unchanged. Problems of kept parts are effects, not repairs.
+- The mix rule: for each system in the order of preference, put one part of each size from the largest to the smallest, and repeat until no part fits. For one size, the tallest part goes first.
+- An area gets a new grid only when a part uses it, also when that part is a kept part. The grid starts at the corner of the area. One area does not get two overlapping grids.
+- Fill keeps each grid for which `isGridKeptOnRefill` is true, and builds the other grids again. Comparison also removes the grids of other systems that no kept part uses.
 - Gap reasons come from maximal empty rectangles (`splitFree`), not from a division into strips.
 - `FillBox` is the internal rectangle. It avoids schema validation in the inner loops.
 
@@ -31,22 +31,22 @@ PackState
 PartDemand
 PartVariant
 PlanGrid
-ResolvedBox
+ResolvedPart
 ResolvedLayout
 ScopeFill
 Spot
-SurfaceFill
-SurfaceModel
+SpaceFill
+SpaceModel
 SystemCapabilities
 SystemComparison
-UnresolvedPlacement
+UnresolvedPlacedPart
 VariantCells
 allowedContainers
 areaContext
 areaDemands
 blockingCount
 boxArea
-boxConflicts
+partConflicts
 boxContains
 boxesOverlap
 clipBox
@@ -55,8 +55,8 @@ countEffects
 createPackState
 fillLayout
 fillScope
-fillSurface
-fillSurfaceList
+fillSpace
+fillSpaceList
 firstSpot
 fullCells
 gapsOf
@@ -66,14 +66,14 @@ latticesFor
 layoutEffects
 layoutGaps
 maximalEmptyBoxes
-modelSurface
+modelSpace
 newIds
 packArea
 reachableBoxes
-resolveBoxes
+resolveParts
 sharesEdge
 splitFree
-surfaceGaps
+spaceGaps
 systemCapabilities
 takeBoxes
 toFillBox

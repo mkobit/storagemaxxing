@@ -7,7 +7,7 @@ import { OutlineSchema, type Rect } from "@storagemaxxing/geometry/Outline";
 import { GridIdSchema, GridInstallationIdSchema, PartIdSchema } from "./Ids";
 import { OriginSchema } from "./Origin";
 
-/** Exact 2D coordinate in integer {@link Micrometres}, relative to a surface origin. */
+/** Exact 2D coordinate in integer {@link Micrometres}, relative to a space origin. */
 export const UmPointSchema = z
   .object({
     x: MicrometresSchema,
@@ -45,14 +45,14 @@ export const PrintBedSplitStrategySchema = z.discriminatedUnion("kind", [
 
 export type PrintBedSplitStrategy = z.infer<typeof PrintBedSplitStrategySchema>;
 
-/** Optional grid mounted on a rectangle of a surface. */
+/** Optional grid mounted on a rectangle of a space. */
 export const GridInstallationSchema = z
   .object({
     id: GridInstallationIdSchema,
     /** `auto`: from fill. `user`: added, moved, or resized by the user. */
     origin: OriginSchema,
     gridId: GridIdSchema,
-    /** Relative to the surface. */
+    /** Relative to the space. */
     extent: GridRectSchema,
     tilePartId: PartIdSchema.optional(),
     splitStrategy: PrintBedSplitStrategySchema,
