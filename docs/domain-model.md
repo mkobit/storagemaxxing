@@ -48,7 +48,7 @@ A type describes something once. An instance is one use of it.
 | ----------------------------- | ------------------------- | ---------------------------------- | ------------------------------------------ |
 | Space type: STORKLINTA drawer | Drawer 1, 2, and 3        | Shape, height                      | Name, zones, rules, parts in it            |
 | Part: Gridfinity bin 1 × 1    | Each placed 1 × 1 bin     | Size, system, how it mounts, price | Position, rotation, pin, label, real color |
-| Part: Gridfinity baseplate    | The baseplate in a drawer | Grid, thickness, how it mounts     | Position, size in cells, largest tile      |
+| Part: Gridfinity baseplate    | The baseplate in a drawer | Grid, thickness, how it mounts     | Position, size in cells, largest plate     |
 
 The other objects support these four. A project and a group contain spaces. A system and a pack contain parts.
 The inventory connects a type to a number. An import gives the project several types at one time, and how many instances of each type it can use.
@@ -146,7 +146,7 @@ classDiagram
 ```
 
 - **Saved:** projects, groups, spaces, shapes, zones, rules, grids in a layout, bases, placed parts, inventory items, imported systems, and events.
-- **Calculated:** unused area, BOM items, tiles, conflicts, the height offset of a base, left-over parts, and the result of each rule.
+- **Calculated:** unused area, BOM items, plates, conflicts, the height offset of a base, left-over parts, and the result of each rule.
 - **Catalog:** systems, parts, packs, grids, and mounts. The user cannot edit the built-in catalog, but can import a system into a project.
 
 A space can have any shape: a square, a rectangle, an L, or another outline.
@@ -168,7 +168,8 @@ The rules make the difference, and the zone has no kind.
 | Gridfinity on the left        | Use Gridfinity                       |
 | A free region for loose tools | Leave open                           |
 
-- A zone can be inside another zone. Zones do not need to cover the space.
+- A zone can be inside another zone, beside it, or behind it. Zones do not need to cover the space.
+- On the screen, a system, a height limit, "blocked", and "leave open" are choices in "Add a rule". They are not separate actions of a zone.
 - The space is the outermost region. A part that is in no zone follows the rules of the space.
 - A zone that has only a height limit can overlap all other zones.
 - Two zones on the same support that have a choice rule must be apart, or one must be fully inside the other. The app refuses other overlaps and says which zones conflict.
@@ -184,7 +185,7 @@ A grid, a base, and a mount answer three different questions: where can a part a
 ```text
 Drawer
 └─ Zone "Left": use Gridfinity
-   └─ Base: thin baseplate, tiles of 6 × 6 cells or smaller
+   └─ Base: thin baseplate, plates of 6 × 6 cells or smaller
       └─ Zones on the base: bins and their rules
 ```
 
@@ -195,8 +196,10 @@ Drawer
 | Gridfinity bins on baseplates         | 42 mm | Baseplate      | On base |
 | A holder with a snap below a desk     | 28 mm | openGrid board | On base |
 
-- When a zone uses Gridfinity, the app adds a baseplate by default. The user can select the type of baseplate, the largest tile that the printer can make, or "align only".
-- "Align only" has no base, so the BOM has no tiles and no warning.
+- When a zone uses Gridfinity, the app adds a baseplate by default. The user can select the type of baseplate, the largest plate that the printer can make, or "align only".
+- A base is one continuous grid that is made of one or more plates. The app calculates the plates from the largest plate. A part can go across two plates of one base.
+- A base groups the parts that sit on it: the user selects it and moves it with its parts. Two grids that do not align are two bases.
+- "Align only" has no base, so the BOM has no plates and no warning.
 - A space can have several bases, and one base can be below several zones. Bases do not overlap.
 - A base does not go into a region that is blocked. It keeps its grid and leaves out those cells.
 - A mount names the grid or the base that it needs. The same pitch does not prove that a part fits: openGrid Full and Lite boards need different snaps.
@@ -252,6 +255,8 @@ All 50 fit, because eight bins of 3 in are exactly 24 in.
 With a blocked strip of 1 mm at the right edge, 35 fit.
 
 ## Rules
+
+A rule does not need a zone. It can apply to a zone, a space, a group, or the project, and the app shows where each rule comes from.
 
 | Rule type | Rules                             | If more than one applies                                                           |
 | --------- | --------------------------------- | ---------------------------------------------------------------------------------- |
