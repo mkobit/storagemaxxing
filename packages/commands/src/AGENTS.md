@@ -12,7 +12,7 @@ It does not calculate a BOM, save data, or read the clock.
 - A failure has a typed reason and changes nothing. A command that changes nothing is the failure `no-change`. No function throws.
 - To add a command, add its schema to `PlanCommand.ts` and its handler to a `*Handlers.ts` file. A handler only edits the project. `applyCommand` does the refill, the validation, the effects, and the event.
 - The refill finds the affected spaces from the data that a layout depends on (`affectedSpaces.ts`), not from the command. Names, units, and links are not in that data. A handler sets `refill: "none"` only for a label or a color, so that other parts do not move while the user types.
-- A "keep at least" rule also affects all spaces of its scope, because its count is a total.
+- A "keep at least" rule with a total also affects all spaces of its scope. A rule with a count for each space does not.
 - `planEffects` compares two projects. Thus a command and its redo give the same effects.
 - `satisfied` is reported only for a hard systems rule or a "keep at least" rule, and not for a maximum height or "leave open", that is in force on an affected space and is not broken on any space.
 - A move by hand sets the fixed position to `prefer`. Only `setPartPinned` sets `must`, and it also releases it. `must` prevents a move, a rotation, and a swap. Fixed size prevents a swap to a different width, depth, or height. Fixed space prevents a move to another space. Remove and copy are possible, because the user names the part or the space.

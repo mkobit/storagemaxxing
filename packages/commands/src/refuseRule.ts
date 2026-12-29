@@ -4,7 +4,11 @@ import {
 } from "@storagemaxxing/catalog/catalogLookup";
 import type { Project } from "@storagemaxxing/domain/Project";
 import { hasScopeTarget } from "@storagemaxxing/domain/ProjectValidation";
-import { canBeSoft, type Rule } from "@storagemaxxing/domain/Rules";
+import {
+  canBeSoft,
+  canCountHere,
+  type Rule,
+} from "@storagemaxxing/domain/Rules";
 import type { FillCatalog } from "@storagemaxxing/fill/FillInput";
 import { failure, type PlanFailure } from "./PlanFailure";
 
@@ -42,6 +46,9 @@ export const refuseRule = (
   const { scope, strength, content } = rule;
   if (!hasScopeTarget(project, scope)) {
     return failure({ reason: "unknown-scope", scope });
+  }
+  if (!canCountHere(rule)) {
+    return failure({ reason: "per-space-not-allowed", scope });
   }
   return strength === "soft" && !canBeSoft(content)
     ? failure({ reason: "always-hard", ruleKind: content.kind })

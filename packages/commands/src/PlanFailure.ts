@@ -90,6 +90,8 @@ type FailureDetail =
       readonly reason: "always-hard";
       readonly ruleKind: RuleContent["kind"];
     }
+  /** A count in each space is only for a project or a group. */
+  | { readonly reason: "per-space-not-allowed"; readonly scope: Scope }
   /** `needed` is the number of placed parts that the command would give. */
   | {
       readonly reason: "above-inventory-count";

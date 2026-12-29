@@ -134,9 +134,10 @@ describe("keep at least", () => {
     kind: "keepAtLeast",
     partId: partId("bin"),
     count,
+    per: "total",
   });
 
-  test("each scope and strength has its own total; the later rule wins", () => {
+  test("all of them apply, also two rules of one scope", () => {
     const chest = groupScope(groupId("chest"));
     const one = spaceScope(spaceId("a"));
     const totals = listKeepAtLeastTotals([
@@ -150,6 +151,7 @@ describe("keep at least", () => {
       totals.map((c) => [c.id, c.scope.kind, c.content.count]).toSorted(),
     ).toEqual([
       ["chest-new", "group", 4],
+      ["chest-old", "group", 2],
       ["chest-soft", "group", 9],
       ["drawer", "space", 1],
     ]);

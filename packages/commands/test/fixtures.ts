@@ -151,10 +151,15 @@ export const systems = (...ids: readonly string[]): RuleContent => ({
   systemIds: ids.map((id) => systemId(id)),
 });
 
-export const atLeast = (count: number, name: string): RuleContent => ({
+export const atLeast = (
+  count: number,
+  name: string,
+  per: "total" | "space" = "total",
+): RuleContent => ({
   kind: "keepAtLeast",
   partId: partId(name),
   count,
+  per,
 });
 
 /** A chest that permits only Gridfinity. Its parts are not refilled yet. */

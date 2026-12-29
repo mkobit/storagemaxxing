@@ -18,6 +18,10 @@ import {
 } from "@storagemaxxing/fill/Compare";
 import { layoutEffects, spaceGaps } from "@storagemaxxing/fill/Fill";
 import type { FillCatalog } from "@storagemaxxing/fill/FillInput";
+import {
+  quantityResults,
+  type QuantityResult,
+} from "@storagemaxxing/fill/KeepCounts";
 import { cacheByProject } from "./resultCache";
 
 /** A space, a group, or the project. */
@@ -47,6 +51,11 @@ export type PlanViews = {
     project: Project,
     scope: ViewScope,
   ) => readonly ConstraintEffect[];
+  /** Each quantity rule on the scope, also when it is met. */
+  readonly quantities: (
+    project: Project,
+    scope: ViewScope,
+  ) => readonly QuantityResult[];
   /** Without `systemIds`, compare the built-in and the imported systems. */
   readonly comparison: (
     project: Project,
@@ -86,6 +95,7 @@ export const createPlanViews = ({
   const costs = cacheByProject<BomCostSummary>();
   const gapLists = cacheByProject<readonly SpaceGaps[]>();
   const conflictLists = cacheByProject<readonly ConstraintEffect[]>();
+  const quantityLists = cacheByProject<readonly QuantityResult[]>();
   const comparisons = cacheByProject<readonly SystemComparison[]>();
   const catalogOf = (project: Project) => projectCatalog(project, catalog);
 
@@ -114,6 +124,14 @@ export const createPlanViews = ({
     conflicts: (project, scope) =>
       conflictLists(project, scopeKey(scope), () =>
         layoutEffects(project, spaceIdsIn(project, scope), catalogOf(project)),
+      ),
+    quantities: (project, scope) =>
+      quantityLists(project, scopeKey(scope), () =>
+        quantityResults(
+          project,
+          spaceIdsIn(project, scope),
+          catalogOf(project),
+        ),
       ),
     comparison: (project, scope, systemIds) =>
       comparisons(

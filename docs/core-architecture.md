@@ -279,8 +279,11 @@ The items marked **provisional** are choices of the agent that the owner has not
 ### Rules
 
 - Hard and soft rules are resolved separately. A hard allowed-systems rule sets which systems are possible. A soft rule only sets which of them fill tries first. It never excludes a system.
-- If two rules of the same kind and strength have the same scope, the later one wins.
-- **Provisional:** "keep at least" is a total for its scope. A rule for a chest means a total for the chest, and not a number for each drawer. Fill supplies the drawers in their order.
+- If two choice rules of the same kind and strength have the same scope, the later one wins. All quantity rules apply together, also with the same scope.
+- "Keep at least" counts in total or in each space (`per`). For a total, fill supplies the drawers in their order. A count for each space is refused on a space or a zone with `per-space-not-allowed`.
+- `quantityResults` gives the parts that count for each quantity rule, by space, also when the rule is met and also for a space that has none. It is a calculated view (`quantities` in `store`), so an event does not save it.
+- **Provisional:** a count for each space that is not met gives one effect for each drawer that has too few parts. An effect names only a drawer that the change affects.
+- **Provisional:** a part that goes partly outside the drawer still counts for the drawer, because the conflict `outside-space` reports it.
 
 ### Reasons for a gap
 
@@ -303,7 +306,7 @@ Find these regions on the complete empty region, before you divide it into recta
 - After a resize of the space, a zone edge that touches the edge of the space stays on it. A zone with only a height limit keeps its size and position. **Provisional:** a zone that goes outside the space stays and is reported, and a resize that leaves nothing of another zone is refused.
 - **Provisional:** when the user splits a zone, the first part keeps the ID and the rules, and the new part has no rules of its own. An edge moves for each zone that has it, but the edge of a zone with only a height limit moves by itself.
 - **Provisional:** to move or remove a zone does not change the zones inside it.
-- **Provisional:** a part counts for each zone that contains its corner, so "keep at least" does not yet use the full footprint.
+- A part counts for each zone that contains its complete nominal footprint. A part across a zone edge counts for the drawer, but not for the two zones.
 - A kept part that is outside the space stays and is reported. After a resize, grids are cut or extended.
 - `Space.groupId` is the only record of membership. A group does not have a list of spaces. **Provisional:** a space has zero or one group. When the user removes a group, its spaces stay and have no group. The order in the project is the order of the drawers.
 - `validateProject` reports duplicate IDs, missing references, and zones that conflict. It is pure and does not repair data.

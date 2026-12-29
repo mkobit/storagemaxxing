@@ -99,6 +99,7 @@ export const chestProject = (
         kind: "keepAtLeast",
         partId: partId("schaller-1x2"),
         count: 2,
+        per: "total",
       },
     },
     {

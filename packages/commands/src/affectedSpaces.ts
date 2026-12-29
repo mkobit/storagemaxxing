@@ -69,6 +69,7 @@ const countPartners = (
   ids: readonly SpaceId[],
 ): readonly SpaceId[] =>
   listKeepAtLeastTotals(project.rules).flatMap((rule) => {
+    if (rule.content.per === "space") return [];
     const covered = project.spaces
       .filter((space) => coversSpace(project, space, rule))
       .map((space) => space.id);

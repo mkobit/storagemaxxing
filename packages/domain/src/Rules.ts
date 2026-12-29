@@ -6,11 +6,11 @@ import {
   SystemIdSchema,
   type SystemId,
 } from "./Ids";
-import { isSameData } from "./SameData";
 import {
   resolveNearestScoped,
   scopeMatchesContext,
   ScopeSchema,
+  type Scope,
   type ScopeContext,
 } from "./Scope";
 
@@ -29,6 +29,8 @@ export const KeepAtLeastContentSchema = z
     kind: z.literal("keepAtLeast"),
     partId: PartIdSchema,
     count: z.number().int().positive(),
+    /** `space`: each space of the scope must have the count. */
+    per: z.enum(["total", "space"]),
   })
   .readonly();
 
@@ -65,6 +67,19 @@ export type RuleContent = z.infer<typeof RuleContentSchema>;
 export const canBeSoft = ({ kind }: RuleContent): boolean =>
   kind === "allowedSystems" || kind === "keepAtLeast";
 
+/** A count for each space needs a scope that can have more than one space. */
+export const canCountHere = ({
+  scope,
+  content,
+}: {
+  readonly scope: Scope;
+  readonly content: RuleContent;
+}): boolean =>
+  content.kind !== "keepAtLeast" ||
+  content.per === "total" ||
+  scope.kind === "project" ||
+  scope.kind === "group";
+
 /** Hard or soft rule bound to a {@link Scope}. */
 export const RuleSchema = z
   .object({
@@ -80,6 +95,9 @@ export const RuleSchema = z
       message: "This kind of rule is always hard",
     },
   )
+  .refine((rule) => canCountHere(rule), {
+    message: "A count in each space is only for a project or a group",
+  })
   .readonly();
 
 export type Rule = z.infer<typeof RuleSchema>;
@@ -179,23 +197,7 @@ export const orderSystemsByPreference = (
   return [...new Set([...preferred, ...allowed])];
 };
 
-const replaces = (later: KeepAtLeastRule, earlier: KeepAtLeastRule): boolean =>
-  later.strength === earlier.strength &&
-  later.content.partId === earlier.content.partId &&
-  isSameData(later.scope, earlier.scope);
-
-/**
- * The `keepAtLeast` rules in force. Each `count` is a total for all the spaces
- * of the `scope` of the rule, not a count for each space. Rules with different
- * scopes apply together. With the same scope, strength, and part, the later rule
- * wins.
- */
+/** The `keepAtLeast` rules. All of them apply, also those of one scope. */
 export const listKeepAtLeastTotals = (
   rules: readonly Rule[],
-): readonly KeepAtLeastRule[] => {
-  const quantities = rules.filter(isKeepAtLeast);
-  return quantities.filter(
-    (rule, index) =>
-      !quantities.slice(index + 1).some((later) => replaces(later, rule)),
-  );
-};
+): readonly KeepAtLeastRule[] => rules.filter(isKeepAtLeast);
