@@ -20,13 +20,11 @@ It uses `shellcheck` for the shell scripts only if `shellcheck` is installed, so
 ## Secrets
 
 `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` go only to the steps that call Cloudflare.
-They are secrets of two environments that only `main` can use.
-
-- The `production` token is Editor on the `storagemaxxing` Worker only.
-- The `preview` token is Editor on the `storagemaxxing-preview` Worker only.
+They are secrets of the `production` environment, which only `main` can use.
+The token is Editor on the `storagemaxxing` Worker only.
 
 A pull request build has no secrets. It uploads the built site as the `preview-site` artifact.
-`preview.yml` runs from `main`, downloads the artifact, and deploys it as the [Cloudflare Preview](https://developers.cloudflare.com/workers/previews/) `pr-N` of `storagemaxxing-preview`.
+`preview.yml` runs from `main`, downloads the artifact, and deploys it as the [Cloudflare Preview](https://developers.cloudflare.com/workers/previews/) `pr-N`.
 It never checks out or runs pull request code.
 It deploys your own pull requests, and other pull requests that have the `preview-approved` label.
 Add the label after the last push. A later push needs the label again (remove it, then add it).
