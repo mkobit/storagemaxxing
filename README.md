@@ -37,3 +37,8 @@ Live web application: [storagemaxxing.mkobit-cloudflare.workers.dev](https://sto
 Open a pull request for changes to `main`.
 Wait for the required CI checks to pass, then squash merge.
 If this repository starts publishing releases, use an unprefixed UTC CalVer tag such as `2026.11.5`.
+
+## License
+
+Copyright (c) 2026 Mike Kobit.
+The code uses the [GNU Affero General Public License v3.0](LICENSE) only.
