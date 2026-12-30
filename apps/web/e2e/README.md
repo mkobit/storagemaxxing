@@ -14,6 +14,7 @@
 - `[golden-path.spec.ts]` Verifies `GoldenPathSetup` presets, mode switching (`partial` to `valid`), IndexedDB persistence across reload, and JSON sketch export/import.
 - `[installation-constraints.spec.ts]` Verifies `drillable-toggle` defaults and two `@drill-fixture` scenarios blocking/removing `test-drill-bin` under `noDrill`.
 - `[journey-*.spec.ts]` Verify the parts of [the user journeys](../../../docs/user-journeys.md) that the app can do (1, 2, 3, 5, 6), by role, accessible name, and visible text only. Journey 4 has no test, because the app has no zones.
+- `[journey-planner-drag.spec.ts]` Verifies the new planner at `?planner` with a mouse and with touch: an overlap stays and the user corrects it, a bin goes out of a drawer and into another one, and the result is there after a reload.
 - `[journey-steps.ts]` Shared steps for the journey tests.
 - `[multi-space-bom.spec.ts]` Verifies aggregated multi-space BOM quantities across two Gridfinity drawers.
 - `[multi-space-round-trip.spec.ts]` Verifies multi-space IndexedDB reload persistence and JSON export/import round-trip.

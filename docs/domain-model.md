@@ -58,16 +58,18 @@ Unused area, the BOM, and left-over parts are results. The user does not make th
 
 ### When a constraint breaks
 
-| What happens                                                    | Result                                                                                                                                    | Example                                                      |
-| --------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| The app arranges parts                                          | It never breaks a hard constraint                                                                                                         | It leaves space empty when the inventory has no more bins    |
-| The user moves or adds a part, and a hard constraint forbids it | The app refuses, and says which constraint                                                                                                | Bin 26 from a pack of 25, or a move of a pinned bin          |
-| The user changes a fact: a drawer, a rule, or the inventory     | The app accepts it and arranges again. If the parts that the user placed cannot agree with it, they stay, and the constraint is "not met" | The count goes from 25 to 20, but the user placed 22 by hand |
-| The user removes one of two parts that have a relation          | The relation goes away. The other part does not move. One undo brings both back                                                           | A is aligned with B, and the user removes B                  |
-| A "prefer" constraint cannot be true                            | The app continues, and shows "not met"                                                                                                    | Prefer Gridfinity, but no Gridfinity bin fits                |
+| What happens                                                | Result                                                                                                                                    | Example                                                      |
+| ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| The app arranges parts                                      | It never breaks a hard constraint                                                                                                         | It leaves space empty when the inventory has no more bins    |
+| The user moves a pinned part, or adds one above its count   | The app refuses, and says which constraint                                                                                                | Bin 26 from a pack of 25, or a move of a pinned bin          |
+| The user drops or turns a part where it does not fit        | The part stays there, and the app shows the problem. No other part moves. The user corrects it, also by moving the other part             | A bin that overlaps another bin, or is off its grid          |
+| The user changes a fact: a drawer, a rule, or the inventory | The app accepts it and arranges again. If the parts that the user placed cannot agree with it, they stay, and the constraint is "not met" | The count goes from 25 to 20, but the user placed 22 by hand |
+| The user removes one of two parts that have a relation      | The relation goes away. The other part does not move. One undo brings both back                                                           | A is aligned with B, and the user removes B                  |
+| A "prefer" constraint cannot be true                        | The app continues, and shows "not met"                                                                                                    | Prefer Gridfinity, but no Gridfinity bin fits                |
 
 A hard constraint is a limit, an inventory count, or anything that is "must".
-**Provisional:** the refusal of a move or an addition for limits other than the inventory and a pin.
+The owner decided on 2026-12-30 that a bin stays where the user drops it, also when it overlaps.
+**Provisional:** the same result for a limit other than an overlap.
 
 ## Core terms
 

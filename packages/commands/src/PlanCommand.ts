@@ -325,6 +325,13 @@ const gridCommands = [
   z.object({ kind: z.literal("releaseGrid"), ...gridTarget }).readonly(),
 ] as const;
 
+/**
+ * `true`: a change by hand, so all other parts stay where they are, also the
+ * automatic ones. The part can thus overlap one of them, which is a conflict
+ * that the user corrects. Absent: fill arranges the automatic parts again.
+ */
+const keepOthers = z.boolean().optional();
+
 const partCommands = [
   z
     .object({
@@ -338,6 +345,7 @@ const partCommands = [
       position: PositionSchema,
       /** Relative to the space. Absent: 0. */
       rotation: RotationQuarterTurnsSchema.optional(),
+      keepOthers,
     })
     .readonly(),
   z
@@ -347,6 +355,9 @@ const partCommands = [
       position: PositionSchema,
       /** Absent: the part stays on its space. */
       spaceId: SpaceIdSchema.optional(),
+      /** Relative to the space. Absent: no change. */
+      rotation: RotationQuarterTurnsSchema.optional(),
+      keepOthers,
     })
     .readonly(),
   z
@@ -382,6 +393,7 @@ const partCommands = [
     .object({
       kind: z.literal("removePart"),
       placedPartId: PlacedPartIdSchema,
+      keepOthers,
     })
     .readonly(),
   z
@@ -390,6 +402,7 @@ const partCommands = [
       placedPartId: PlacedPartIdSchema,
       /** `true`: the position is "must". `false`: the user releases the part. */
       pinned: z.boolean(),
+      keepOthers,
     })
     .readonly(),
   z

@@ -216,3 +216,12 @@ test("the browser environment gives short, different IDs and an ISO time", () =>
   const now = environment.now();
   expect(new Date(now).toISOString()).toBe(now);
 });
+
+test("a preview gives the changed project and changes nothing", async () => {
+  const tab = await homeTab();
+  const before = openPlan(tab);
+  expect(tab.actions.previewCommand(rename("Preview"))?.name).toBe("Preview");
+  expect(tab.actions.previewCommand(rename("Home"))).toBeNull();
+  expect(openPlan(tab)).toBe(before);
+  expect(await tab.actions.saveNow()).toMatchObject({ kind: "saved" });
+});

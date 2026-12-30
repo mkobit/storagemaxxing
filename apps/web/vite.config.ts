@@ -28,6 +28,12 @@ export default defineConfig({
         __dirname,
         "../../packages/store/src",
       ),
+      ...Object.fromEntries(
+        ["bom", "commands", "domain", "fill", "project-file"].map((name) => [
+          `@storagemaxxing/${name}`,
+          path.resolve(__dirname, `../../packages/${name}/src`),
+        ]),
+      ),
       "@storagemaxxing/assembly": path.resolve(
         __dirname,
         "../../packages/assembly/src",

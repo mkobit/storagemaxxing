@@ -13,9 +13,14 @@
     "noEmit": true,
     "paths": {
       "@storagemaxxing/assembly/*": ["../../packages/assembly/src/*"],
+      "@storagemaxxing/bom/*": ["../../packages/bom/src/*"],
       "@storagemaxxing/catalog/*": ["../../packages/catalog/src/*"],
+      "@storagemaxxing/commands/*": ["../../packages/commands/src/*"],
+      "@storagemaxxing/domain/*": ["../../packages/domain/src/*"],
+      "@storagemaxxing/fill/*": ["../../packages/fill/src/*"],
       "@storagemaxxing/geometry/*": ["../../packages/geometry/src/*"],
       "@storagemaxxing/packer/*": ["../../packages/packer/src/*"],
+      "@storagemaxxing/project-file/*": ["../../packages/project-file/src/*"],
       "@storagemaxxing/store/*": ["../../packages/store/src/*"]
     },
     "resolveJsonModule": true,
