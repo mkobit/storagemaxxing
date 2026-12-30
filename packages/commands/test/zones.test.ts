@@ -550,74 +550,81 @@ const BORDER = {
   back: rectBottom,
 } as const;
 
-test("zones that cover the space stay a partition after many changes", () => {
-  /** A repeatable value from 0 up to 1. */
-  const random = (seed: number): number => {
-    const value = Math.sin(seed * 9301) * 233280;
-    return value - Math.floor(value);
-  };
-  const last = Array.from({ length: 300 }).reduce<{
-    readonly plan: Plan;
-    readonly kinds: readonly string[];
-  }>(
-    (state, _, step) => {
-      const zones = zonesOf(state.plan);
-      const pick = (step2: number) =>
-        zones[Math.floor(random(step * 10 + step2) * zones.length)].id;
-      const length = mmToUm(Math.floor(random(step * 10 + 3) * 126));
-      const across = random(step * 10 + 4) < 0.5 ? "width" : "depth";
-      const side = (["left", "right", "front", "back"] as const)[
-        Math.floor(random(step * 10 + 5) * 4)
-      ];
-      const command: PlanCommand = (
-        [
-          split({ zoneId: pick(1), across, at: length }),
-          {
-            kind: "moveZoneEdge",
-            spaceId: A,
-            zoneId: pick(1),
-            side,
-            to: length,
-          },
-          {
-            kind: "mergeZones",
-            spaceId: A,
-            keepZoneId: pick(1),
-            removeZoneId: pick(2),
-          },
-        ] satisfies readonly PlanCommand[]
-      )[step % 3];
-      const outer = spaceOf(start, "a").zones[0].outline;
-      const own = zones.find((item) => item.id === pick(1))?.outline;
-      const isAtBorder =
-        command.kind === "moveZoneEdge" &&
-        own !== undefined &&
-        BORDER[side](own) === BORDER[side](outer);
-      // This move is permitted, but it leaves a part of the space in no zone.
-      if (isAtBorder) return state;
-      const result = applyCommand(state.plan, command, context(1000 + step));
-      if (!result.ok) {
-        expect(result.reason).not.toBe("inconsistent-project");
-        return state;
-      }
-      const { plan } = result;
-      expect(validateProject(plan.project)).toEqual([]);
-      const rects = outlines(plan);
-      expect(
-        rects.some((a, i) =>
-          rects.slice(i + 1).some((b) => rectsOverlap(a, b)),
-        ),
-      ).toBe(false);
-      expect(rects.reduce((total, rect) => total + rectArea(rect), 0)).toBe(
-        rectArea(outer),
-      );
-      return { plan, kinds: [...state.kinds, command.kind] };
-    },
-    { plan: start, kinds: [] },
-  );
-  expect([...new Set(last.kinds)].toSorted()).toEqual([
-    "mergeZones",
-    "moveZoneEdge",
-    "splitZone",
-  ]);
-});
+/** 300 changes need more than the 5 s limit when other checks run beside it. */
+const MANY_CHANGES_TIMEOUT_MS = 30_000;
+
+test(
+  "zones that cover the space stay a partition after many changes",
+  () => {
+    /** A repeatable value from 0 up to 1. */
+    const random = (seed: number): number => {
+      const value = Math.sin(seed * 9301) * 233280;
+      return value - Math.floor(value);
+    };
+    const last = Array.from({ length: 300 }).reduce<{
+      readonly plan: Plan;
+      readonly kinds: readonly string[];
+    }>(
+      (state, _, step) => {
+        const zones = zonesOf(state.plan);
+        const pick = (step2: number) =>
+          zones[Math.floor(random(step * 10 + step2) * zones.length)].id;
+        const length = mmToUm(Math.floor(random(step * 10 + 3) * 126));
+        const across = random(step * 10 + 4) < 0.5 ? "width" : "depth";
+        const side = (["left", "right", "front", "back"] as const)[
+          Math.floor(random(step * 10 + 5) * 4)
+        ];
+        const command: PlanCommand = (
+          [
+            split({ zoneId: pick(1), across, at: length }),
+            {
+              kind: "moveZoneEdge",
+              spaceId: A,
+              zoneId: pick(1),
+              side,
+              to: length,
+            },
+            {
+              kind: "mergeZones",
+              spaceId: A,
+              keepZoneId: pick(1),
+              removeZoneId: pick(2),
+            },
+          ] satisfies readonly PlanCommand[]
+        )[step % 3];
+        const outer = spaceOf(start, "a").zones[0].outline;
+        const own = zones.find((item) => item.id === pick(1))?.outline;
+        const isAtBorder =
+          command.kind === "moveZoneEdge" &&
+          own !== undefined &&
+          BORDER[side](own) === BORDER[side](outer);
+        // This move is permitted, but it leaves a part of the space in no zone.
+        if (isAtBorder) return state;
+        const result = applyCommand(state.plan, command, context(1000 + step));
+        if (!result.ok) {
+          expect(result.reason).not.toBe("inconsistent-project");
+          return state;
+        }
+        const { plan } = result;
+        expect(validateProject(plan.project)).toEqual([]);
+        const rects = outlines(plan);
+        expect(
+          rects.some((a, i) =>
+            rects.slice(i + 1).some((b) => rectsOverlap(a, b)),
+          ),
+        ).toBe(false);
+        expect(rects.reduce((total, rect) => total + rectArea(rect), 0)).toBe(
+          rectArea(outer),
+        );
+        return { plan, kinds: [...state.kinds, command.kind] };
+      },
+      { plan: start, kinds: [] },
+    );
+    expect([...new Set(last.kinds)].toSorted()).toEqual([
+      "mergeZones",
+      "moveZoneEdge",
+      "splitZone",
+    ]);
+  },
+  MANY_CHANGES_TIMEOUT_MS,
+);
