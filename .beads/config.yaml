@@ -72,6 +72,6 @@ export.auto: true
 
 export.git-add: false
 
-# Limit the memories that `bd prime` prints (bytes). Claude Code and Codex replace
-# long hook output with a preview, so the full output must stay below 7,000 bytes.
+# Limit the memories that `bd prime` prints (bytes). The full output must
+# stay below 7,000 bytes, because it uses the context of each session.
 prime.max-memory-chars: 3000

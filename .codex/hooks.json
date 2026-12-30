@@ -10,17 +10,6 @@
         ],
         "matcher": "^Bash$"
       }
-    ],
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "command": "bd prime",
-            "statusMessage": "Loading the beads workflow",
-            "type": "command"
-          }
-        ]
-      }
     ]
   }
 }
