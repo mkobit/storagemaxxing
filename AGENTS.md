@@ -9,7 +9,7 @@ The code is a Bun monorepo: pure TypeScript packages in `packages/`, and one Rea
 ## Rules for every task
 
 - Track all work in beads (`bd`). Do not use Markdown task lists or another tracker.
-- If the output of `bd prime` is not in your context, run `bd prime` before you claim a bead, commit, or finish. It gives the bead workflow.
+- If the output of `bd prime` is not in your context, run `bd prime` before you claim a bead, commit, or finish. It gives the bead workflow. If `bd` is not on `PATH`, use `mise exec -- bd`.
 - `main` is protected and rejects a direct push, also for a small documentation change. Commit on a topic branch, push the branch, and open a pull request against `main`. Work is complete only when the pull request is open. A delegated agent follows its assignment about who commits and publishes.
 - Do not run `bd setup` for any agent, also when it reports missing or stale instructions. It adds generated text that tells agents to push directly to `main`.
 - Before any UI work, use the `modern-web-guidance` skill. UI work is each change to markup, CSS, or client behavior in `apps/web`.

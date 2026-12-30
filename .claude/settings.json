@@ -12,17 +12,6 @@
     "approve": ["TavilyWebSearchTool"]
   },
   "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "command": "bd prime",
-            "type": "command"
-          }
-        ],
-        "matcher": ""
-      }
-    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write",

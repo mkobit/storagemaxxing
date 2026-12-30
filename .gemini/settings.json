@@ -1,18 +1,5 @@
 {
   "context": {
     "fileName": "AGENTS.md"
-  },
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [
-          {
-            "command": "bd prime",
-            "type": "command"
-          }
-        ],
-        "matcher": ""
-      }
-    ]
   }
 }
