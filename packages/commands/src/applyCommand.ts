@@ -133,7 +133,7 @@ export const applyCommand = (
   const refusal = refuseAboveInventory(
     withHeld({ project: plan.project, hold: draft.hold }),
     withHeld(draft),
-    context.catalog.systems,
+    { systems: context.catalog.systems, refills: draft.refill !== "none" },
   );
   if (refusal !== null) return refusal;
   const project = refillDraft(plan.project, draft, context);

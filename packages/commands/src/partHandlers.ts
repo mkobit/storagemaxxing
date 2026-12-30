@@ -64,6 +64,12 @@ const editPart = (
 const withoutRefill = (draft: Draft): Draft =>
   draft.ok ? { ...draft, refill: "none" } : draft;
 
+/** The user changes one part by hand, and the others stay. */
+const keepingOthers = (
+  { keepOthers }: { readonly keepOthers?: boolean },
+  draft: Draft,
+): Draft => (keepOthers === true ? withoutRefill(draft) : draft);
+
 const withFixedPosition = (
   placedPart: PlacedPart,
   fixedPosition: FixedPosition,
@@ -189,11 +195,14 @@ export const partHandlers: Pick<
     }
     return (
       refusePartChoice(part, catalog) ??
-      putPart(
-        project,
-        spaceId,
-        { part: added, placement: { position, rotation } },
-        { catalog, ids: [gridId, baseId] },
+      keepingOthers(
+        command,
+        putPart(
+          project,
+          spaceId,
+          { part: added, placement: { position, rotation } },
+          { catalog, ids: [gridId, baseId] },
+        ),
       )
     );
   },
@@ -219,17 +228,24 @@ export const partHandlers: Pick<
     );
     return (
       refuseMove(found, spaceId) ??
-      putPart(
-        removed,
-        spaceId,
-        {
-          part: { ...withFixedPosition(placedPart, "prefer"), origin: "user" },
-          placement: {
-            position,
-            rotation: placementOf(found, catalog)?.rotation ?? 0,
+      keepingOthers(
+        command,
+        putPart(
+          removed,
+          spaceId,
+          {
+            part: {
+              ...withFixedPosition(placedPart, "prefer"),
+              origin: "user",
+            },
+            placement: {
+              position,
+              rotation:
+                command.rotation ?? placementOf(found, catalog)?.rotation ?? 0,
+            },
           },
-        },
-        { catalog, ids: [gridId, baseId] },
+          { catalog, ids: [gridId, baseId] },
+        ),
       )
     );
   },
@@ -286,9 +302,14 @@ export const partHandlers: Pick<
       ),
     ),
 
-  setPartPinned: (project, { placedPartId, pinned }) =>
-    editPart(project, placedPartId, (placedPart) =>
-      pinned ? withFixedPosition(placedPart, "must") : releasePin(placedPart),
+  setPartPinned: (project, command) =>
+    keepingOthers(
+      command,
+      editPart(project, command.placedPartId, (placedPart) =>
+        command.pinned
+          ? withFixedPosition(placedPart, "must")
+          : releasePin(placedPart),
+      ),
     ),
 
   setPartSetting: (project, { placedPartId, setting, value }) =>
@@ -297,17 +318,21 @@ export const partHandlers: Pick<
       settings: { ...placedPart.settings, [setting]: value },
     })),
 
-  removePart: (project, { placedPartId }) => {
+  removePart: (project, command) => {
+    const { placedPartId } = command;
     const found = findPart(project, placedPartId);
     return found === undefined
       ? unknownTarget("placedPart", placedPartId)
-      : draftOf(
-          dissolveSmallGroups(
-            updateSpace(project, found.space.id, (space) =>
-              withPlacedParts(
-                space,
-                space.layout.placedParts.filter(
-                  (item) => item.id !== placedPartId,
+      : keepingOthers(
+          command,
+          draftOf(
+            dissolveSmallGroups(
+              updateSpace(project, found.space.id, (space) =>
+                withPlacedParts(
+                  space,
+                  space.layout.placedParts.filter(
+                    (item) => item.id !== placedPartId,
+                  ),
                 ),
               ),
             ),

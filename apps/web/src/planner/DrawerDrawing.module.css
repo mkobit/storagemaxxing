@@ -1,0 +1,146 @@
+.drawing {
+  position: absolute;
+  inset: 0;
+  display: block;
+  /* On the picture, because a browser can ignore it on a shape in the picture. */
+  touch-action: pinch-zoom;
+  user-select: none;
+  -webkit-user-select: none;
+
+  & text {
+    font-family: var(--font-body);
+    font-size: 13px;
+    fill: var(--color-text-primary);
+    pointer-events: none;
+  }
+}
+
+.drawer {
+  fill: var(--color-surface-panel);
+  stroke: var(--color-canvas-grid);
+  stroke-width: 3;
+}
+
+.bin {
+  --tone: var(--color-brand-primary);
+  cursor: grab;
+  outline: none;
+
+  & > rect {
+    fill: color-mix(in srgb, var(--tone) 26%, var(--color-surface-base));
+    fill-opacity: 0.88;
+    stroke: var(--tone);
+    stroke-width: 2.5;
+  }
+
+  &[data-tone="1"] {
+    --tone: var(--color-brand-accent);
+  }
+
+  &[data-tone="2"] {
+    --tone: var(--color-status-success);
+  }
+
+  &[data-tone="3"] {
+    --tone: var(--color-planner-tone);
+  }
+
+  &:focus-visible > rect {
+    stroke: var(--color-text-primary);
+    stroke-dasharray: 6 3;
+  }
+
+  &.wrong > rect {
+    stroke: var(--color-status-danger);
+    stroke-width: 3.5;
+  }
+
+  &.selected > rect {
+    stroke: var(--color-text-primary);
+    stroke-width: 3;
+  }
+
+  &.dragged > rect {
+    fill: color-mix(in srgb, var(--color-status-success) 30%, transparent);
+    stroke: var(--color-status-success);
+    stroke-dasharray: 6 4;
+  }
+
+  &.dragged.wrong > rect {
+    fill: color-mix(in srgb, var(--color-status-danger) 25%, transparent);
+    stroke: var(--color-status-danger);
+  }
+}
+
+.drawing .name {
+  font-weight: 600;
+}
+
+.drawing .detail {
+  fill: var(--color-text-secondary);
+}
+
+.pin {
+  pointer-events: none;
+
+  & circle {
+    fill: var(--color-surface-base);
+    stroke: var(--color-text-secondary);
+  }
+
+  & path {
+    fill: var(--color-text-primary);
+  }
+}
+
+.overlap {
+  fill: url("#overlap");
+  stroke: var(--color-status-danger);
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.overlapBack {
+  fill: var(--color-status-danger);
+  fill-opacity: 0.14;
+}
+
+.overlapLine {
+  stroke: var(--color-status-danger);
+  stroke-opacity: 0.75;
+  stroke-width: 3;
+}
+
+.measures {
+  pointer-events: none;
+
+  & path {
+    fill: none;
+    stroke: var(--color-canvas-grid);
+  }
+
+  & text {
+    fill: var(--color-text-secondary);
+  }
+}
+
+.front {
+  pointer-events: none;
+
+  & rect {
+    fill: var(--color-surface-hover);
+    stroke: var(--color-text-muted);
+  }
+
+  & path {
+    fill: none;
+    stroke: var(--color-text-primary);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  & text {
+    font-weight: 600;
+  }
+}

@@ -12,6 +12,7 @@ import type { EventId, ProjectId } from "@storagemaxxing/domain/Ids";
 import type { DisplayUnit } from "@storagemaxxing/domain/Planning";
 import {
   createEmptyProject,
+  type Project,
   ProjectSchema,
 } from "@storagemaxxing/domain/Project";
 import { validateProject } from "@storagemaxxing/domain/ProjectValidation";
@@ -57,6 +58,11 @@ type PlanActions = {
   readonly deleteProject: (id: ProjectId) => Promise<RemoveResult>;
   /** Change the open plan now, and save it in the background. */
   readonly runCommand: (command: PlanCommand) => CommandOutcome;
+  /**
+   * The project as `runCommand` would make it now, for example during a drag.
+   * It changes and saves nothing. `null`: the command would change nothing.
+   */
+  readonly previewCommand: (command: PlanCommand) => Project | null;
   readonly undo: () => NavigationOutcome;
   readonly redo: () => NavigationOutcome;
   readonly jumpToEvent: (id: EventId) => NavigationOutcome;
@@ -91,7 +97,10 @@ const notChanged = (
 
 const historyActions = (
   parts: PlanParts,
-): Pick<PlanActions, "runCommand" | "undo" | "redo" | "jumpToEvent"> => {
+): Pick<
+  PlanActions,
+  "runCommand" | "previewCommand" | "undo" | "redo" | "jumpToEvent"
+> => {
   const { session, environment, view } = parts;
   const navigate = (
     move: (plan: Plan) => NavigationResult,
@@ -103,16 +112,23 @@ const historyActions = (
     session.change(result.plan, validateProject(result.plan.project));
     return { kind: "changed", effects: result.effects };
   };
+  const apply = (plan: Plan, command: PlanCommand) =>
+    applyCommand(plan, command, {
+      ...view,
+      eventId: environment.newEventId(),
+      timestamp: environment.now(),
+      idSeed: environment.newIdSeed(),
+    });
   return {
+    previewCommand: (command) => {
+      const plan = openPlanOf(parts);
+      const result = plan && apply(plan, command);
+      return result?.ok ? result.plan.project : null;
+    },
     runCommand: (command): CommandOutcome => {
       const plan = openPlanOf(parts);
       if (plan === null) return { kind: "no-open-project" };
-      const result = applyCommand(plan, command, {
-        ...view,
-        eventId: environment.newEventId(),
-        timestamp: environment.now(),
-        idSeed: environment.newIdSeed(),
-      });
+      const result = apply(plan, command);
       if (!result.ok) return notChanged(result);
       // A command that succeeds gives a consistent project.
       session.change(result.plan, []);

@@ -41,3 +41,10 @@ For a UX review, use the `ux-review` skill.
 - When an element has no accessible name, add a correct name to the markup. Do not add a test id for it.
 - Older specs still use test ids. Do not add more.
 - To get an exact bin count in a test, set Min and Max to the same value. Without Max, automatic fill adds more bins.
+
+## The new planner
+
+- `src/planner/` is the new planner, at `/?planner`. It uses the new layer of `packages/store`, and not `useStore`. The old app in `src/ui/` stays the default until the owner decides.
+- A drag, a turn, and a removal use `keepOthers`, so that only one bin moves. Show a problem and let the user correct it. Do not move a bin back.
+- Set `touch-action` on the `svg` element. Chromium ignored it on a `g` element, and cancelled each drag with a finger.
+- The planner is always dark, because its root element has the class `dark`.
