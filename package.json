@@ -51,9 +51,9 @@
     "globals": "17.15.0",
     "jiti": "2.7.0",
     "jsonc-eslint-parser": "3.3.2",
-    "knip": "6.53.0",
+    "knip": "6.55.0",
     "modern-web-guidance": "1.0.5",
-    "playwright-core": "1.65.2",
+    "playwright-core": "1.66.0",
     "typescript": "6.0.3",
     "typescript-eslint": "8.74.0",
     "zod": "^4.6.7"
